@@ -26,7 +26,7 @@ import {weekDays, workLines, shortDay, reportDay, tasksOn, pendingOn, meetingsOn
   compareOrgSections, journalMemosOn, documentLine, docDay, sharePageLine, UNSORTED, OTHERS, DONE_TASK_DAYS, doneCoverFrom, pendingCoverTo, PENDING_DAYS, todayKey, WEEK_READ_CAP} from './journal-data.js';
 import {requestTagsHtml, requestPrefix} from './update-requests.js';
 import {seoulDateKey, addSeoulDays, seoulClock} from './meeting-time.js';
-import {meetingKindKey, meetingKindName, reportsMeeting, validKindKey} from './journal-meeting-kinds.js';
+import {meetingKindKey, meetingKindName, reportsMeeting, ruleOf, validKindKey} from './journal-meeting-kinds.js';
 import {itemWhat} from './weekly-hwpx/schedule.mjs';
 import {colGripHtml} from './weekly-cols.js'; // WEEKLY-조직이름한줄 덧붙임: 표 칸 폭 끌기 손잡이(공용 col-resize.js)
 import {annotateCalendar, memoryTitle, idleWeeks, visibleCalendar} from './weekly-schedule-memory.js';
@@ -34,13 +34,13 @@ import {whoList, titleFields, hqFields, hqLines} from './weekly-schedule-rows.mj
 import {splitScheduleFields} from './schedule-line-split.mjs';
 import {cellField} from './weekly-cell-edit.js'; // WEEKLY-표칸직접고치기: 칸을 눌러 그 자리에서 고침(공용 칸 부품)
 import {scheduleItems, isWeekendLabel} from './weekly-hwpx/schedule.mjs';
-import {formDay, dayParts, dayLabel, whatCell, requestLine, sortItems, EXEC_HEAD, EXEC_LIMITS, EXEC_MAX_ROWS, CARRIED_TAG} from './weekly-exec-requests.js';
+import {formDay, rangeDay, dayParts, dayLabel, whatCell, requestLine, sortItems, EXEC_HEAD, EXEC_LIMITS, EXEC_MAX_ROWS, CARRIED_TAG} from './weekly-exec-requests.js';
 import {placeFiles, fileVerdict, fileItem, applyDocEdit, fileBucket} from './weekly-file-lines.mjs';
 import {attachmentLines, docsByFile, withFiles} from './weekly-photo-material.mjs'; // WEEKLY-재료전체 ②
 import {docEdits, draftHq, draftDiscuss, draftDrops, draftHand} from './weekly-draft-store.js';
 import {discussLines} from './weekly-discuss.mjs';
 import {myReportOrgs} from './weekly-org-order-model.mjs';
-import {withHandCalendar, handRows, detailEdits, HAND_TAG, handTables} from './weekly-hand.mjs';
+import {withHandCalendar, handRows, detailEdits, handTables} from './weekly-hand.mjs';
 import {copyLines} from './weekly-detail-tables.mjs';
 import {sortPicks, sigLabel} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {refOfOpen, meetingRef, planOverlaps, reasonOf} from './overlap-weekly.mjs';
@@ -167,7 +167,7 @@ function eventDays(event) {
   return {first, last:Number.isFinite(e) && e > s ? seoulDateKey(new Date(e - 1)) : first};
 }
 // The two weeks' events in the form's order: by day; on one day the one-day events (종일 first, then by time), then those that
-// run over several days (their day cell is "첫날 ~끝날", as the confirmed reports write it). An event that began before the two
+// run over several days (their day cell is "첫날~끝날", weekly-exec-requests.js rangeDay). An event that began before the two
 // weeks sits on the first day. Returns {days, rows:[{day, label, items:[{what, multi}]}], vacations:[{first, last, title}]}.
 export function upcomingSchedule(events, start, calendar = reportCalendarName()) {
   const days = scheduleDays(start), from = days[0], to = days[days.length - 1];
@@ -191,7 +191,7 @@ export function upcomingSchedule(events, start, calendar = reportCalendarName())
   list.sort((a, b) => a.day.localeCompare(b.day) || a.multi - b.multi || (a.multi && a.last.localeCompare(b.last)) || b.allDay - a.allDay || a.at - b.at || a.title.localeCompare(b.title, 'ko'));
   const rows = [];
   for (const item of list) {
-    const label = span(item.first, item.last, formDay, ' ~ ');
+    const label = rangeDay(item.first, item.last);
     const row = rows.at(-1)?.label === label ? rows.at(-1) : (rows.push({day:item.day, label, items:[]}), rows.at(-1));
     row.items.push({what:item.what, multi:item.multi, key:item.key, time:item.time, title:item.title, place:item.place, ...(item.open ? {open:item.open} : {})});
   }
@@ -277,15 +277,18 @@ export function weeklySummary({start, lines, linesState = 'ok', materials = {}, 
   const rawOrg = days.flatMap(day => orgNewsOn({basket:ok(m, 'basket'), orgUpdates:ok(m, 'orgUpdates')}, day, {open:true, body:true}).flatMap(section =>
     section.items.map((text, i) => ({day, name:section.name, text, requests:section.tags?.[i] || [], ref:refOfOpen(section.opens?.[i]), open:section.opens?.[i] || null, ...(section.bodies?.[i] ? {body:section.bodies[i]} : {})})).map(withPhotos)));
   const rawMeetings = kinds?.status === 'loading' ? [] : (() => {
-    const list = kinds?.status === 'ok' ? kinds.list : null, read = ok(m, 'meetings'), items = [], off = new Map();
+    const list = kinds?.status === 'ok' ? kinds.list : null, read = ok(m, 'meetings'), items = [], off = new Map(), all = [];
     for (const day of days) for (const meeting of read ? meetingsOn(read, day) : []) {
+      // 요청 4726: 그 주 사업 보고 모두(한 줄 업데이트·늘 빼는 회의도) — 2) 세부 내용 [+ 표 추가]에서 고른다. rule = 이 회의를 빼는 '늘 빼기' 항목.
+      const rule = ruleOf(meeting, list);
+      all.push({day, text:meetingLine(meeting), kind:meetingKindKey(meetingKindName(meeting)), ref:meetingRef(meeting.id), ...(rule ? {rule} : {}), ...(isOneline(meeting) ? {oneline:true} : {})});
       // MTG-한줄업데이트: 한 줄 업데이트는 ② 사업 요약 표에만(③ 회의·활동 결과에는 넣지 않음 — 겹침 방지).
       if (isOneline(meeting)) continue;
       const name = meetingKindName(meeting), key = meetingKindKey(name);
       if (!reportsMeeting(meeting, list)) { const entry = off.get(key) || off.set(key, {key, name, count:0}).get(key); entry.count++; continue; }
       items.push({day, text:meetingLine(meeting), kind:key, kindName:name, ref:meetingRef(meeting.id), targets:meeting.link_targets || []});
     }
-    return {items, off:[...off.values()]};
+    return {items, off:[...off.values()], all};
   })();
   const ovRows = m.overlaps?.status === 'ok' && !m.overlaps.items?.missing ? m.overlaps.items.rows : null;
   const shownRefs = new Set([...rawRecords, ...rawOrg, ...(rawMeetings.items || [])].map(i => i.ref).filter(Boolean));
@@ -339,7 +342,8 @@ export function weeklySummary({start, lines, linesState = 'ok', materials = {}, 
       .filter(item => !(item.ref && edits.get(item.ref)?.drop))
       .map(item => { const e = item.ref ? edits.get(item.ref) : null; return e?.text ? {...item, text:e.text, edited:true, original:item.text} : item; });
     const added = handRows(detailHand, 'details').map(r => ({day:'', text:r.text, hand:r.id}));
-    return {items:[...items, ...added], hidden:rawMeetings.off, editable:kinds?.status === 'ok' && !!kinds.list,
+    const all = (rawMeetings.all ?? []).map(item => (item.ref && edits.get(item.ref)?.drop ? {...item, dropped:true} : item));
+    return {items:[...items, ...added], all, hidden:rawMeetings.off, editable:kinds?.status === 'ok' && !!kinds.list,
       detailEditable:fileEdits.editable, row:draftRead?.row ?? null};
   });
 
@@ -794,13 +798,18 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
       for (const row of c.rows) row.items.forEach((item, index) => {
         const tr = el('tr'); tr.dataset.journalScheduleDay = row.day;
         // WEEKLY-주말칸색: 토·일 줄 날짜 칸은 연회색(한글 파일 표와 같은 판정 — weekly-hwpx/schedule.mjs isWeekendLabel).
-        if (!index) { const th = el('th', `journal-weekly-area${isWeekendLabel(row.label) ? ' journal-weekend-day' : ''}`, row.label); th.scope = 'rowgroup'; th.rowSpan = row.items.length; tr.append(th); }
+        if (!index) { const th = el('th', `journal-weekly-area${isWeekendLabel(row.label) ? ' journal-weekend-day' : ''}`); const [d1, d2] = row.label.split('~'); th.append(d2 ? `${d1}~` : d1); if (d2) th.append(el('wbr'), d2); th.scope = 'rowgroup'; th.rowSpan = row.items.length; tr.append(th); }
         if (editKey && item.key === editKey && sv.edit.form) {
           tr.classList.add('journal-exec-edit-row'); tr.dataset.journalScheduleEditRow = item.key;
           const td = el('td'); td.colSpan = 2; td.append(sv.edit.form); tr.append(td); body.append(tr); return;
         }
+        // 요청 4729: 직접 쓴 줄 [수정] 상자도 그 줄 자리에(칸 마디는 weekly-hand-lines.js 가 이 자리에 그린다).
+        if (item.hand && item.hand === model.handEdit) {
+          tr.classList.add('journal-exec-edit-row');
+          const td = el('td'), at = el('div'); td.colSpan = 2; at.dataset.journalHandEditSlot = item.hand; td.append(at); tr.append(td); body.append(tr); return;
+        }
         // HOME-줄누르기 ⑦: 칸의 글을 누르면 달력의 그 일정 수정 창(업무일지 그날 일정 줄과 같은 열기).
-        // WEEKLY-일정정돈 A: 칸 안은 [시간] [내용(+ '손'·'기억' 작은 표시, 같은 줄 끝) / 장소(둘째 줄, '/' 없이)]. 보이는 값은 item.shown(고침·기억) → 달력 칸 그대로.
+        // WEEKLY-일정정돈 A: 칸 안은 [시간] [내용(+ '기억' 작은 표시, 같은 줄 끝) / 장소(둘째 줄, '/' 없이)]. 보이는 값은 item.shown(고침·기억) → 달력 칸 그대로.
         const p = schedParts(item);
         const what = el('td', 'journal-weekly-what');
         const when = el('span', 'journal-sched-time', p.time || ''); when.dataset.journalScheduleTime = '';
@@ -810,7 +819,7 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
         if (p.title && (item.hand || item.key)) { const b = el('button', 'journal-weekly-open', p.title); b.type = 'button'; if (item.hand) b.dataset.journalHandFix = `calendar:${item.hand}`; else b.dataset.journalScheduleFix = item.key; b.setAttribute('aria-label', `수정: ${item.what}`); line.append(b); }
         else if (item.open?.id && !item.hand) { const b = el('button', 'journal-weekly-open', p.title); b.type = 'button'; b.dataset.journalWeeklyEvent = item.open.id; b.dataset.journalWeeklyCalendar = item.open.calendarId || 'primary'; b.setAttribute('aria-label', `${item.what} (일정 열기)`); line.append(b); }
         else line.append(p.title);
-        if (item.hand) { const tag = el('span', 'journal-exec-carried', HAND_TAG); tag.title = '손으로 더한 줄 — 한글 파일 표에도 들어가요'; tag.dataset.journalScheduleHand = ''; line.append(' ', tag); }
+        if (item.hand) line.dataset.journalScheduleHand = ''; // 직접 쓴 줄(표시 글자는 두지 않는다 — 요청 4729)
         // S53-1 WEEKLY-고침표시빼기: 고친 줄은 '고침' 꼬리표 없이 고친 값만(줄 높이 가지런히). 원래 값은 줄 ⋯ [원래 값 보기]·[이번 주만 원래대로].
         if (item.edited) tr.dataset.journalScheduleEdited = '';
         else if (item.memo?.title && !item.hand) { const tag = el('span', 'journal-exec-carried', MEMORY_TAG); tag.title = `원래 제목: ${item.title}`; tag.dataset.journalScheduleMemory = ''; line.append(' ', tag); }

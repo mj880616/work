@@ -247,7 +247,7 @@ test('⋯가 있는 파일 줄 전수: ✎(renameButtonHtml)를 그리지 않고
   assert.match(read('../app/project-system-v3.js'), /menuItemsHtml\(fa,\{attrs:fileAttrs\(fa\),attr:'data-fa-menu',rename:renameMenuAttrs\(rn\),side:\[\[`data-ps3-edit-doc=/);
   assert.match(read('../app/meeting-columns.js'), /export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename='',own=\{\}\)/);
   const notes = read('../app/basket-notes.js');
-  assert.match(notes, /\['data-note-file-rename', '이름 수정'\], \['data-note-file-detach', '빼기'\]/);
+  assert.match(notes, /\['data-note-file-rename', MENU_WORDS\.rename\], \['data-note-file-detach', '빼기'\]/);
   assert.match(notes, /b\.hasAttribute\('data-note-file-rename'\)[^\n]*\[data-fr-host\][^\n]*openRenameEditor\(host\)/);
   assert.match(notes, /end:link \+ more,/); // 노트 첨부 줄 끝: [Drive에서 열기]·⋯만
   // ⋯가 없는 줄(바구니 파일 카드·할 일 첨부 편집 줄)은 ✎를 그대로 둔다.
@@ -296,4 +296,20 @@ test('이름 고치는 칸 [이름 추천 받기][저장][취소]는 button.seco
   }
   // 정리함의 넓은 단추 규칙(44px 상자)이 이 칸 단추를 덮지 않는다.
   assert.match(read('../app/basket.css'), /#basketView button:not\([^)]*\.fr-acts \*[,)]/);
+});
+
+// TRASH-자료실자료 ②(요청 #3636): 같은 파일을 쓰는 휴지통 자료는 내 토큰에 안 보인다. 서버가 휴지통 행만 따로 맞춰 되살린 뒤 이름이 어긋나지 않게 한다.
+test('이름 바꾸기는 휴지통에 든 같은 파일 자료의 이름도 맞춘다(휴지통 행·같은 작업공간만)', async () => {
+  const ID = '11111111-1111-4111-8111-111111111111', WS = '22222222-2222-4222-8222-222222222222', asked = [];
+  const userDb = async (path) => (path.startsWith('app_documents?id=') ? [{ id: ID, workspace_id: WS, file_id: 'F1', file_name: '옛 이름.pdf' }] : []);
+  const trashDb = async (path, opts = {}) => {
+    asked.push([opts.method || 'GET', path, opts.body]);
+    return opts.method === 'PATCH' ? [{ id: 'trashed', file_name: opts.body.file_name }] : [{ id: 'trashed', title: '옛 이름', file_name: '옛 이름.pdf' }];
+  };
+  const drive = async (url, init = {}) => Response.json(init.method === 'PATCH' ? { id: 'F1', name: '새 이름.pdf', trashed: false } : { id: 'F1', ownedByMe: true });
+  const r = await renameFile({ action: 'rename-file', target: 'document', id: ID, drive_file_id: 'F1', base: '새 이름' }, { userDb, trashDb, driveToken: async () => 't', fetch: drive, now: () => 0 });
+  assert.equal(r.ok, true);
+  assert.deepEqual(asked.map((a) => a[0]), ['GET', 'PATCH']);
+  assert.deepEqual(asked[1][2], { file_name: '새 이름.pdf', title: '새 이름' });
+  for (const [, path] of asked) { assert.match(path, /&deleted_at=not\.is\.null/); assert.match(path, new RegExp(`workspace_id=eq\\.${WS}`)); }
 });

@@ -43,7 +43,7 @@
 | 6 글자 크기·버튼·콤팩트·안내문·색 | 해당 없음 | | |
 | 7 저장 | RC7-13·RC7-14 | 저장 길을 바꿔도 옛 길(DB)이 끊기지 않게 1단계는 두 길 모두(드라이브 먼저, DB 다음). 같은 조각은 표식으로 찾아 바꿔 쓰기(두 벌 안 만듦), 표식 폴더 둘이면 멈춤 | `tests/security/photo-looks-drive.test.mjs`(바꿔 쓰기·폴더 한 번·둘이면 409), `PhotoLooksTest.drivePartsRestoreTheSameSimilarPhotos` |
 | 8 휴지통·지우기 | RC8-06 | 폰에서 지운 사진 구간은 빈 조각으로 덮어 드라이브의 옛 숫자가 되살아나지 않게 | `PhotoLooksTest.drivePlanSendsOnlyChangedPartsAndEmptiesGoneOnes` |
-| 9 폰 앱·키보드·폴드 | RC9-03 | 폰 앱 판 번호 올림(0.5.58) | 빌드 workflow |
+| 9 폰 앱·키보드·폴드 | RC9-03 | 폰 앱 판 번호 올림(0.5.59) | 빌드 workflow |
 | 10 날짜 입력·파일 끌어 놓기 | 해당 없음 | | |
 | 11 글자 잘림·꺾임·넘침·스크롤 | 해당 없음 | | |
 | 12 화면 말 | 해당 없음(드라이브 폴더 이름·설명만) | | |

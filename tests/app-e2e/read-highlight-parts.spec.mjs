@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { openParts } from './helpers/now-detail-parts.mjs';
+import { MARKS_BOX } from './helpers/note-view.mjs';
 // HLS1(요청 3946번, 사용자 2026-12-09): 읽을 거리 글 아래 AI '요약'·'시사점' 칸에서도 본문처럼 글을 골라 형광펜을 칠하고 메모를 단다.
 // 실제 앱 CSS로 띄운 읽을 거리 글에서(서버는 흉내 — app_news_highlights·app_memos만 기억, 글은 모두 가상):
 //  ① 요약 칸에서 고른 글 → 색 → 서버에 칸 구분(source_part = summary), 요약 칸에만 칠함. 같은 글자가 본문에 있어도 본문에는 칠하지 않고,
@@ -79,7 +80,7 @@ async function openArticle(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside');
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click();
+  } else await clickView(page, 'outside');
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await root(page).locator(`[data-os-list] [data-nw-key="outside:${KO}"] .now-open`).click();
@@ -182,10 +183,10 @@ for (const [label, width, touch] of [['폰 412 손가락', 412, true], ['PC 1280
       await expect(prose(page).locator('mark.hl-mark')).toHaveCount(1);
       await expect(prose(page).locator('mark.hl-mark')).toHaveText(SAME);
 
-      // ③ 모아 보기([읽기] 아래 막대 [밑줄] — RTB2): 요약 칸 줄에는 '요약', 본문 줄에는 칸 이름 없음.
+      // ③ 모아 보기([노트] 안 [밑줄·메모] 칸 — MENU125b): 요약 칸 줄에는 '요약', 본문 줄에는 칸 이름 없음.
       if (touch) await nd(page).locator('[data-nd-close]').tap();
       await page.locator('[data-read-bar-item="marks"]:visible').click();
-      const rows = page.locator('#readingView [data-rd-marks] [data-nh-row]');
+      const rows = page.locator(MARKS_BOX + ' [data-nh-row]');
       await expect(rows).toHaveCount(3);
       const parts = await rows.evaluateAll(rs => rs.map(r => [r.querySelector('.nh-q').textContent, r.querySelector('[data-nh-part]')?.textContent || '']));
       expect(parts.sort()).toEqual([[SAME, ''], [SAME, '요약'], [SUM_PICK, '요약']].sort());

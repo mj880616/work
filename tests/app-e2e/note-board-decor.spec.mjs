@@ -62,7 +62,7 @@ async function fixture(page, width, { old = false, seed = [] } = {}) {
 async function openBoard(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
 }
 const node = (page, text) => page.locator('[data-nb-texts] [data-nb-text]').filter({ has: page.locator('.nb-tx', { hasText: new RegExp(`^${text}$`) }) });

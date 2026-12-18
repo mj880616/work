@@ -7,7 +7,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { server as planServer, installServer as installPlanServer } from './helpers/report-plan-marks-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
-// UI-줄밀기 Raindrop식 2/2(S68-26b, 명진 11/22 21:31 "좌우 스와이프. 이것도 곳곳에 따라해"): 줄 밀기가 없던 목록에 공용 줄 밀기(row-swipe.js)를 붙였다.
+// UI-줄밀기 Raindrop식 2/2(S68-26b, 사용자 11/22 21:31 "좌우 스와이프. 이것도 곳곳에 따라해"): 줄 밀기가 없던 목록에 공용 줄 밀기(row-swipe.js)를 붙였다.
 // 목록마다: 왼쪽으로 조금 밀면 오른쪽 끝 칸(그 목록의 기존 함수만), 오른쪽으로 밀면 [선택] → 여러 개 선택, 줄 위 밀기는 다른 좌우 밀기(칩 넘김)를 하지 않는다,
 // PC(761px~)는 밀기 없음. 휴지통 줄은 project-system-v3.spec.mjs(같은 서버 흉내)에 있다. 글·주소·이름은 모두 가짜.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -102,7 +102,7 @@ async function openReading(page, width) {
 }
 const rdRow = (list, id) => list.locator(`.rd-row[data-rd-open="${id}"]`);
 
-// S70-62 READ-밀기메뉴(명진 11/26 07:41 "저장된 글에서는 수정 삭제로"): 저장한 글 줄 왼쪽 밀기 칸은 [수정][삭제] 둘. 읽음·사업에 연결은 ⋯에만.
+// S70-62 READ-밀기메뉴(사용자 11/26 07:41 "저장된 글에서는 수정 삭제로"): 저장한 글 줄 왼쪽 밀기 칸은 [수정][삭제] 둘. 읽음·사업에 연결은 ⋯에만.
 test('저장한 글 390: 왼쪽 밀기 [수정][삭제] 두 칸, 끝까지 밀어도 바로 하지 않고 칸만 열림, [수정]은 제목·매체 칸', async ({ page }) => {
   test.setTimeout(90000);
   const { s, errors, list } = await openReading(page, 390);
@@ -253,8 +253,8 @@ test('자료실 390: 왼쪽 밀기 [옮기기]·[삭제] 칸 — 끝까지 밀�
   await expect(luRows(page)).toHaveCount(5);
   await touchTap(cell(list, 'delete'));
   await expect(luRows(page)).toHaveCount(4);
-  await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('삭제했어요');
-  await page.locator('#kptuNotice .kptu-notice-undo').click();
+  await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('자료를 휴지통으로 옮겼어요.');
+  await page.locator('[data-undo-notice] [data-undo-action]').click();
   await expect(luRows(page)).toHaveCount(5);
   // [옮기기] = ⋯ [폴더로 옮기기]와 같은 폴더 고르기.
   await tick(page);
@@ -263,8 +263,7 @@ test('자료실 390: 왼쪽 밀기 [옮기기]·[삭제] 칸 — 끝까지 밀�
   await expect(folderSheet(page)).toBeVisible(); // S69-62: [파일] '옮길 곳' 창과 같은 창
   await page.keyboard.press('Escape');
   await expect(folderSheet(page)).toHaveCount(0);
-  await page.waitForTimeout(7000);
-  expect(state.deletes).toEqual([]);
+  expect(state.docTrash).toEqual([]); // 되돌린 자료는 휴지통에 남지 않는다
   expect(state.errors).toEqual([]);
 });
 
@@ -430,7 +429,7 @@ test.describe('일정 목록', () => {
   });
 });
 
-// READ-밀기선택분리(2026-12-05 명진 "우측으로 스와이프 하면 선택 아이콘을 클릭할 수 있고 클릭하면 선택이 돼야 하는데, 밀면 아이콘은 보이지도 않고 바로 선택됨" +
+// READ-밀기선택분리(2026-12-05 사용자 "우측으로 스와이프 하면 선택 아이콘을 클릭할 수 있고 클릭하면 선택이 돼야 하는데, 밀면 아이콘은 보이지도 않고 바로 선택됨" +
 // "하나를 선택하고 나면 그 다음부터는 다른 건 그냥 눌러서 복수선택"): 오른쪽 밀기는 [선택] 칸만 열고, 칸을 눌러야 선택(선택 모드)이 시작된다.
 // 선택 모드에서는 줄을 그냥 누르면 고름/풀림(글이 열리지 않음), 0개가 되면 줄 누르기는 글 열기로 돌아간다.
 test('읽을 거리 412: 밀기만으로는 선택 0개(칸만 보임) → 칸을 눌러야 선택 → 다른 줄은 그냥 눌러 복수 선택·해제 → 0개면 글 열기로 복귀', async ({ page }) => {

@@ -201,7 +201,7 @@ test('⑫ 상자 목록이 늦게 와도 바로 누른 [맞추기]가 상자까�
   const { errors } = await boardFixture(page, 412, { bid: BID, seed: DENSE, open: false });
   let release; const late = new Promise(r => { release = r; });
   await page.route(u => u.pathname === '/rest/v1/app_note_board_texts', async r => { if (r.request().method() === 'GET') await late; return r.fallback(); });
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
   await page.locator('[data-note-board] [data-nb-fit]').click();
   release();

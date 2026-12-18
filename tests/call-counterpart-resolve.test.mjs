@@ -100,3 +100,14 @@ test('화면 근거 글: 서버 근거 낱말 → "근거: …", 사용자가 �
   assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'guess'}),'');
   assert.equal(counterpartBasisText({counterpart:'홍길동'}),'');
 });
+
+test('제목의 사람은 상대 칸과 같은 사람(요청 #4723): 틀린 이름·직함을 바꾸고 조직·주제·맞는 제목은 그대로',async()=>{
+  const {callTitlePerson:t}=await import('../supabase/functions/_shared/call-counterpart.mjs');
+  const who={name:'홍길동',role:'부장',wrong:''};
+  assert.equal(t('예시지부 · 김가상 국장 · 자료 요청',who),'예시지부 · 홍길동 부장 · 자료 요청');
+  assert.equal(t('예시지부 · 김가상국장 · 자료 요청',who),'예시지부 · 홍길동 부장 · 자료 요청');
+  assert.equal(t('예시지부 · 김가상 · 자료 요청',{name:'홍길동'}),'예시지부 · 홍길동 · 자료 요청');
+  assert.equal(t('예시지부 김가상 · 자료 요청',{...who,wrong:'김가상'}),'예시지부 홍길동 부장 · 자료 요청');
+  for(const same of ['예시지부 · 홍길동 국장 · 김가상 국장 건','홍길동부장 · 자료 요청','예시지부 · 자료 요청','서울시 · 자료 요청','김가상 국장 자료 요청'])assert.equal(t(same,who),same,same);
+  assert.equal(t('예시지부 · 김가상 국장 · 자료 요청',null),'예시지부 · 김가상 국장 · 자료 요청');
+});

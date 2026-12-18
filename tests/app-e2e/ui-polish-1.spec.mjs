@@ -125,7 +125,7 @@ test('메뉴 판(폰): 화면이 낮아 판이 길면 아래 끝(메뉴 칸)에 
  const tab=page.locator('#mobileMenuTab'),panel=page.locator('.mobile-menu-panel');
  await tab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect.poll(()=>panel.evaluate(el=>el.getAnimations().length)).toBe(0);
  const m=await panel.evaluate(el=>({over:el.scrollHeight>el.clientHeight+1,top:el.scrollTop}));
- // S68-36(명진 11/23): 메뉴 칸이 먼저 보이게 아래 끝에 맞춰 열린다.
+ // S68-36(사용자 11/23): 메뉴 칸이 먼저 보이게 아래 끝에 맞춰 열린다.
  expect(m.over).toBe(true);expect(await panel.evaluate(el=>Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<=1)).toBe(true);
  // MENU-폰막대: 창에는 메뉴 칸이 없어 맨 아래 줄은 계정 줄 끝(잠금)이다.
  const p=await rect(panel),last=await rect(page.locator('#mobileMenu [data-lock-open]')),bar=await rect(page.locator('.mobile-tabs'));
@@ -149,7 +149,7 @@ test('쓰기 메뉴 없음: PC 사이드바·폰 메뉴 창·☰ 메뉴에 [쓰�
  await expect(page.locator('#appView>.app-nav .nav-sub[aria-label="일정"] .nav-sub-btn:visible')).toHaveText(['달력','할 일','하루 기록']);
  // BASKET-PC메뉴: [정리함] 아래 하위 줄 없음. MULTI-하단바기본노트·S68-37: 새 계정 PC 왼쪽 메뉴는 하단바 기본(노트·일정·자료실·사진) 뒤 잊지 말기.
  await expect(page.locator('#appView>.app-nav .nav-sub[aria-label="정리함"]')).toHaveCount(0);
- await expect(page.locator('#appView>.app-nav .nav-btn:visible')).toHaveText(['노트','일정','파일','사진','읽기','조직·사업',/^자주 가는 링크/]); // NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)  // NAV-파일·읽기합침 · NAV-파일안브리핑
+ await expect(page.locator('#appView>.app-nav .nav-btn:visible')).toHaveText(['노트','일정','생활','파일','조직·사업',/^자주 가는 링크/]); // NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)  // NAV-파일·읽기합침 · NAV-파일안브리핑
  await openWriteFromEntry(page,1280);await expect(page.locator('#edWindow')).toBeVisible();
  await page.keyboard.press('Escape');await expect(page.locator('#edWindow')).toHaveCount(0);
  await page.setViewportSize({width:900,height:900});

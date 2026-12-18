@@ -72,7 +72,9 @@ test('색은 테마 파일 토큰 여덟 가지 + 폴더 없음, 노랑 계열 �
 });
 test('화면 연결: 세 보기 전환·서버 기억·자리 저장 길(기기 저장 없음)', () => {
   const js = read('app/basket-notes.js'), board = read('app/note-board.js'), data = read('app/basket-data.js');
-  for (const v of ['folder', 'list', 'board']) assert.match(js, new RegExp(`data-note-view="${v}"`));
+  // MENU125b: [보드]는 노트 화면 머리 전환이 아니라 [노트] 안 6칸의 한 칸(메뉴 표 rows) — 머리 전환은 [폴더|목록|태그]·[밑줄|메모].
+  for (const v of ['folder', 'list']) assert.match(js, new RegExp(`data-note-view="${v}"`));
+  assert.match(read('app/menu-model.mjs'), /row\('board', '보드', \['basket'\], 'board'\)/);
   assert.match(js, /viewPrefs\.set\('note_view', view, \{rejectable:true\}\)/);
   // S69-83: [전체](metadata.board 저장)는 없앴다 — 저장 길은 보드별 setNoteBoardPlace 하나.
   assert.doesNotMatch(js, /setNoteBoard\b(?!Place)/); assert.doesNotMatch(data, /export function setNoteBoard\(/);

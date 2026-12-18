@@ -1,0 +1,127 @@
+/* [생활] 화면 틀(습관·옷장·식물). 습관 카드 모양은 journal.css(홈 습관 시트와 같은 한 벌). 글자 크기·간격은 --ds-* 토큰만. */
+#appView :is(#habitsView,#wardrobeView,#plantsView){ box-sizing:border-box; min-width:0; min-height:70dvh; } /* 빈 칸도 어디서나 좌우로 밀 수 있게 화면을 채운다 */
+#appView #habitsView .life-body{ padding:0 0 var(--ds-bar-touch); }
+
+/* LIFE-L2 생활 › 옷장(life-wardrobe.js, 확정 docs/design/approved/{life-tab,wardrobe}.md): 종류 칩 한 줄 + [＋ 새 옷] + 그림 칸(폰 3열·PC 6열, 정사각형 자리 고정), 한 벌은 폰 = 목록 자리, PC = 오른쪽 칸.
+   단추 높이·바탕은 공용 6가지 그대로, 글자·간격은 --ds-* 토큰만. */
+#appView #wardrobeView .life-body{ padding:0 0 var(--ds-bar-touch); }
+.lw{ display:flex; align-items:flex-start; gap:var(--ds-gap-pane); min-width:0; }
+.lw-list{ flex:1 1 0; min-width:0; }
+.lw-head{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-bar-touch); padding:0 var(--ds-gap-bar); }
+.lw-chips{ flex:1 1 0; display:flex; flex-wrap:nowrap; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
+#appView .lw button.lw-add,#appView .lw .lw-acts button.row-act,#appView .lw-pick button.row-act{ flex:none; color:var(--kptu-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); white-space:nowrap; }
+.lw-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ds-gap-bar); padding:var(--ds-gap-bar); }
+@media (min-width:600px){ .lw-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:761px){ .lw-grid{ grid-template-columns:repeat(6,minmax(0,1fr)); } .lw.has-detail .lw-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+.lw-card{ position:relative; min-width:0; -webkit-touch-callout:none; user-select:none; }
+#appView .lw button.lw-open{ display:flex; flex-direction:column; align-items:stretch; gap:var(--ds-chip-mark-gap); width:100%; padding:0; text-align:left; color:var(--kptu-ink); }
+.lw-pic{ position:relative; display:flex; align-items:center; justify-content:center; width:100%; aspect-ratio:1/1; border-radius:var(--ds-radius-control); background:var(--kptu-surface-subtle); overflow:hidden; }
+.lw-photo,.lw-photo .diary-photo{ position:absolute; inset:0; display:block; }
+.lw-photo img{ display:block; width:100%; height:100%; object-fit:cover; }
+.lw-svg{ display:block; width:100%; height:100%; object-fit:contain; }
+.lw-ico{ width:58%; height:58%; fill:var(--nw-fill,var(--kptu-surface)); stroke:var(--kptu-muted); stroke-width:1.1; stroke-linejoin:round; }
+.lw-name{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; font-size:var(--ds-text-meta); line-height:1.3; }
+.lw-t{ min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.lw-card > .lw-more{ position:absolute; top:0; right:0; z-index:1; }
+/* [자세히] 보기(요청 4749번): 사진 옆에 글·상태·메모. 폰 한 줄에 하나, 넓으면 둘·셋. 사진은 왼쪽에 고정 폭. */
+.lw-rows{ --lw-side:88px; display:grid; grid-template-columns:minmax(0,1fr); gap:0 var(--ds-gap-pane); padding:0 var(--ds-gap-bar); }
+@media (min-width:600px){ .lw-rows{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (min-width:1100px){ .lw-rows{ grid-template-columns:repeat(3,minmax(0,1fr)); } .lw.has-detail .lw-rows{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.lw-row{ box-sizing:border-box; min-height:calc(var(--lw-side) + var(--ds-gap-bar) * 2); padding:var(--ds-gap-bar) 0 var(--ds-gap-bar) calc(var(--lw-side) + var(--ds-button-gap)); border-bottom:var(--ds-line-width) solid var(--ds-line); }
+#appView .lw .lw-row button.lw-open{ position:static; gap:0; white-space:normal; }
+.lw-row .lw-pic{ position:absolute; left:0; top:var(--ds-gap-bar); width:var(--lw-side); }
+.lw-row .lw-name{ padding-right:var(--ds-bar-touch); font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
+.lw-line{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-meta); line-height:1.4; }
+.lw-note{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); line-height:1.4; overflow-wrap:anywhere; }
+.lw-set{ overflow:hidden; } /* 칩의 넓힌 누르는 범위가 위 이름 줄을 덮지 않게 */
+.lw-conds{ display:flex; flex-wrap:wrap; margin-left:calc(var(--ds-chip-row-pad-x) * -1); }
+#appView .lw textarea.lw-memo-in{ box-sizing:border-box; display:block; width:100%; min-height:0; margin:0; padding:2px; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--kptu-ink); font-size:var(--ds-text-meta); resize:none; user-select:text; }
+#appView .lw textarea.lw-memo-in:focus{ outline:0; box-shadow:inset 0 -1.5px 0 var(--kptu-primary); }
+.lw-card.is-on .lw-pic{ outline:2px solid var(--kptu-primary); outline-offset:-2px; }
+#appView .lw button.lw-open:focus-visible{ outline:none; }
+.lw-open:focus-visible .lw-pic{ outline:2px solid var(--kptu-primary); outline-offset:1px; }
+.lw-detail{ box-sizing:border-box; min-width:0; padding:0 var(--ds-gap-pane) var(--ds-gap-pane); }
+@media (max-width:760px){ .lw.has-detail .lw-list{ display:none; } .lw-detail{ flex:1 1 0; } }
+@media (min-width:761px){ .lw-detail{ flex:0 0 min(420px,45%); position:sticky; top:var(--kptu-stick-top,0px); max-height:calc(100dvh - var(--kptu-stick-top,0px)); overflow:auto; overscroll-behavior:contain; border-left:var(--ds-line-width) solid var(--ds-line); } }
+.lw-top{ display:flex; align-items:center; min-height:var(--ds-bar-touch); margin:0 calc(var(--ds-gap-bar) * -1); }
+.lw-top-name{ flex:1; }
+[data-lw-hero]{ position:relative; width:100%; aspect-ratio:4/3; max-height:45dvh; overflow:hidden; border-radius:var(--ds-radius-box); background:var(--kptu-surface-subtle); }
+[data-lw-hero][data-look="none"]{ box-sizing:border-box; aspect-ratio:3/1; border:var(--ds-line-width) dashed var(--kptu-border-strong); background:none; }
+@media (min-width:761px){ [data-lw-hero]{ max-height:40dvh; } }
+#appView .lw button.lw-hero{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:var(--ds-button-gap); width:100%; padding:0; font-size:var(--ds-text-button); }
+.lw-hero .lw-photo img{ object-fit:contain; }
+#appView .lw :is(.lw-title,.lw-field input,.lw-field select,.lw-field textarea){ box-sizing:border-box; min-width:0; min-height:0; margin:0; padding:0 2px; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--kptu-ink); font-size:var(--ds-text-row); }
+#appView .lw input.lw-title{ width:100%; height:var(--ds-bar-touch); font-size:var(--ds-text-title); font-weight:var(--ds-weight-medium); text-overflow:ellipsis; }
+#appView .lw :is(.lw-title,.lw-field input,.lw-field select,.lw-field textarea):focus{ outline:0; box-shadow:inset 0 -1.5px 0 var(--kptu-primary); }
+.lw-facts{ display:flex; flex-wrap:wrap; gap:0 var(--ds-gap-pane); margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.lw-facts span{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); white-space:nowrap; }
+.lw-acts{ display:flex; align-items:center; min-height:var(--ds-bar-touch); }
+#appView .lw .lw-acts button.row-act{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); }
+.lw-act-ico{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; }
+.lw-field{ display:flex; flex-direction:row; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-bar-touch); margin:0; border-bottom:var(--ds-line-width) solid var(--ds-line); font-size:var(--ds-text-row); }
+.lw-label{ flex:none; width:4.5em; overflow:hidden; color:var(--kptu-muted); font-size:var(--ds-text-meta); white-space:nowrap; text-overflow:ellipsis; }
+.lw-value{ flex:1 1 0; display:flex; align-items:center; min-width:0; }
+#appView .lw .lw-field :is(input:not([type="date"]),select,textarea){ flex:1 1 0; width:100%; height:var(--ds-compact-height); }
+#appView .lw .lw-field textarea{ height:auto; padding:var(--ds-gap-bar) 2px; resize:none; }
+.lw-memo-read{ min-width:0; padding:var(--ds-gap-bar) 0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.lw-seasons{ display:inline-flex; flex-wrap:nowrap; flex:none; }
+.lw-unit{ display:inline-flex; align-items:baseline; gap:2px; white-space:nowrap; }
+#appView .lw .lw-field .lw-unit input{ flex:none; width:auto; min-width:2ch; max-width:12ch; field-sizing:content; }
+.lw-unit em{ font-style:normal; color:var(--kptu-muted); }
+.lw-more-box > summary{ display:flex; align-items:center; min-height:var(--ds-bar-touch); color:var(--kptu-muted); font-size:var(--ds-text-meta); cursor:pointer; }
+.lw-more-box > summary::before{ content:'›'; margin-right:var(--ds-chip-row-gap); }
+.lw-more-box[open] > summary::before{ transform:rotate(90deg); }
+.lw-sec{ margin:var(--ds-gap-pane) 0 var(--ds-chip-row-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.lw-worn{ display:flex; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-gap-pane); margin:0; font-size:var(--ds-text-meta); }
+/* [＋ 새 옷] 판: 폰·폴드는 공용 아래 판 그대로, PC(1100px~)는 오른쪽 아래 떠 있는 판. */
+@media (min-width:1100px){ #lifeClothSheet.bottom-sheet{ inset:auto 24px 24px auto; border-radius:var(--ds-radius-box); } }
+.lw-form-head{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-bar-touch); }
+.lw-form-head b{ flex:1; font-size:var(--ds-text-head); font-weight:var(--ds-weight-medium); }
+.lw-form-head .primary{ order:1; }
+.lw-pick{ display:flex; align-items:center; gap:var(--ds-gap-pane); padding:var(--ds-gap-bar) 0; }
+.lw-pick-pic{ flex:none; display:flex; align-items:center; justify-content:center; width:96px; height:96px; overflow:hidden; border-radius:var(--ds-radius-box); background:var(--kptu-surface-subtle); color:var(--kptu-faint); }
+.lw-pick-pic img{ width:100%; height:100%; object-fit:cover; }
+.lw-pick-acts{ display:flex; flex-direction:column; align-items:flex-start; justify-content:space-evenly; min-height:96px; }
+.lw-form .lw-field{ font-weight:var(--ds-weight-regular); }
+.lw-form .lw-field input[type="text"]{ flex:1 1 0; box-sizing:border-box; min-width:0; height:var(--ds-compact-height); min-height:0; margin:0; padding:0 2px; border:0; border-radius:0; background:transparent; color:var(--kptu-ink); }
+.lw-form .lw-field input[type="text"]:focus{ outline:0; box-shadow:inset 0 -1.5px 0 var(--kptu-primary); }
+.lw-form-say{ min-height:1.4em; margin:var(--ds-chip-row-gap) 0 0; color:var(--kptu-danger); font-size:var(--ds-text-meta); }
+
+/* LIFE-L3 생활 › 식물(life-plants.js, 확정 docs/design/approved/life-tab.md 3번): 옷장 그림 칸·한 벌 틀(.lw-*)을 그대로 쓰고, 식물만 다른 것은 카드(사진 4:3 + 물 줄)·기록(날짜 머리 + 사진 크게)이다. 글자 크기·간격은 --ds-* 토큰만. */
+#appView #plantsView .life-body{ padding:0 0 var(--ds-bar-touch); }
+.lp .lw-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (min-width:600px){ .lp .lw-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (min-width:761px){ .lp .lw-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } .lp.has-detail .lw-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.lp .lw-pic{ aspect-ratio:4/3; }
+.lp .lw-name{ justify-content:space-between; }
+.lp-no{ flex:none; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.lp-sub{ min-width:0; overflow:hidden; color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.3; white-space:nowrap; text-overflow:ellipsis; }
+.lp-foot{ display:flex; align-items:center; justify-content:space-between; gap:var(--ds-chip-row-gap); min-height:var(--ds-bar-touch); }
+.lp-last{ min-width:0; overflow:hidden; color:var(--kptu-muted); font-size:var(--ds-text-meta); white-space:nowrap; text-overflow:ellipsis; }
+#appView .lp button.lp-water,#appView .lp .lw-acts button.row-act{ display:inline-flex; flex:none; align-items:center; gap:var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); white-space:nowrap; }
+#appView .lp button.lp-water[aria-pressed="true"],#appView .lp .lw-acts button[aria-pressed="true"]{ color:var(--kptu-primary-text); }
+.lp .lw-ico{ width:34%; height:34%; fill:none; }
+.lp-log{ display:flex; flex-direction:column; min-width:0; }
+.lp-day{ min-width:0; margin:0 0 var(--ds-gap-pane); }
+.lp-day-head{ margin:0 0 var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); }
+.lp-item{ position:relative; min-width:0; padding:var(--ds-chip-row-gap) 0; border-bottom:var(--ds-line-width) solid var(--ds-line); }
+.lp-item:focus-visible{ outline:2px solid var(--kptu-primary); outline-offset:1px; }
+.lp-top{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; }
+.lp-marks{ flex:1 1 0; display:flex; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-width:0; }
+.lp-mark{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-row); white-space:nowrap; }
+.lp-mark.is-warn{ color:var(--kptu-danger); }
+.lp-mark b{ font-weight:var(--ds-weight-medium); }
+.lp-more{ flex:none; }
+.lp-memo{ margin:var(--ds-chip-row-gap) 0 0; overflow-wrap:anywhere; white-space:pre-wrap; font-size:var(--ds-text-row); }
+.lp-photos{ display:flex; flex-direction:column; gap:var(--ds-chip-row-gap); margin-top:var(--ds-gap-bar); }
+#appView .lp .lp-photo{ display:block; width:100%; padding:0; border-radius:var(--ds-radius-box); overflow:hidden; background:var(--kptu-surface-subtle); }
+.lp-photo img{ display:block; width:100%; max-height:60dvh; object-fit:contain; }
+.lp-gone{ color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.lp-pickbar{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-bar-touch); }
+.lp-pickbar .lw-label{ flex:1; }
+.lp-picks{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--ds-gap-bar); padding-bottom:var(--ds-gap-bar); }
+#appView .lp-picks .lp-pick{ position:relative; display:block; aspect-ratio:1/1; padding:0; border-radius:var(--ds-radius-control); overflow:hidden; background:var(--kptu-surface-subtle); }
+.lp-pick img{ display:block; width:100%; height:100%; object-fit:cover; }
+.lp-pick[aria-pressed="true"]{ outline:2px solid var(--kptu-primary); outline-offset:-2px; }
+@media (min-width:1100px){ :is(#lifePlantSheet,#lifeRecSheet).bottom-sheet{ inset:auto 24px 24px auto; border-radius:var(--ds-radius-box); } }
+.lw-form .lw-field .lw-chips input[type="text"]{ flex:1 1 6em; min-width:6em; }

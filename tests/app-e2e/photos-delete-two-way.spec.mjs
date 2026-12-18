@@ -98,7 +98,7 @@ async function fixture(page, { app = false, connected = true, copyMissing = [] }
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -213,7 +213,7 @@ test.describe('폰 앱 412', () => {
   });
 });
 
-// S48-32(명진 실기기 11/03 00:03): 원드라이브 칩을 켠 보통 목록에서는 폰·원드라이브 같은 사진이 원드라이브 칸(O1)으로 보인다.
+// S48-32(사용자 실기기 11/03 00:03): 원드라이브 칩을 켠 보통 목록에서는 폰·원드라이브 같은 사진이 원드라이브 칸(O1)으로 보인다.
 // 그 칸만 골라도 폰 원본 짝(사진 정리와 같은 짝 판정)이 있으면 두 갈래 창. 짝 없는 원드라이브 칸만이면 예전 그대로. 크게 보기 한 장도 같은 판단.
 test.describe('폰 앱 412 · 원드라이브 칸', () => {
   test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
@@ -303,7 +303,7 @@ test.describe('폰 앱 412 · 원드라이브 칸', () => {
   });
 });
 
-// S52-06 PHOTO-폰지우기안전장치(명진 11/07 '모두 추천대로'): 백업 없는 폰 원본은 기본으로 지우지 않고, 지우기 전 개수·용량 요약 한 번.
+// S52-06 PHOTO-폰지우기안전장치(사용자 11/07 '모두 추천대로'): 백업 없는 폰 원본은 기본으로 지우지 않고, 지우기 전 개수·용량 요약 한 번.
 test.describe('폰 앱 412 · 삭제 안전장치', () => {
   test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
   const trashedIds = async page => (await sentOf(page, /^photos:trash:/)).flatMap(m => m.slice('photos:trash:'.length).split(',')).sort();

@@ -36,6 +36,12 @@ export const realDay = day => DAY.test(String(day)) && utc(day).toISOString().sl
 export const dayParts = day => { const [, m, d] = String(day).split('-').map(Number); return {m, d, w:WEEKDAY[utc(day).getUTCDay()]}; };
 // The form's day cell: "10.19.(월)" (5. 주요 일정 uses the same, journal-weekly.js).
 export const formDay = day => { const {m, d, w} = dayParts(day); return `${m}.${d}.(${w})`; };
+// 주요 일정의 날짜 글: 하루 '12.22.(화)', 기간 '12.22.(화)~12.23.(수)', 해를 넘기면 해도 '2026.12.31.(목)~2027.1.1.(금)'(화면·복사·한글 파일 같은 글).
+export const rangeDay = (first, last) => {
+  if (!last || last <= first) return formDay(first);
+  const year = day => (first.slice(0, 4) === last.slice(0, 4) ? '' : `${day.slice(0, 4)}.`);
+  return `${year(first)}${formDay(first)}~${year(last)}${formDay(last)}`;
+};
 export const dayLabel = item => (item.until && item.until !== item.day ? `${formDay(item.day)} ~ ${formDay(item.until)}` : formDay(item.day));
 const pad = n => String(n).padStart(2, '0');
 const nearestYear = (m, d, near) => {

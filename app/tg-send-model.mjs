@@ -54,16 +54,25 @@ export function errorText(err) {
 const RESULT = Object.freeze({sent: '보냄', failed: '실패', skipped: '보내지 않음', queued: '보내는 중'});
 const REASON = Object.freeze({
   PRIVACY: '상대가 막음', GONE: '없는 계정', CHANGED: '다른 사람', TG_BLOCKED: '텔레그램이 막음', ERROR: '오류',
-  STOPPED: '앞에서 멈춤', DUPLICATE: '방금 보냄', INTERRUPTED: '중단', EXPIRED: '시간 지남', TG_NOT_CONNECTED: '연결 끊김',
+  CANCELLED: '안 보냄', STOPPED: '앞에서 멈춤', DUPLICATE: '방금 보냄', INTERRUPTED: '중단', EXPIRED: '시간 지남', TG_NOT_CONNECTED: '연결 끊김',
 });
-export const resultLabel = (status, reason) => [RESULT[status] || String(status || ''), reason ? REASON[reason] || '' : ''].filter(Boolean).join(' · ');
+// 첨부가 든 일의 까닭(서버 기록 reason_detail). 일부만 갔거나 갔는지 모르는 것은 '실패'로 뭉뚱그리지 않는다.
+const DETAIL = Object.freeze({
+  CHANGED_FILE: '파일이 그사이 바뀜', FILE_NOT_FOUND: '파일이 없음', DRIVE_NOT_CONNECTED: '드라이브 연결 끊김', UNCERTAIN: '갔는지 모름 — 텔레그램에서 확인해 주세요',
+});
+export function resultLabel(status, reason, detail = '') {
+  const why = DETAIL[detail] || (/^PARTIAL_/.test(detail || '') ? '일부만 감 — 텔레그램에서 확인해 주세요' : '') || (reason ? REASON[reason] || '' : '');
+  return [RESULT[status] || String(status || ''), why].filter(Boolean).join(' · ');
+}
 export function sendLine(job, items) {
   const mine = (Array.isArray(items) ? items : []).filter(i => i.job_id === job.id);
   const sent = mine.filter(i => i.status === 'sent').length;
   const head = String(job.text || '').replace(/\s+/g, ' ').trim();
+  const files = (Array.isArray(job.files) ? job.files : []).map(f => String(f?.name || '')).filter(Boolean);
   return {
     text: [...head].length > 40 ? `${[...head].slice(0, 40).join('')}…` : head,
+    files: files.length > 1 ? `${files[0]} 외 ${files.length - 1}` : files[0] || '',
     sum: `${sent}/${Number(job.recipient_count) || mine.length}명 보냄`,
-    people: mine.sort((a, b) => a.position - b.position).map(i => ({name: String(i.name || ''), result: resultLabel(i.status, i.reason)})),
+    people: mine.sort((a, b) => a.position - b.position).map(i => ({name: String(i.name || ''), result: resultLabel(i.status, i.reason, i.reason_detail)})),
   };
 }

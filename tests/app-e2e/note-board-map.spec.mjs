@@ -45,7 +45,7 @@ async function fixture(page, width, { reject = null } = {}) {
   });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(3);
   return { errors, linkCalls, linkRows, rows };
 }
@@ -129,7 +129,7 @@ test('PC: 손잡이 끌어 잇기 → 카드 옮기면 선이 따라옴 → 메�
   await page.waitForFunction(() => window.KPTURouter?.go);
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(lines(page)).toHaveCount(1);
   await expect(page.locator('[data-nb-line] .nb-line')).toHaveClass(/nb-dashed/);
   await expect(page.locator('[data-nb-line] .nb-label')).toHaveText('이어지는 생각');
@@ -194,7 +194,7 @@ for (const width of [390, 412, 884]) {
       return null;
     });
     await touch(cdp, 'touchStart', [blank]); await swipe(cdp, blank, { x: blank.x - 200, y: blank.y }, 6); await touch(cdp, 'touchEnd', []);
-    await expect(page.locator('.nv-switch [data-note-view="board"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'board');
     expect(await noOverflow(page)).toBe(true);
     expect(errors).toEqual([]);
   });

@@ -1,5 +1,4 @@
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
-import { inspectBasketOriginal } from '../_shared/basket-file-origin.ts';
 import { readBoundedJson } from '../_shared/bounded-json.mjs';
 import { createHwpEdit, HwpEditError, restFolderStore } from '../_shared/hwp-edit.ts';
 import { createDocumentText } from '../_shared/document-text.ts';
@@ -12,6 +11,7 @@ import { withWebCors } from "../_shared/web-cors.ts";
 import { callerOwnerWorkspace, WorkspaceDriveError, workspaceDriveToken } from '../_shared/workspace-drive-token.ts';
 import { safeErrorLog, safeErrorMessage } from "../_shared/safe-error.ts";
 import { calendarAccessToken, CalendarTokenError } from '../_shared/google-calendar-token.ts';
+import { purgeDocument } from '../_shared/document-purge.ts';
 import { EventAttachError, eventFolderOrigin, findEventAttachment, isEventRef } from '../_shared/event-attach-file.ts';
 
 const SB = Deno.env.get('SUPABASE_URL')!;
@@ -115,118 +115,74 @@ async function assertDeleteAccess(userId: string, doc: any) {
   }
 }
 
-// S70 LIB-묶음삭제 ③: [드라이브에서 가져오기]·'드라이브 정리 대기'에서 등록한 자료는 앱이 만든 파일이 아니라 명진 드라이브 원본을 '연결만' 한 것이다.
-// 그 자료를 지우면 자료실 목록에서만 빼고 드라이브 파일은 건드리지 않는다(drive_result 'preserved', reason 'linked_original').
-// 표식은 등록할 때 남기는 classification_note 앞머리(library-files drive-import.mjs·top-files.mjs). 화면 쪽 같은 목록: app/library-delete-many.mjs LINKED_NOTES.
-const LINKED_NOTES = ['드라이브에서 가져옴', '드라이브 정리 대기에서 등록'];
-const isLinkedOriginal = (doc: any) => LINKED_NOTES.some(p => String(doc?.classification_note || '').startsWith(p));
-
-type DeleteCtx = { workspace?: string; tokens?: Map<string, () => Promise<string>>; tokenError?: unknown };
-async function deleteDocument(userId: string, documentId: string, ctx: DeleteCtx = {}) {
-  const rows = await db(`app_documents?id=eq.${encodeURIComponent(documentId)}&select=*&limit=1`);
-  const doc = rows?.[0];
-  if (!doc) throw new Error('파일을 찾을 수 없습니다.');
-  if (doc.id !== documentId || typeof doc.workspace_id !== 'string' || (doc.file_id != null && typeof doc.file_id !== 'string')) {
-    throw Object.assign(new Error('자료의 원본 연결을 확인하지 못했습니다. 삭제하지 않고 다시 확인해 주세요.'), { code: 'DOCUMENT_CHANGED' });
-  }
-  // 묶음 삭제: 부른 사람 owner 작업공간(서버가 auth.uid()로 찾은 값)의 자료만.
-  if (ctx.workspace !== undefined && doc.workspace_id !== ctx.workspace) throw Object.assign(new Error('워크스페이스 소유자 권한이 필요합니다.'), { code: 'FORBIDDEN' });
-  await assertDeleteAccess(userId, doc);
-
-  // Fix the server-read source; a late request must not delete a replacement.
-  const sourceWorkspace = doc.workspace_id, sourceFile = doc.file_id ?? null;
-  let driveResult = sourceFile ? 'unchanged' : 'no_file';
-  const recheckSource = async () => {
-    try {
-      const current = await db(`app_documents?id=eq.${encodeURIComponent(documentId)}&select=id,workspace_id,file_id&limit=1`);
-      if (current?.[0]?.id !== doc.id || current[0].workspace_id !== sourceWorkspace || (current[0].file_id ?? null) !== sourceFile) {
-        throw Object.assign(new Error('자료의 파일 연결이 바뀌었습니다. 다시 확인해 주세요.'), { code: 'DOCUMENT_CHANGED' });
-      }
-      await assertDeleteAccess(userId, current[0]);
-    } catch (e) {
-      throw Object.assign(e instanceof Error ? e : new Error('자료의 현재 상태를 확인하지 못했습니다.'), { drive_result: driveResult });
-    }
-  };
-  let token: string | undefined;
-  // 묶음 삭제는 한 요청 안에서 Drive 토큰을 한 번만 받는다(작업공간별 하나, driveTokenFor가 owner 확인).
-  const tokenGetter = () => {
-    if (!ctx.tokens) return driveTokenFor(userId, sourceWorkspace);
-    let g = ctx.tokens.get(sourceWorkspace);
-    if (!g) {
-      // 토큰을 못 받은 까닭은 원본 판정(inspectBasketOriginal)이 다른 오류로 감싸므로 따로 적어 둔다(묶음 삭제가 멈출지 정함).
-      const inner = driveTokenFor(userId, sourceWorkspace);
-      g = () => inner().catch(e => { ctx.tokenError ??= e; throw e; });
-      ctx.tokens.set(sourceWorkspace, g);
-    }
-    return g;
-  };
-  const getToken = async () => token ?? (token = await tokenGetter()());
-  const linked = !!sourceFile && isLinkedOriginal(doc);
-  const origin = linked ? { preserveDrive: true, reason: 'linked_original', missing: false, trashed: false } : sourceFile ? await inspectBasketOriginal({ userId, workspaceId: sourceWorkspace, fileId: sourceFile }, {
-    readPage: (path, start, end) => db(path, { prefer: 'count=exact', range: [start, end] }),
-    driveToken: getToken, fetch,
-  }) : { preserveDrive: false, reason: 'ordinary_library', missing: false, trashed: false };
-  // CAL-일정첨부 요청 6번(S59-23): '자료실 › 일정 첨부' 폴더의 원본(일정에 붙인 사진을 사업 보고로 넘긴 자료 등)은 자료 행만 지우고
-  // Drive 원본은 둔다. 그 파일을 쓰는 Google 일정이 있는지는 서버가 다 알 수 없으므로 되돌릴 수 없는 쪽(휴지통)을 피한다.
-  // 확인하지 못하면 아무것도 바꾸지 않고 멈춘다(EVENT_ORIGIN_UNKNOWN — 바구니 원본 확인과 같은 쪽).
-  let eventOriginal = false;
-  if (sourceFile && !origin.preserveDrive && !origin.missing && !origin.trashed) {
-    try {
-      eventOriginal = await eventFolderOrigin({ rest: (path: string) => db(path) }, sourceWorkspace, sourceFile, getToken, { fetch }) === 'event';
-    } catch {
-      throw Object.assign(new Error('일정 첨부 원본인지 확인하지 못했습니다. 삭제하지 않고 다시 확인해 주세요.'), { code: 'EVENT_ORIGIN_UNKNOWN' });
-    }
-  }
-  driveResult = origin.preserveDrive || eventOriginal ? 'preserved' : origin.missing ? 'missing' : origin.trashed ? 'already_trashed' : driveResult;
-  await recheckSource();
-  if (sourceFile && !origin.preserveDrive && !eventOriginal && !origin.missing && !origin.trashed) {
-    let dr: Response;
-    try {
-      dr = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sourceFile)}`, {
-        method: 'PATCH', redirect: 'error',
-        headers: { Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ trashed: true }),
-      });
-    } catch {
-      throw Object.assign(new Error('Google Drive 휴지통 이동 결과를 확인하지 못했습니다.'), { code: 'RESULT_UNKNOWN', drive_result: 'unknown' });
-    }
-    if (!dr.ok && dr.status !== 404) throw Object.assign(new Error('Google Drive 휴지통 이동에 실패했습니다.'), { code: 'RESULT_UNKNOWN', drive_result: 'unknown' });
-    driveResult = dr.status === 404 ? 'missing' : 'trashed';
-  }
-  await recheckSource();
-  // Preserve the existing token -> document deletion order. These REST writes
-  // are not one DB transaction; any uncertain write is reported for readback.
-  let tokenDeleteResult = 'not_started', documentDeleteResult = 'not_started';
-  try {
-    tokenDeleteResult = 'unknown';
-    await db(`app_drive_download_tokens?document_id=eq.${encodeURIComponent(documentId)}`, { method: 'DELETE' });
-    tokenDeleteResult = 'confirmed';
-    const matchFile = sourceFile === null ? 'is.null' : `eq.${encodeURIComponent(sourceFile)}`;
-    documentDeleteResult = 'unknown';
-    const removed = await db(`app_documents?id=eq.${encodeURIComponent(documentId)}&workspace_id=eq.${encodeURIComponent(sourceWorkspace)}&file_id=${matchFile}`, { method: 'DELETE', prefer: 'return=representation' });
-    if (!Array.isArray(removed) || removed.length !== 1 || removed[0].id !== doc.id) throw new Error('Delete result not confirmed');
-    documentDeleteResult = 'confirmed';
-  } catch {
-    throw Object.assign(new Error('자료 등록 삭제 결과를 확인하지 못했습니다. 다시 삭제하지 말고 목록을 새로 확인해 주세요.'), { code: 'RESULT_UNKNOWN', drive_result: driveResult, token_delete_result: tokenDeleteResult, document_delete_result: documentDeleteResult });
-  }
-  return { ok: true, drive_result: driveResult, drive_preserved: origin.preserveDrive || eventOriginal, reason: eventOriginal ? 'event_attachment' : origin.reason };
-}
-
-// S70 LIB-묶음삭제 ②(명진 11/24 18:07 "2300개 다 삭제했는데 왜 삭제가 안 되지?"): 여러 자료를 한 요청으로 지운다.
-// 자료마다 하나씩 지우기(deleteDocument)와 같은 검사·같은 순서(owner 확인 → 원본 판정 → Drive → 토큰 → 자료 행)를 그대로 쓰고,
-// 한 요청에 DELETE_MANY_MAX개까지, 동시에 DELETE_MANY_PARALLEL개씩. 부른 사람의 owner 작업공간은 서버가 auth 사용자로 찾는다(화면이 보낸 작업공간 값은 받지 않음).
-// Drive 연결 문제(토큰 갱신 실패·연결 없음)면 남은 것은 손대지 않고 SKIPPED로 돌려준다(stopped). 결과는 자료마다 {id, ok, ...}.
-const DELETE_MANY_MAX = 50, DELETE_MANY_PARALLEL = 6;
-const driveAuthFailure = (e: any) => e?.code === 'DRIVE_NOT_CONNECTED' || /Google Drive 토큰 갱신/.test(String(e?.message || ''));
-async function deleteMany(userId: string, body: any) {
-  const raw = body?.document_ids;
-  if (!Array.isArray(raw) || !raw.length || raw.length > DELETE_MANY_MAX || raw.some(v => typeof v !== 'string' || !UUID.test(v)) || new Set(raw).size !== raw.length) {
-    throw fail('지울 자료 목록을 확인하지 못했습니다.', 'INVALID_REQUEST');
-  }
+// TRASH-자료실자료 ②(요청 #3636, 설계 docs/design/library-document-trash.md): 자료 [삭제]는 휴지통으로 = deleted_at만 채운다.
+// 행·연결·폴더 칸·브리핑과 Drive 원본은 그대로(되살리기 = app_trash_restore('document')). 파일까지 지우는 것은 영구 삭제(purge)와 30일 자동 비우기뿐이다.
+// 부른 사람의 owner 작업공간은 서버가 auth 사용자로 찾고(화면이 보낸 작업공간 값은 받지 않음) 그 작업공간의 자료만 표시한다.
+// 이미 휴지통인 자료는 성공으로 본다(다시 눌러도 영구 삭제되지 않음). 이미 내준 내려받기 열쇠는 함께 지운다.
+// 답의 drive_result·reason은 앞 화면(휴지통을 모르는 판)도 사실대로 안내하는 값이다: '목록에서 뺐어요. 드라이브 원본은 그대로 뒀어요.'
+const DOCUMENTS_MAX = 50, PURGE_PARALLEL = 6;
+const TRASHED = { trashed: true, drive_result: 'preserved', drive_preserved: true, reason: 'linked_original' };
+const unknownTrash = () => fail('휴지통으로 옮겼는지 확인하지 못했습니다. 목록을 새로 확인해 주세요.', 'RESULT_UNKNOWN');
+async function trashDocuments(userId: string, ids: string[]) {
   const own = await callerOwnerWorkspace({ rest: (path: string) => db(path) }, userId);
   if (!own) throw fail('워크스페이스 소유자 권한이 필요합니다.', 'FORBIDDEN');
-  const ctx: DeleteCtx = { workspace: own, tokens: new Map() };
-  const ids: string[] = raw;
+  const list = ids.map(encodeURIComponent).join(',');
+  const rows = await db(`app_documents?id=in.(${list})&select=id,workspace_id,deleted_at&limit=${ids.length}`);
+  if (!Array.isArray(rows)) throw fail('자료를 확인하지 못했습니다.', 'LOOKUP_FAILED');
+  const found = new Map<string, any>(rows.map((r: any) => [String(r?.id), r]));
+  const live = ids.filter(id => { const r = found.get(id); return r && r.workspace_id === own && !r.deleted_at; });
+  const done = new Set<string>(ids.filter(id => { const r = found.get(id); return r && r.workspace_id === own && r.deleted_at; }));
+  let unknown = false;
+  if (live.length) {
+    const mine = `id=in.(${live.map(encodeURIComponent).join(',')})&workspace_id=eq.${encodeURIComponent(own)}`;
+    try {
+      const marked = await db(`app_documents?${mine}&deleted_at=is.null&select=id`, { method: 'PATCH', prefer: 'return=representation', body: { deleted_at: new Date().toISOString() } });
+      if (!Array.isArray(marked)) throw unknownTrash();
+      for (const r of marked) done.add(String(r?.id));
+    } catch { unknown = true; }
+    if (done.size) {
+      try { await db(`app_drive_download_tokens?document_id=in.(${[...done].map(encodeURIComponent).join(',')})`, { method: 'DELETE' }); }
+      catch { console.error('document-actions trash token cleanup failed'); } // 열쇠는 짧게 살고 내려받기 때 자료를 다시 확인한다 — 휴지통 넣기는 이미 됐다
+    }
+  }
+  return ids.map(id => {
+    if (done.has(id)) return { id, ok: true, ...TRASHED };
+    const r = found.get(id);
+    return { id, ok: false, code: !r ? 'NOT_FOUND' : r.workspace_id !== own ? 'FORBIDDEN' : unknown ? 'RESULT_UNKNOWN' : 'DOCUMENT_CHANGED' };
+  });
+}
+async function trashOne(userId: string, documentId: string) {
+  const [r] = await trashDocuments(userId, [documentId]);
+  if (r.ok) return r;
+  const code = (r as { code: string }).code;
+  if (code === 'NOT_FOUND') throw fail('파일을 찾을 수 없습니다.', code);
+  if (code === 'FORBIDDEN') throw fail('워크스페이스 소유자 권한이 필요합니다.', code);
+  if (code === 'DOCUMENT_CHANGED') throw fail('자료가 그사이 바뀌었습니다. 다시 확인해 주세요.', code);
+  throw unknownTrash();
+}
+function documentIds(body: any): string[] {
+  const raw = body?.document_ids;
+  if (!Array.isArray(raw) || !raw.length || raw.length > DOCUMENTS_MAX || raw.some(v => typeof v !== 'string' || !UUID.test(v)) || new Set(raw).size !== raw.length) {
+    throw fail('지울 자료 목록을 확인하지 못했습니다.', 'INVALID_REQUEST');
+  }
+  return raw;
+}
+async function deleteMany(userId: string, body: any) {
+  return { ok: true, stopped: false, results: await trashDocuments(userId, documentIds(body)) };
+}
+
+// 영구 삭제(action 'purge', {document_ids}): 휴지통에 든 자료만. 자료마다 공용 _shared/document-purge.ts(원본 판정 → Drive 휴지통 → 자료 행)를 돌린다.
+// 한 요청에 DOCUMENTS_MAX개까지, 동시에 PURGE_PARALLEL개씩. Drive 토큰은 한 요청에서 한 번만 받는다.
+// Drive 연결 문제(토큰 갱신 실패·연결 없음)면 남은 것은 손대지 않고 SKIPPED로 돌려준다(stopped). 결과는 자료마다 {id, ok, ...}.
+const driveAuthFailure = (e: any) => e?.code === 'DRIVE_NOT_CONNECTED' || /Google Drive 토큰 갱신/.test(String(e?.message || ''));
+async function purgeMany(userId: string, body: any) {
+  const ids = documentIds(body);
+  const own = await callerOwnerWorkspace({ rest: (path: string) => db(path) }, userId);
+  if (!own) throw fail('워크스페이스 소유자 권한이 필요합니다.', 'FORBIDDEN');
+  // 토큰을 못 받은 까닭은 원본 판정이 다른 오류로 감싸므로 따로 적어 둔다(묶음을 멈출지 정함).
+  let tokenError: unknown;
+  const inner = driveTokenFor(userId, own);
+  const deps = { db, fetch, driveToken: () => inner().catch(e => { tokenError ??= e; throw e; }) };
   const results: Record<string, unknown>[] = new Array(ids.length);
   let next = 0, stopped = false;
   const work = async () => {
@@ -234,32 +190,34 @@ async function deleteMany(userId: string, body: any) {
       const i = next++, id = ids[i];
       if (stopped) { results[i] = { id, ok: false, code: 'SKIPPED' }; continue; }
       try {
-        const r = await deleteDocument(userId, id, ctx);
+        const r = await purgeDocument({ userId, workspaceId: own, documentId: id }, deps);
         results[i] = { id, ok: true, drive_result: r.drive_result, drive_preserved: r.drive_preserved, reason: r.reason };
       } catch (e) {
-        const auth = driveAuthFailure(e) || driveAuthFailure(ctx.tokenError);
+        const auth = driveAuthFailure(e) || driveAuthFailure(tokenError);
         if (auth) stopped = true;
         const code = auth ? 'DRIVE_AUTH' : typeof (e as { code?: unknown })?.code === 'string' ? (e as { code: string }).code : 'FAILED';
-        const drive = (e as { drive_result?: unknown })?.drive_result;
-        results[i] = { id, ok: false, code, ...(typeof drive === 'string' ? { drive_result: drive } : {}) };
-        console.error('document-actions delete-many item failed', { code });
+        const phases = ['drive_result', 'token_delete_result', 'document_delete_result'].filter(k => typeof (e as Record<string, unknown>)?.[k] === 'string');
+        results[i] = { id, ok: false, code, ...Object.fromEntries(phases.map(k => [k, (e as Record<string, unknown>)[k]])) };
+        console.error('document-actions purge item failed', { code });
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(DELETE_MANY_PARALLEL, ids.length) }, work));
+  await Promise.all(Array.from({ length: Math.min(PURGE_PARALLEL, ids.length) }, work));
   return { ok: true, stopped, results };
 }
 
 // BASKET-4b-1 B: register a basket note attachment in the library as a second
 // reference to the same Drive file. No copy, move or upload: deleting either side
-// later keeps the original (inspectBasketOriginal above, basket note-delete).
+// later keeps the original (inspectBasketOriginal in _shared/document-purge.ts, basket note-delete).
 // No unique index on app_documents.file_id exists, so the duplicate check is a
 // read before the write; the caller holds one request per attachment.
 // meetingId를 주면 그 사업 보고에 이은 자료만 본다(CAL-일정첨부 6번: 같은 원본도 보고마다 자료 행 하나).
 async function registeredDocument(workspaceId: string, fileId: string, meetingId?: string) {
   const inMeeting = meetingId ? `&meeting_id=eq.${encodeURIComponent(meetingId)}` : '';
-  const rows = await db(`app_documents?workspace_id=eq.${encodeURIComponent(workspaceId)}&file_id=eq.${encodeURIComponent(fileId)}${inMeeting}&select=id,title&order=created_at.asc&limit=1`);
+  const rows = await db(`app_documents?workspace_id=eq.${encodeURIComponent(workspaceId)}&file_id=eq.${encodeURIComponent(fileId)}${inMeeting}&select=id,title,deleted_at&order=deleted_at.desc.nullsfirst,created_at.asc&limit=1`);
   if (!Array.isArray(rows)) throw fail('자료실 등록 여부를 확인하지 못했습니다.', 'LOOKUP_FAILED');
+  // TRASH-자료실자료 ②(설계 3-1): 살아 있는 자료가 먼저다(nullsfirst). 휴지통에만 있으면 새로 만들지 않고 되살리라고 알린다(되살린 뒤 같은 자료가 둘이 되지 않게).
+  if (rows[0]?.deleted_at) throw fail('같은 자료가 휴지통에 있어요. 휴지통에서 되살려 주세요.', 'DOCUMENT_IN_TRASH');
   return rows[0] ? { id: String(rows[0].id), title: String(rows[0].title ?? '') } : null;
 }
 
@@ -373,7 +331,7 @@ async function registerDriveFile(userId: string, body: { drive_file_id?: unknown
 // '일정에 붙인 사진'을 같은 Drive 원본을 가리키는 자료 행으로 그 사업 보고에 잇는다. 올리기·복사·옮기기 없음(registerDriveDocument).
 // - 사업 보고·작업공간은 서버가 읽은 값(휴지통 아님 + 부른 사람의 owner 작업공간과 같음). 화면이 보낸 작업공간·이름·형식은 쓰지 않는다.
 // - 그 파일이 지금 그 일정의 사진 첨부인지는 부른 사람 자기 캘린더 토큰으로 일정을 다시 읽어 확인한다(_shared/event-attach-file.ts).
-// - 이 작업공간 '자료실 › 일정 첨부' 폴더의 원본만 넘긴다. 그래야 사업 보고에서 그 자료를 지울 때 'Drive 원본은 둔다'(deleteDocument)가 늘 맞는다.
+// - 이 작업공간 '자료실 › 일정 첨부' 폴더의 원본만 넘긴다. 그래야 사업 보고에서 그 자료를 지울 때 'Drive 원본은 둔다'(_shared/document-purge.ts)가 늘 맞는다.
 // - 같은 보고에 같은 원본 자료가 이미 있으면 새로 만들지 않는다(exists). 종류·날짜는 화면이 고른 값(모양만 확인, 없으면 '기타'·빈 값).
 const EVENT_PHOTO_NOTE = '일정에 붙인 사진에서 기록으로(같은 Drive 원본)';
 const CATEGORY_TEXT = /^[^\u0000-\u001f\u007f]{1,60}$/;
@@ -464,7 +422,8 @@ const textReader = (userId: string, workspaceId: string) => createDocumentText({
 async function readDocumentText(userId: string, body: { document_id?: unknown }) {
   const id = String(body?.document_id || '').toLowerCase();
   if (!UUID.test(id)) throw fail('자료를 확인할 수 없습니다.', 'INVALID_REQUEST');
-  const rows = await db(`app_documents?id=eq.${encodeURIComponent(id)}&select=id,workspace_id,file_id,file_name,mime_type,file_size,extraction_status&limit=1`);
+  // TRASH-자료실자료 ①: 휴지통 자료는 글자를 읽지 않는다(서버 키는 숨김 정책을 건너뛰므로 직접 거른다).
+  const rows = await db(`app_documents?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&select=id,workspace_id,file_id,file_name,mime_type,file_size,extraction_status&limit=1`);
   const doc = rows?.[0];
   if (!doc || doc.id !== id || typeof doc.workspace_id !== 'string') throw fail('자료를 찾을 수 없습니다.', 'DOCUMENT_NOT_FOUND');
   try { await assertDeleteAccess(userId, doc); } catch { throw fail('워크스페이스 소유자 권한이 필요합니다.', 'FORBIDDEN'); }
@@ -543,7 +502,7 @@ Deno.serve(withWebCors(async (req: Request) => {
     if (action === 'rename-file') {
       const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
       try {
-        return json(await renameFile(body, { userDb: userDbFor(token), driveToken: driveTokenFor(user.id), fetch, now: Date.now }));
+        return json(await renameFile(body, { userDb: userDbFor(token), trashDb: (path, opts = {}) => db(path, opts), driveToken: driveTokenFor(user.id), fetch, now: Date.now }));
       } catch (e) {
         // 400: 아무것도 바꾸지 않고 거절. 503: Drive 또는 일부 줄이 바뀌었을 수 있다 — 화면이 다시 읽는다.
         const code = typeof (e as { code?: unknown })?.code === 'string' ? (e as { code: string }).code : 'RESULT_UNKNOWN';
@@ -627,18 +586,18 @@ Deno.serve(withWebCors(async (req: Request) => {
         return json({ error: safeErrorMessage(e), ...(code ? { code } : {}) }, code === 'RESULT_UNKNOWN' ? 503 : 400);
       }
     }
-    if (action === 'delete-many') {
+    if (action === 'delete-many' || action === 'purge') {
       try {
-        return json(await deleteMany(user.id, body));
+        return json(action === 'purge' ? await purgeMany(user.id, body) : await deleteMany(user.id, body));
       } catch (e) {
         const code = typeof (e as { code?: unknown })?.code === 'string' ? (e as { code: string }).code : 'RESULT_UNKNOWN';
-        console.error('document-actions delete-many failed', safeErrorLog(e));
+        console.error('document-actions ' + action + ' failed', safeErrorLog(e));
         return json({ error: safeErrorMessage(e), code }, code === 'INVALID_REQUEST' || code === 'FORBIDDEN' ? 400 : 503);
       }
     }
     const documentId = String(body?.document_id || '');
     if (!documentId) return json({ error: 'document_id가 필요합니다.' }, 400);
-    if (action === 'delete') return json(await deleteDocument(user.id, documentId));
+    if (action === 'delete') return json(await trashOne(user.id, documentId));
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {
     console.error('document-actions failed', safeErrorLog(e));

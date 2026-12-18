@@ -123,7 +123,7 @@ test('종류별 줄 정리: 담당조직·사업 보고 이름, 종류 걸러내
     {kind: 'library_folder', id: 'f1', name: ' 합성 폴더 ', project_name: '합성 사업', child_count: 2, file_count: 3, deleted_at: '2026-10-25T05:00:00Z'},
     {kind: 'other', id: 'x1', name: '모르는 종류'},
   ];
-  assert.deepEqual(TRASH_KINDS, ['project', 'organization', 'report', 'library_folder', 'note', 'share_page', 'org_record', 'project_record']);
+  assert.deepEqual(TRASH_KINDS, ['project', 'organization', 'report', 'library_folder', 'note', 'share_page', 'org_record', 'project_record', 'bargaining_case', 'document']);
   assert.deepEqual(normalizeTrashRows(data, 'library_folder').map((r) => [r.id, r.name, r.kind, r.project_name, r.child_count, r.file_count]), [['f1', '합성 폴더', 'library_folder', '합성 사업', 2, 3]]);
   assert.deepEqual(normalizeTrashRows(data, 'organization').map((r) => [r.id, r.name, r.kind]), [['o1', '합성 조직', 'organization']]);
   const reports = normalizeTrashRows(data, 'report');
@@ -315,4 +315,20 @@ test('HAB-지우기(요청 4285): 꾸준히 휴지통(종류 repeat_track) — �
   assert.equal(purgeConfirmText({...rows[0], child_count: 0}), '“가상 걷기”을(를) 영구 삭제할까요?\n되돌릴 수 없어요.');
   // 서버가 아직 이 종류를 모르면(DB 적용 전) 준비 중으로 본다 — 화면은 [삭제]·휴지통 줄을 그리지 않는다.
   assert.equal(classifyTrashError({status: 400, message: 'TRASH_KIND_UNKNOWN'}, 'repeat_track'), TRASH_STATE.MISSING);
+});
+
+test('TRASH-교섭 건(요청 #4399): 종류 bargaining_case — 줄 이름·종류 이름, 되살림·영구 삭제 글', () => {
+  const data = [
+    {kind: 'bargaining_case', id: 'c1', title: ' 합성 임금교섭 ', year: 2026, case_kind: 'wage', deleted_at: '2026-12-17T03:00:00Z'},
+    {kind: 'bargaining_case', id: 'c2', title: '', year: 2025, deleted_at: '2026-12-16T03:00:00Z'},
+    {kind: 'project', id: 'p1', name: '합성 사업', deleted_at: '2026-12-15T03:00:00Z'},
+  ];
+  const rows = normalizeTrashRows(data, 'bargaining_case');
+  assert.deepEqual(rows.map((r) => [r.id, r.kind, r.name]), [['c1', 'bargaining_case', '합성 임금교섭'], ['c2', 'bargaining_case', '이름 없는 교섭 건']]);
+  assert.equal(normalizeTrashRows(data, null).length, 3);
+  assert.equal(TRASH_KIND_LABEL.bargaining_case, '교섭 건');
+  assert.equal(restoredText('bargaining_case'), '교섭 건을 되살렸어요.');
+  const text = purgeConfirmText(rows[0]);
+  assert.match(text, /“합성 임금교섭” 교섭 건을 영구 삭제할까요\?/);
+  assert.match(text, /업무 자료의 파일은 남아요/);
 });

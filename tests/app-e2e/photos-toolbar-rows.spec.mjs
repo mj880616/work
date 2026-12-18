@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHeadMenu, sizeBtn } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-// PHOTO-위쪽두줄앨범보기(요청함 10/31 16:18, 명진 '시안대로 진행'). 지어낸 서버(onedrive-photos·gdrive-photos·app_photo_tags·app_my_features), 네트워크 없음.
+// PHOTO-위쪽두줄앨범보기(요청함 10/31 16:18, 사용자 '시안대로 진행'). 지어낸 서버(onedrive-photos·gdrive-photos·app_photo_tags·app_my_features), 네트워크 없음.
 // - (UI-보기탭드롭다운 11/10) 보기는 [사진 ▾] 고르기 상자 하나. 다섯 보기 모두 위쪽 높이가 같고 도구 줄 한 줄(S70-57: 화면 첫 줄 제목 없음).
 // - 출처 아이콘은 맨 위 줄(폰 틀 앱 머리 줄·PC 상단 줄, S70-57). 구글 드라이브 칩의 점(::before ≤10px)·누르는 범위(::after ≥44px) 그대로.
 // - 앨범 탭: 정렬 [－][＋] … 출처 [+ 새 앨범](출처 칩은 모든 탭에서 보임). [－][＋]로 큰 칸 → 작은 그림 목록(이름·장수·기간) → 한 줄 목록, 서버(view_prefs.album_view)에 저장되어 새로고침해도 그대로.
@@ -51,7 +51,7 @@ async function fixture(page, width, prefs = { photo_sources_pc: { onedrive: true
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -67,7 +67,7 @@ const barShape = page => page.locator('[data-sf-tools="photos"]').evaluate(box =
     inside: shown.every(el => el.getBoundingClientRect().right <= innerWidth + 0.5 && el.getBoundingClientRect().left >= -0.5),
     toolsRow: !!document.querySelector('#photosRoot [data-photos-bar], #photosRoot [data-photos-tools], #photosRoot [data-photos-view], #photosRoot [data-photo-size]'),
     order: shown.map(el => el.dataset.photosView !== undefined ? 'view' : el.dataset.photosFilter !== undefined ? 'filter' : el.dataset.photosSort !== undefined ? 'sort'
-      : el.dataset.photosSrcPick !== undefined ? 'src' : el.dataset.photosHeadMore !== undefined ? 'more' : el.classList.contains('photos-sp') ? 'sp' : el.className) };
+      : el.dataset.photosBurst !== undefined ? 'burst' : el.dataset.photosSrcPick !== undefined ? 'src' : el.dataset.photosHeadMore !== undefined ? 'more' : el.classList.contains('photos-sp') ? 'sp' : el.className) };
 });
 const gdMarks = page => page.locator('[data-sf-tools="photos"] [data-photos-src-pick]').evaluate(b => {
   const d = getComputedStyle(b, '::before'), a = getComputedStyle(b, '::after');
@@ -95,7 +95,8 @@ for (const width of [412, 1280]) {
       expect(s.order[0], `${tab}: [사진 ▾]가 맨 앞`).toBe('view');
       // 가져올 곳은 모든 보기에서. 폭이 0인 빈 칸(sp)은 PC에서 보이지 않는다.
       const order = s.order.filter(x => x !== 'sp');
-      if (tab === 'all') expect(order).toEqual(['view', 'filter', 'sort', 'src', 'more']);
+      // 요청 4203번: [연속 사진 묶어 보기] 단추는 [사진] 보기(날 보기·찍은 날 순서)에만, [순서] 바로 앞.
+      if (tab === 'all') expect(order).toEqual(['view', 'filter', 'burst', 'sort', 'src', 'more']);
       if (tab === 'calendar') expect(order).toEqual(['view', 'filter', 'src']);
       if (tab === 'folders') expect(order).toEqual(['view', 'sort', 'src', 'more']);
       if (tab === 'albums') expect(order).toEqual(['view', 'sort', 'src', 'more']);
@@ -182,5 +183,64 @@ test('앨범 탭: [－][＋]로 큰 칸 → 작은 그림 목록 → 한 줄 목
   await plus.click();
   await expect(root(page).locator('[data-photos-albums]')).toHaveAttribute('data-view', 'thumb');
   await expect.poll(() => f.server.value?.album_view).toBe('thumb');
+  expect(f.errors).toEqual([]);
+});
+
+// 요청 4203번 검증(12/18): 접은 폴드 344에서 묶어 보기 단추까지 한 줄에 서며 화면 이름·고르기 상자가 한 글자만 남던 회귀.
+// [사진] 보기에서만 덜 쓰는 [순서]·[가져올 곳]이 ⋯ 안 줄이 되고, 이름·두 상자·[묶어 보기]는 다 보인다. 넓은 폰(412)은 위 시험의 단추 차례 그대로.
+const cut = page => page.evaluate(() => {
+  const name = document.querySelector('#appView > .mobile-shell-header > [data-mobile-view-name]');
+  const out = [];
+  if (name.scrollWidth > name.clientWidth) out.push('이름 ' + name.clientWidth + '/' + name.scrollWidth);
+  for (const el of document.querySelectorAll('[data-sf-tools="photos"] > select')) {
+    if (!el.getClientRects().length) continue;
+    const free = el.cloneNode(true); free.value = el.value; free.style.cssText = 'flex:none;position:absolute;visibility:hidden'; // 같은 글자에 필요한 제 폭
+    el.parentElement.append(free);
+    const want = free.getBoundingClientRect().width, has = el.getBoundingClientRect().width; free.remove();
+    if (has + .5 < want) out.push(el.getAttribute('aria-label') + ' ' + has + '/' + want);
+  }
+  return out;
+});
+for (const width of [344, 360]) test(`좁은 머리 줄: 이름·고르기 상자 글자가 다 읽히고 순서·가져올 곳은 ⋯ 안 ${width}`, async ({ page }) => {
+  const f = await fixture(page, width);
+  await openPhotos(page, width);
+  const head = page.locator('[data-sf-tools="photos"]'), view = head.locator('[data-photos-view]'), more = head.locator('[data-photos-head-more]');
+  await expect.poll(async () => (await barShape(page)).order.filter(x => x !== 'sp')).toEqual(['view', 'filter', 'burst', 'more']);
+  for (const tab of [...TABS, 'all']) {
+    await view.selectOption(tab);
+    const s = await barShape(page);
+    expect([tab, s.lines, s.inside, await cut(page)]).toEqual([tab, 1, true, []]);
+  }
+  // 가장 긴 거르기 이름, 달로 건너뛴 동안의 [최신으로]가 함께 있어도 잘리지 않는다.
+  await head.locator('[data-photos-newest]').evaluate(b => { b.hidden = false; });
+  expect(await cut(page)).toEqual([]);
+  // 폰마다 글꼴 폭이 조금 다르다: 두 상자가 4px씩 더 넓어도 들어가는 여유.
+  const wider = await page.addStyleTag({ content: '#appView [data-sf-tools="photos"] > select{letter-spacing:2px}' });
+  expect(await cut(page)).toEqual([]);
+  await wider.evaluate(el => el.remove());
+  await head.locator('[data-photos-newest]').evaluate(b => { b.hidden = true; });
+  const longest = await head.locator('[data-photos-filter]').evaluate(el => [...el.options].sort((a, b) => b.text.length - a.text.length)[0].value);
+  await head.locator('[data-photos-filter]').selectOption(longest);
+  expect(await cut(page)).toEqual([]);
+  await head.locator('[data-photos-filter]').selectOption('all');
+  // 출처 문제 점은 [가져올 곳]이 들어간 ⋯에 선다.
+  await expect(more).toHaveAttribute('data-problem', '');
+  // ⋯ › [순서] = 머리 줄 단추와 같은 메뉴, 고르면 서버에 저장.
+  await more.click();
+  await expect(page.locator('#photosHeadMenu [data-photos-tuck]')).toHaveText([/^순서: /, /^가져올 곳: 원드라이브·구글 드라이브$/]);
+  await page.locator('#photosHeadMenu [data-photos-tuck="sort"]').click();
+  await expect(page.locator('#photosSortMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#photosSortMenu')).toBeHidden();
+  // ⋯ › [가져올 곳] = 켜고 끄기.
+  await more.click();
+  await page.locator('#photosHeadMenu [data-photos-tuck="src"]').click();
+  await expect(page.locator('#photosSrcMenu')).toBeVisible();
+  await page.locator('#photosSrcMenu [data-photos-src="onedrive"]').click();
+  await expect.poll(() => f.server.value.photo_sources_phone?.onedrive ?? f.server.value.photo_sources_pc?.onedrive).toBe(false);
+  // 폴드를 펴면(412 이상) 두 단추가 머리 줄로 돌아온다.
+  await page.setViewportSize({ width: 412, height: 900 });
+  await expect.poll(async () => (await barShape(page)).order.filter(x => x !== 'sp')).toEqual(['view', 'filter', 'burst', 'sort', 'src', 'more']);
+  await expect(more).not.toHaveAttribute('data-problem', '');
   expect(f.errors).toEqual([]);
 });

@@ -89,6 +89,12 @@ export function suggestions(items, tables) {
   const used = new Set(readTables(tables).map(t => t.from).filter(Boolean));
   return (Array.isArray(items) ? items : []).filter(i => i && !i.hand && typeof i.ref === 'string' && REF.test(i.ref) && !used.has(i.ref));
 }
+// 요청 4726 '늘 빼는 회의 n': 늘 빼기 목록(rule)에 걸리거나 이번 주에 [빼기]한(dropped) 회의 가운데 아직 표로 넣지 않은 것. all = weekly 모델 meetings.all.
+const usedRefs = tables => new Set(readTables(tables).map(t => t.from).filter(Boolean));
+const listed = all => (Array.isArray(all) ? all : []).filter(i => i && typeof i.ref === 'string' && REF.test(i.ref));
+export const skippedMeetings = (all, tables) => { const used = usedRefs(tables); return listed(all).filter(i => !used.has(i.ref) && !i.oneline && (i.rule || i.dropped)); };
+// [+ 표 추가] › 사업 보고에서 선택: 그 주 사업 보고 모두. used = 이미 표로 넣은 것.
+export const pickable = (all, tables) => { const used = usedRefs(tables); return listed(all).map(i => ({...i, used:used.has(i.ref)})); };
 // 제안 줄 날짜 '11.18.'(그 주 안이라 요일·연도 없이 짧게).
 export const dotDay = day => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(day ?? '')); return m ? `${Number(m[1])}.${Number(m[2])}.` : ''; };
 export const meetingIdOf = ref => (REF.test(String(ref ?? '')) ? String(ref).slice(8) : '');

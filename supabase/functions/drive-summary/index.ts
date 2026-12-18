@@ -4,7 +4,10 @@
 // FEED-최신화즉시수집 (POST ?action=collector_pull, owner JWT only): one row of press counts via app_feed_pull_take (service role).
 // LIB-이전파일정리 (POST ?action=library_prev_prune, cron secret only): moves expired previous library files to the Drive trash and marks
 // them in app_documents.previous_files only (library-prev-prune.mjs).
+// TRASH-자료실자료 ④ (POST ?action=document_trash_purge, cron secret only): permanently removes library documents trashed over 30 days ago,
+// each with its own workspace's owner and Drive connection (_shared/document-purge.ts, the same path as the person's own [영구 삭제]).
 import { createHandler } from './core.mjs';
+import { createDocumentPurger } from './document-purger.ts';
 import { inspectDriveFile, moveDriveFileToTrash } from '../_shared/drive-trash.ts';
 import { withWebCors } from "../_shared/web-cors.ts";
 
@@ -28,4 +31,5 @@ Deno.serve(withWebCors(createHandler({
   },
   // LIB-이전파일정리: Drive trash (trashed=true, never DELETE) for the library's expired previous files; cron secret only.
   driveTrash: { inspect: inspectDriveFile, trash: moveDriveFileToTrash },
+  purgeDocument: createDocumentPurger({ url: Deno.env.get('SUPABASE_URL') || '', key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '', fetch }),
 })));

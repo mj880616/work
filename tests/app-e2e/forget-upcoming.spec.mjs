@@ -13,11 +13,11 @@ const ev=(id,over={})=>({id,title:`가상 회의 ${id}`,start:'2026-12-15T10:00:
 const events=(extra=[])=>[...extra,ev('ev1'),ev('rec',{recurring:true}),ev('day',{allDay:true,start:'2026-12-15',end:'2026-12-16'}),ev('own',{calendarId:'own'}),ev('far',{start:'2026-12-20T10:00:00+09:00',end:'2026-12-20T11:00:00+09:00'})];
 const oldTask={id:'t1',taskListId:'@default',taskListTitle:'내 할 일',title:'가상 비교표 정리',notes:'',due:'2026-12-15T00:00:00.000Z',status:'needsAction',completed:null,updated:'2026-12-02T03:00:00.000Z'};
 const newTask={...oldTask,id:'t2',title:'가상 방금 만든 일',updated:'2026-12-13T03:00:00.000Z'};
-async function open(page,{width,now=NOW,saved=null,refuse=false,extra=[]}={}){
+async function open(page,{width,now=NOW,saved=null,refuse=false,extra=[],maxBytes=0}={}){
   await page.setViewportSize({width,height:900});
   const h=await openHome(page,{now,beforeLoad:async()=>{
     // 같은 흉내 서버에 저장된 값(다른 기기에서 누른 것)·DB 적용 전(이 칸 쓰기 400)을 더한다.
-    const server=await installViewPrefsServer(page,saved);if(refuse)server.denyKeys=['upcoming_done'];
+    const server=await installViewPrefsServer(page,saved);if(refuse)server.denyKeys=['upcoming_done'];server.maxBytes=maxBytes;
     await page.addInitScript(()=>{window.__upRejected=[];addEventListener('kptu:view-prefs-rejected',e=>window.__upRejected.push(...(e.detail?.paths||[])));});
     await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/google-calendar',r=>{const a=new URL(r.request().url()).searchParams.get('action');return r.fulfill({json:a==='events'?{events:events(extra)}:{connected:true,selected:['work','own'],calendars:[{id:'work',summary:OPERATOR_REPORT_CALENDAR},{id:'own',summary:'개인'}],colors:{}}})});
     const tasks=[{...oldTask},{...newTask}]; // 시험마다 새 복사([했음]·[기한 바꾸기]가 바꾼다)
@@ -106,6 +106,26 @@ for(const width of [412,1280])test(`${width}px: 서버가 칸을 거절하면 �
   await page.reload();await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);await goBasket(page);
   await expect(group(page).locator('> details > summary')).toHaveText('다가오는 것 2');
   expect(await leftoverDeviceKeys(page)).toEqual([]);
+});
+// FORGET(요청 4686): 화면 기억이 전체 크기 한도(지금 운영 4000바이트) 가까이 찬 사람도 [알림 끄기]가 저장된다 —
+// 공용 저장 길이 보낼 때 지난 날짜 기록(오래된 '다시 볼 밑줄' 본 기록·지난 하루 숨김)을 버려 자리를 만든다. 폴더 이름·열쇠는 지어낸 것.
+// 기본 계정 설정(담당조직 묶음 등)과 합쳐 약 3990바이트 — 표시 하나를 더하면 4000을 넘는다(고치기 전에는 거절).
+const CROWDED={phone_folders_off:Array.from({length:25},(_,i)=>`DCIM/가상 폴더 ${String(i).padStart(2,'0')}/`),
+  phone_folders_known:Array.from({length:120},(_,i)=>(0x10000000+i).toString(16)),
+  resurface:{seen:Object.fromEntries(Array.from({length:15},(_,i)=>[new Date(Date.UTC(2026,10,24+i)).toISOString().slice(0,10),Array.from({length:5},(_,j)=>'k'+String(i*10+j).padStart(7,'0'))]))},
+  collect_hidden_on:'2026-12-12'};
+for(const width of [412,1280])test(`${width}px: 화면 기억이 한도 가까이 차 있어도 [알림 끄기]가 저장되고, 새로 고쳐도 그 줄이 다시 나타나지 않는다`,async({page})=>{
+  const h=await open(page,{width,saved:CROWDED,maxBytes:4000});await goBasket(page);
+  await rows(page).nth(1).getByRole('button',{name:'알림 끄기'}).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect.poll(()=>h.prefs.value?.upcoming_done).toEqual([expect.stringMatching(/^o:[0-9a-z]{8}:2026-12-15$/)]);
+  expect(await page.evaluate(()=>window.__upRejected)).not.toContain('upcoming_done');
+  await expect(page.locator('#basketView [data-forget-status]')).not.toHaveText(/저장하지 못했어요/);
+  expect(h.prefs.value.phone_folders_off).toEqual(CROWDED.phone_folders_off); // 설정 칸은 그대로
+  expect(h.prefs.value.collect_hidden_on).toBeUndefined(); // 지난 하루 숨김은 버림
+  await page.reload();await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);await goBasket(page);
+  await expect(group(page).locator('> details > summary')).toHaveText('다가오는 것 1');
+  await expect(group(page)).not.toContainText('가상 회의 ev1');
 });
 test('[알림 끄기]도 그 일정 줄을 뺀다',async({page})=>{
   await open(page,{width:1280});await goBasket(page);

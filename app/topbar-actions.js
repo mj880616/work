@@ -134,6 +134,8 @@ iconRows.forEach(decorate);
 // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리·사업 관리·주간 보고)도 같은 길. 이름은 고친 이름 칸을 거친 글자(word(이름, wordSlot) — 큰 탭과 같은 이름)라
 // index.html에는 빈 상자만 두고(빌드 얼굴 단어가 그 글자를 다른 자리 이름으로 바꾸지 않게) 여기서 처음 그린다. 같은지는 화면 이름 + 보이는 이름으로 본다.
 // 메뉴 순서 답(layout)이 아직 없으면 기능 목록을 모르는 것(null = 빼지 않음)으로 같은 목록을 그린다.
+// MENU125b: [노트] 칸 줄의 보기 이름(tab) → 노트 화면 주소의 보기(nv). 밑줄·메모 줄은 밑줄 쪽으로 열린다.
+const NV_OF_TAB={marks:'highlight'};
 const subLabel=s=>s.wordSlot?word(s.label,s.wordSlot):s.label;
 function paintNavSubs(layout){
   if(!appNav)return;
@@ -145,10 +147,10 @@ function paintNavSubs(layout){
     const rows=navRowsOf(item.id,null).map(r=>({...r,views:r.views.filter(v=>!Array.isArray(shown)||shown.includes(v))})).filter(r=>r.views.length).map(r=>({...r,view:r.views[0]}));
     const keyOf=r=>navRowKey(r,entry,subLabel(r));
     const want=rows.map(keyOf).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>b.dataset.navKey||'').join();
-    if(head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)}
-    head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry))); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
+    if(entry&&head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)} // MENU125: [노트]는 화면 이름(view)이 없는 칸(노트 화면) — 머리 주소는 그대로 둔다
+    head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry||(head.dataset.basketKindNav?'basket':''))));/* MENU125b: [노트] 칸 머리가 여는 화면은 노트 화면(basket)이고 그 줄이 하위 줄에 있다 — 머리에 또 표시하지 않는다(지금 보는 줄 하나) */ // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
     if(want!==have)box.replaceChildren(...rows.map(r=>{
-      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
+      const a=document.createElement('a');a.className='nav-sub-btn';a.href=r.view==='basket'?`./?view=basket&pane=note${r.tab?`&nv=${NV_OF_TAB[r.tab]||r.tab}`:''}`:`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
       // 보이는 줄 목록이 화면 목록과 다른 칸(rows — [읽기]): 누르기는 아래 막대와 같은 길(read-bar.js data-read-bar-item), 고른 표시는 라우터가 맡는 화면·보기로(data-nav-views·data-nav-tab).
       if(item.rows){a.dataset.readBarItem=r.id;a.dataset.navViews=r.views.join(' ');if(r.tab)a.dataset.navTab=r.tab;if(r.view===entry&&!r.tab)a.dataset.navEntry=r.view;}
       else if(r.view===entry)a.dataset.goto=r.view;else a.dataset.view=r.view;
@@ -302,7 +304,7 @@ function paintMobileName(view=window.KPTURouter?.current){
   const name=document.querySelector('[data-mobile-view-name]');if(!name)return;
   const read=readTitle(view);
   if(read)name.replaceChildren(readTitleNode(read));
-  else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:NEWS_NAME,lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[view]||'';
+  else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:NEWS_NAME,lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글',habits:'습관',wardrobe:'옷장',plants:'식물'})[view]||'';
   const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent;
 }
 window.addEventListener('kptu:read-place',()=>{const v=window.KPTURouter?.current;if(readTitle(v)){paintMobileName(v);paintWhere(v)}window.KPTURouter?.syncNavigation?.()}); // RLN1: 저장한 글 보기가 바뀌면 왼쪽 [읽기] 줄의 고른 표시도(라우터 한 곳)
@@ -566,9 +568,9 @@ paintSteps();
 // 폰 머리줄 이름은 세 탭 모두 메뉴 이름 '조직·사업'(탭 이름은 바로 아래 큰 탭 줄이 보여 준다).
 // NAV-파일·읽기합침: [파일] 아래 [업무 자료]는 '파일 › 업무 자료'(V93-FT1 보강: [드라이브]는 '파일 › 드라이브' — 하위 이름이 큰 메뉴와 달라져 [읽기]처럼 머리 글자를 붙인다), [읽기] 안 세 화면은 '읽기 › 읽을 거리|저장한 글|아스날'(머리 글자를 누르면 [읽기]가 여는 첫 화면).
 // 폰 머리줄 이름은 그 화면 이름([일정]의 '할 일'처럼 — 머리줄 찾기 칸 '<화면 이름>에서 찾기'와 같은 이름, 메뉴 칸은 바로 아래 하위 탭 줄이 보여 준다, menu-sub-tabs.js).
-const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
-const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},read:{name:'읽기',get view(){return viewOf('read',currentFeatures())}}};
-const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:NEWS_NAME,lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리'};
+const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',files:'files',photos:'files',outside:'read',recs:'read',reading:'read',arsenal:'read',habits:'life',wardrobe:'life',plants:'life'};
+const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},life:{name:'생활',view:'habits'},read:{name:'읽기',get view(){return navRowsOf('note',currentFeatures())[0]?.view||'reading'}}};
+const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:NEWS_NAME,lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',habits:'습관',wardrobe:'옷장',plants:'식물'};
 const whereList=topline?.querySelector('[data-topline-where]');
 // APP-올인원다이어리 단계 2: 앱 이름·노조 색 화면 이름은 얼굴(app/brand/brand.mjs)에서. WORK ON+ 얼굴은 글자 그대로.
 const APP_TITLE=APP_NAME;

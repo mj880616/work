@@ -155,7 +155,7 @@ for(const width of [390,884,1280])test(`[전체 표] 조직보고 창: 쓰기 �
  expect(db.markWrites.at(-1)).toMatchObject({m:'DELETE'});
  await expect(shown(oa(page))).toHaveCount(3);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toHaveCount(0);
- // [수정](보고용 글) → 보고용 글이 보이고(✓ 표시는 없음, 명진 11/10 22:30), 원래 기록은 그대로.
+ // [수정](보고용 글) → 보고용 글이 보이고(✓ 표시는 없음, 사용자 11/10 22:30), 원래 기록은 그대로.
  await menu(page,oa(page),'합성 교섭 상견례','수정');
  await expect(body).toBeFocused();
  await body.fill('합성 교섭 상견례(보고용)');await body.press('Enter');
@@ -760,8 +760,7 @@ for(const width of [412,884,1280])test(`[전체 표] 긴 조직 줄: 날짜 옆�
   const box=e=>{const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height}};
   return {rows,day:box(l.querySelector('.wl-day')),dayRects:l.querySelector('.wl-day').getClientRects().length,sum:box(l.querySelector('summary')),line:box(l)};
  });
- await expect.poll(async()=>(await measure()).rows.length,{timeout:8000}).toBeGreaterThan(1); // 긴 글이 여러 줄
- const g=await measure();
+ let g;await expect.poll(async()=>(g=await measure()).rows.length,{timeout:8000}).toBeGreaterThan(1); // 긴 글이 여러 줄 — 그때 잰 값으로 본다(다시 재는 사이 표가 새로 그려지면 빈 값)
  expect(Math.abs(g.rows[0].y-g.day.y)).toBeLessThan(g.day.h); // 첫 줄은 날짜와 같은 줄(날짜 아래로 안 떨어짐)
  expect(g.rows[0].x).toBeGreaterThan(g.day.x+g.day.w-1); // 날짜 바로 오른쪽에서 시작
  for(const row of g.rows.slice(1))expect(Math.abs(row.x-g.rows[0].x)).toBeLessThan(1); // 둘째 줄부터 = 내용 첫 글자 x(날짜 아래는 빈칸)
@@ -771,7 +770,7 @@ for(const width of [412,884,1280])test(`[전체 표] 긴 조직 줄: 날짜 옆�
  expect(errors).toEqual([]);
 });
 
-// ORG-줄순서(요청함 11/09, 명진 결정 14:21): 표 위 [⋯] '줄 순서' — 칸 안 줄·펼친 '지난 기록'·'뺀 줄'이 모두 고른 순서를 따르고, 서버 화면 설정(org_row_order)에 남아 새로고침 뒤에도 같다.
+// ORG-줄순서(요청함 11/09, 사용자 결정 14:21): 표 위 [⋯] '줄 순서' — 칸 안 줄·펼친 '지난 기록'·'뺀 줄'이 모두 고른 순서를 따르고, 서버 화면 설정(org_row_order)에 남아 새로고침 뒤에도 같다.
 const ORDER_DAYS=['2026-11-13','2026-11-11','2026-11-09','2026-11-05','2026-11-03','2026-10-30','2026-10-28','2026-10-27','2026-10-26'];
 const orderFixture=()=>{
  const records=[U(OA,'2026-11-18','합성 이번 주'),...ORDER_DAYS.map((d,i)=>U(OA,d,'합성 지난 줄 '+i))];
@@ -811,7 +810,7 @@ for(const width of [390,884,1440])test(`[전체 표] 줄 순서 [⋯]: 최신 �
   const vw=window.innerWidth,box=document.querySelector('#soOverview .oa-bar .wl-tools summary').getBoundingClientRect(),m=document.querySelector('#soOverview .oa-bar .row-more-menu').getBoundingClientRect();
   return {summaryIn:box.left>=0&&box.right<=vw&&box.width>0,menuIn:m.left>=0&&m.right<=vw,items:[...document.querySelectorAll('#soOverview .oa-bar .row-more-menu button')].map(b=>b.textContent),noOverflow:document.documentElement.scrollWidth<=vw+1};
  });
- expect(placed).toEqual({summaryIn:true,menuIn:true,items:['✓ 오래된 것 위로','최신 위로'],noOverflow:true});
+ expect(placed).toEqual({summaryIn:true,menuIn:true,items:['✓ 오래된 것 위로','최신 위로','모두 원문으로'],noOverflow:true});
  await page.locator('#soOverview .oa-bar .row-more-menu').getByText('최신 위로',{exact:true}).click();
  // 바로 바뀜: 칸 안·펼친 지난 기록·뺀 줄 모두 최신 위로(펼친 상태 그대로 유지).
  await expect.poll(async()=>sortedBy((await read()).shown,-1)).toBe(true);
@@ -890,7 +889,7 @@ for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}p
  expect(errors).toEqual([]);
 });
 
-// ORG-뺀줄지난줄메뉴(요청함 11/10 23:51, 명진 'ㅇ'): 뺀 줄·지난 기록 줄의 큰 [되돌리기]/[넣기] 단추를 없애고 보이는 줄과 같은 작은 ⋯ 하나로.
+// ORG-뺀줄지난줄메뉴(요청함 11/10 23:51, 사용자 'ㅇ'): 뺀 줄·지난 기록 줄의 큰 [되돌리기]/[넣기] 단추를 없애고 보이는 줄과 같은 작은 ⋯ 하나로.
 // 메뉴 맨 위가 [되돌리기]/[넣기], 그 아래는 보이는 줄 메뉴와 같다(이미 보고에 없는 줄이라 [보고에서 빼기]만 없음). 모든 조직 기록 줄 ⋯ 맨 아래 [기록 삭제] =
 // 조직 창 삭제와 같은 서버 길(그 조직의 그 기록 한 행 DELETE) + 한 번 묻기. 일정 줄은 삭제 없이 [일정 열기]. PC 우클릭은 공용 context-menu.js가 그 줄 ⋯를 연다.
 // 사진: ORG_ROW_SHOTS 폴더가 있으면 docs/design/screens/s57-10/ 용 사진을 남긴다(가짜 데이터).

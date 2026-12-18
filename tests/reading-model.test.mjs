@@ -25,7 +25,7 @@ test('폰 공유: 글에서 주소 하나와 제목 한 줄, 주소가 없으면
   assert.deepEqual(newRow('https://www.ex.com/a', '  긴\n제목 '), {url: 'https://www.ex.com/a', title: '긴 제목', site: 'ex.com'});
 });
 
-test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜, 거르기 칩 [안 읽음 n][전체][밑줄]', () => {
+test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜, 거르기 칩 [전체][안 읽음 n]', () => {
   const rows = [
     {id: 'a', url: 'https://ex.com/1', title: '첫 글', site: 'ex.com', saved_at: '2026-11-21T15:30:00Z', read_at: null, body_state: 'ok'},
     {id: 'b', url: 'https://www.ex.org/2', title: null, site: null, saved_at: '2026-11-20T00:00:00Z', read_at: '2026-11-21T00:00:00Z', body_state: 'weird'},
@@ -43,20 +43,16 @@ test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜
   assert.deepEqual(filterEntries(only, 'unread', 'b').map(e => e.key), ['a', 'b']);
   assert.deepEqual(filterEntries(only, 'all', 'b').map(e => e.key), ['a', 'b']);
   assert.deepEqual(filterEntries(only, 'all').map(e => e.key), ['a', 'b']);
-  // S69-04: [밑줄]은 글 줄을 거르지 않는다(밑줄 줄 목록은 visibleMarks) — 탭 숫자는 넘겨받은 밑줄 수 그대로.
-  assert.deepEqual(filterEntries(only, 'marks'), []);
-  assert.deepEqual(filterOptions(only, 5).map(o => o.label), ['전체', '안 읽음 1', '밑줄 5', '메모']);
-  assert.deepEqual(filterOptions(only, null).map(o => o.label), ['전체', '안 읽음 1', '밑줄', '메모']);
-  // S69-94: [메모] — 이 화면 글에 남긴 메모 모아 보기(글 줄은 거르지 않음, 탭 숫자는 넘겨받은 메모 수).
-  assert.deepEqual(filterOptions(only, 5, 3).map(o => o.label), ['전체', '안 읽음 1', '밑줄 5', '메모 3']);
-  // S70-40b ④ READ-목록머리: 안 읽은 글이 없으면 숫자 0을 붙이지 않는다(밑줄·메모와 같게).
-  assert.deepEqual(filterOptions([], 0, 0).map(o => o.label), ['전체', '안 읽음', '밑줄', '메모']);
-  assert.deepEqual(filterEntries(only, 'memos'), []);
-  assert.equal(emptyText('memos', 0), '남긴 메모가 없어요 · 글 아래 [메모 남기기]');
-  assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
+  // MENU125b(2026-12-17 사용자 결정): 칩은 [전체][안 읽음 n]뿐 — [밑줄]·[메모]는 노트 안 [밑줄·메모] 칸이다(옛 값은 모르는 값 → [전체]).
+  assert.deepEqual(filterOptions(only).map(o => o.label), ['전체', '안 읽음 1']);
+  // S70-40b ④ READ-목록머리: 안 읽은 글이 없으면 숫자 0을 붙이지 않는다.
+  assert.deepEqual(filterOptions([]).map(o => o.label), ['전체', '안 읽음']);
+  assert.equal(keepFilter('marks'), 'all'); assert.equal(keepFilter('memos'), 'all');
+  assert.deepEqual(filterEntries(only, 'marks').map(e => e.key), ['a', 'b'], '옛 [밑줄] 값은 [전체]');
+  assert.equal(emptyText('all', 0), '저장한 글이 없어요 — [+ 추가]에 주소를 넣거나 폰에서 공유 → WORK ON+ 저장한 글');
   assert.equal(keepFilter('news'), 'all', 'S68-29: [News] 칩 값은 없다');
   assert.equal(keepFilter('x'), 'all', 'S70-24: 처음·모르는 값은 [전체]');
-  assert.deepEqual(FILTERS, ['all', 'unread', 'marks', 'memos'], 'S70-24: [전체]가 맨 앞');
+  assert.deepEqual(FILTERS, ['all', 'unread'], 'S70-24: [전체]가 맨 앞');
   assert.equal(shortDay('없음'), '');
 });
 
@@ -74,8 +70,8 @@ test('한 목록(S68-27·S68-29): 읽을 거리 표 하나 — News에서 보낸
   assert.deepEqual(all.map(e => e.key), [R3, R2, R1]);
   assert.deepEqual(all.map(e => e.link), [{type: 'outside', id: N2}, null, {type: 'news', id: N1}]);
   assert.equal(linkOf({news_article_id: 'nope'}), null);
-  // S68-29(명진 11/23 02:23): News에서 보낸 줄을 따로 거르는 칩은 없다(S69-94부터 칩은 [안 읽음][전체][밑줄][메모]).
-  assert.deepEqual(filterOptions(all, 2).map(o => o.label), ['전체', '안 읽음 2', '밑줄 2', '메모']);
+  // S68-29(사용자 11/23 02:23): News에서 보낸 줄을 따로 거르는 칩은 없다(MENU125b부터 칩은 [전체][안 읽음]).
+  assert.deepEqual(filterOptions(all).map(o => o.label), ['전체', '안 읽음 2']);
   assert.deepEqual(filterEntries(all, 'news').map(e => e.key), filterEntries(all, 'all').map(e => e.key), '옛 칩 값은 처음 칩(전체)으로 — S70-24');
   assert.deepEqual(filterEntries(all, 'unread').map(e => e.key), [R3, R1], '안 읽음은 줄의 읽음 칸 하나로');
   assert.deepEqual(filterEntries(all, 'all').map(e => e.key), [R3, R2, R1]);
@@ -145,14 +141,14 @@ test('밑줄 출처: 종류 reading, 공용 밑줄 부품이 받는 모양', () 
 
 test('메뉴: [저장한 글](옛 이름 읽을 거리, S68-34)은 [읽기] 칸 안 하위 줄로 모든 사람(기능 키 없음), 칸 자리는 위 메뉴 맨 앞, 화면·모양·폰 공유 칸이 이어져 있다', () => {
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 메뉴 칸은 [읽기](id read), 그 안 하위 줄 [읽을 거리][저장한 글][아스날].
-  const item = ITEMS.find(i => i.id === 'read');
+  const item = ITEMS.find(i => i.id === 'note'); // MENU125: 옛 [읽기] 칸은 [노트] 안
   const sub = item.sub.find(s => s.view === 'reading');
   assert.equal(sub.label, '저장한 글');
   assert.equal(sub.feature, undefined);
-  assert.equal(DEFAULT_REST[0], 'read', 'NAV-잊지말기메뉴뺌: 그 앞 잊지 말기 칸은 없다');
+  assert.ok(defaultLayout().bar.includes('note') && !defaultLayout().rest.includes('read'), 'MENU125: [노트]는 하단바 칸이고 [읽기] 칸은 없다');
   const none = withFeatures(defaultLayout(), []);
-  assert.ok(none.rest.includes('read') && none.subs.read.includes('reading'), '운영자 기능이 없어도 보인다');
-  assert.equal(none.views.read, 'reading', '운영자 기능이 없으면 [읽기]는 저장한 글을 연다');
+  assert.ok(none.bar.includes('note') && none.subs.note.includes('reading'), '운영자 기능이 없어도 보인다');
+  assert.equal(none.views.note, null, '[노트]를 누르면 노트가 열린다(읽기 줄은 노트 아래 하위 줄)');
   const loader = read('app/view-loader.js');
   assert.match(loader, /async function reading\(\)\{ await screen\('\.\/reading\.js','__KPTU_READING_READY__'\); return \{ok:true\} \}/);
   assert.match(loader, /reading:\['\.\/feed\.css',[^\]]*'\.\/reading\.css'/);
@@ -308,8 +304,29 @@ test('readingNote: 원문·출처·저장 시각을 노트 한 장으로, 긴 �
 test('[노트로 만들기]: 글 보기 머리 ⋯ 메뉴 · 기존 노트 만들기 길 · 원문을 받은 뒤에만', () => {
   const src = readFileSync(new URL('../app/reading.js', import.meta.url), 'utf8');
   // S70-40b 글 보기 머리: 테두리 단추 줄이 없어져 [노트로 만들기]도 머리 ⋯(headMenu) 안 — 목록 줄 ⋯에는 없다.
-  assert.match(src, /const making = headMenu \? `<button type="button" class="row-act" data-rd-act="make"/);
+  assert.match(src, /const making = headMenu (&& !isNoteRow\(row\) )?\? `<button type="button" class="row-act" data-rd-act="make"/); // SAVEDWRITE ①: 직접 쓴 글에는 [노트로] 없음
   assert.match(src, /state\.noteBusy === id \|\| state\.bodyFor !== id \? ' disabled' : ''/);
   assert.match(src, /else if \(act === 'make' && state\.open === id\) void makeNote\(id\);/);
   assert.match(src, /createNoteDoc\(\{title: made\.title, raw_text: made\.raw_text, source: made\.source\}/);
+});
+
+// SAVEDWRITE ①(요청 #4607): 직접 쓴 글 줄 = 노트를 가리키는 줄(주소 없음). 제목·글자는 끼워 읽은 노트, 두 번째 자리 '직접 씀', 원문 받기·다시 가져오기 없음.
+test('직접 쓴 글 줄: 노트 제목(없으면 노트 첫 줄)·직접 씀·원문 받기 대상 아님', async () => {
+  const m = await import('../app/reading-model.mjs');
+  const base = {id: 'a7800000-0000-4000-8000-000000000009', origin: 'note', note_id: 'c7800000-0000-4000-8000-000000000001', url: null, title: null, site: null,
+    saved_at: '2026-12-17T03:00:00Z', read_at: '2026-12-17T03:00:00Z', body_state: 'pending', body_at: null};
+  assert.equal(m.isNoteRow(base), true);
+  assert.equal(m.isNoteRow({...base, origin: 'direct'}), false);
+  assert.equal(m.isNoteRow({...base, note_id: 'x'}), false);
+  assert.deepEqual(m.lineOf({...base, note: {title: '가상 제목', raw_text: '가상 본문'}}),
+    {id: base.id, url: '', title: '가상 제목', site: m.NOTE_SITE, day: '12/17', unread: false, area: null, state: 'ok'});
+  assert.equal(m.lineOf({...base, note: {title: null, raw_text: '\n  첫 줄 글  \n둘째'}}).title, '첫 줄 글');
+  assert.equal(m.lineOf({...base, note: null}).title, '제목 없음'); // 노트가 휴지통에 갔으면 끼워 읽기가 비어 온다
+  assert.equal(m.noteText({...base, note: {raw_text: '가상 본문'}}), '가상 본문');
+  assert.equal(m.noteText({...base, origin: 'direct', note: {raw_text: '가상 본문'}}), '');
+  assert.equal(m.stateLine(base), '');
+  assert.equal(m.canRetry(base), false);
+  assert.equal(m.needsRefetch(base), false);
+  assert.deepEqual(m.refetchBatches([base]), []);
+  assert.equal(m.NOTE_COLS, 'note_id,note:app_notes(title,raw_text)');
 });

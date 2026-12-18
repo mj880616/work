@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>요청 4203 시안 — 사진 묶어 보기 머리 줄 단추</title>
+<style>
+:root{--ink:#1f2a27;--muted:#6b7773;--line:#d9e3df;--surface:#fbfdfc;--bg:#eef5f2;--pri:#2f6f5e;--soft:#e3eeea}
+*{box-sizing:border-box}body{margin:0;padding:10px;font:13px/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--ink);background:#f4f6f5}
+h1{font-size:15px;margin:0 0 4px}p.s{margin:0 0 10px;color:var(--muted)}h2{font-size:13px;margin:16px 0 6px}
+.wrap{display:flex;flex-wrap:wrap;gap:12px}
+.phone{position:relative;width:100%;max-width:380px;border:1px solid var(--line);border-radius:16px;background:var(--bg);overflow:hidden}
+.cap{font-size:11px;color:var(--muted);padding:4px 10px}
+.head{display:flex;align-items:center;gap:4px;padding:6px 8px;background:var(--bg);border-bottom:.5px solid var(--line)}
+.mark{width:20px;height:20px;border-radius:5px;background:var(--pri)}
+.name{font-weight:600;margin:0 2px}
+.sel{height:30px;padding:0 8px;border:.5px solid var(--line);border-radius:6px;background:var(--surface);display:inline-flex;align-items:center;font-size:12px;white-space:nowrap}
+.sp{flex:1}
+.ic{width:30px;height:30px;border-radius:8px;display:inline-grid;place-items:center;color:var(--muted)}
+.ic svg{width:18px;height:18px}
+.ic.on{color:var(--pri)}
+.chip{height:26px;padding:0 8px;border:.5px solid var(--line);border-radius:999px;display:inline-flex;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}
+.chip.on{background:var(--soft);border-color:var(--pri);color:var(--pri)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:4px}
+.grid i{aspect-ratio:1;background:#c9d6d1;position:relative}
+.grid i b{position:absolute;right:3px;bottom:2px;font:600 10px system-ui;color:#fff;font-style:normal}
+.note{margin:6px 0 0;color:var(--muted);font-size:12px}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--pri);color:#fff;font-size:11px;margin-left:4px}
+</style></head><body>
+<h1>사진 묶어 보기 머리 줄 단추 — 시안 2개</h1>
+<p class="s">요청 4203번: 연속 사진 묶어 보기를 머리 줄에서 한 번 눌러 끄고 켬. 같은 줄은 아래로 넘기면 비켜 주고 위로 조금 올리면 다시 보임(두 시안 같음). 다른 점은 단추 모양·자리뿐.</p>
+
+<div class="wrap">
+<div>
+<h2>A안 — 겹친 사진 아이콘, [순서] 바로 앞 <span class="tag">PR 기본안</span></h2>
+<div class="phone">
+  <div class="cap">켜짐(묶음)</div>
+  <div class="head"><span class="mark"></span><span class="name">사진</span><span class="sel">사진 ▾</span><span class="sel">전체 ▾</span><span class="sp"></span>
+    <span class="ic on" title="연속 사진 묶어 보기(켜짐)"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 7v11a2 2 0 0 0 2 2h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 11h5M14 16h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="ic">☁</span><span class="ic">⌕</span><span class="ic">⋯</span></div>
+  <div class="grid"><i></i><i><b>5장</b></i><i></i><i></i><i><b>3장</b></i><i></i><i></i><i></i></div>
+  <div class="cap">꺼짐(낱장) — 아이콘이 회색</div>
+  <div class="head"><span class="mark"></span><span class="name">사진</span><span class="sel">사진 ▾</span><span class="sel">전체 ▾</span><span class="sp"></span>
+    <span class="ic" title="연속 사진 묶어 보기(꺼짐)"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 7v11a2 2 0 0 0 2 2h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 11h5M14 16h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="ic">☁</span><span class="ic">⌕</span><span class="ic">⋯</span></div>
+</div>
+<p class="note">장점: 머리 줄 폭을 거의 안 씀(32px), 다른 아이콘 단추와 같은 모양. 단점: 처음 보면 무슨 단추인지 그림만으로 알아야 함(누르면 바로 보임).</p>
+</div>
+
+<div>
+<h2>B안 — 글자 칩 [묶어 보기], [전체 ▾] 바로 뒤</h2>
+<div class="phone">
+  <div class="cap">켜짐(묶음)</div>
+  <div class="head"><span class="mark"></span><span class="name">사진</span><span class="sel">사진 ▾</span><span class="sel">전체 ▾</span><span class="chip on">묶어 보기</span><span class="sp"></span>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 11h5M14 16h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="ic">☁</span><span class="ic">⌕</span><span class="ic">⋯</span></div>
+  <div class="grid"><i></i><i><b>5장</b></i><i></i><i></i><i><b>3장</b></i><i></i><i></i><i></i></div>
+  <div class="cap">꺼짐(낱장)</div>
+  <div class="head"><span class="mark"></span><span class="name">사진</span><span class="sel">사진 ▾</span><span class="sel">전체 ▾</span><span class="chip">묶어 보기</span><span class="sp"></span>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 11h5M14 16h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="ic">☁</span><span class="ic">⌕</span><span class="ic">⋯</span></div>
+</div>
+<p class="note">장점: 글자로 바로 알 수 있음. 단점: 폭을 70px쯤 더 써서 폰(412px)에서 머리 줄이 빡빡해짐, 다른 단추는 모두 아이콘이라 모양이 섞임.</p>
+</div>
+</div>
+</body></html>

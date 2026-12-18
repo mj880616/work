@@ -1,8 +1,9 @@
 // RTB2(2026-12-10 사용자 결정, 요청 3992 "D안인데 전체 추천 아스날 드롭다운 메뉴는 C안처럼 읽을거리에서 바로 나오게 그래서 새 글 12도 한줄로 제대로 보이게"):
 // [읽기] 칸 화면은 맨 위 하위 탭 줄([읽을 거리·추천·저장한 글·아스날]) 대신
-// - 아래 떠 있는 막대 한 줄 [읽을 거리 · 저장한 글 · 밑줄 · 메모](폰·펼친 폴드 690 = 노트 보기 막대와 같은 공용 전환 줄 자리).
-//   RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): PC 틀 1280에는 막대가 없고 왼쪽 [읽기] 아래 줄 넷이 같은 일을 한다(read-bar-phone-only.spec.mjs),
-// - 머리 제목 '읽을 거리 ▾'(누르면 바로 아래 [전체 · 추천 · 아스날] 고르기, 고른 것이 제목에 '추천'), 저장한 글·밑줄·메모는 그 이름(고르기 없음),
+// MENU125b(2026-12-17 사용자 결정 안 A): 그 막대는 이제 [노트] 안 6칸 [노트 · 보드 · 달력 · 밑줄·메모 · 읽을 거리 · 저장한 글]이고, 밑줄·메모는 노트 화면의 한 칸이다(제목 '노트').
+// - 아래 떠 있는 막대 한 줄(폰·펼친 폴드 690 = 노트 보기 막대와 같은 공용 전환 줄 자리).
+//   RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): PC 틀 1280에는 막대가 없고 왼쪽 [노트] 아래 줄 여섯이 같은 일을 한다(read-bar-phone-only.spec.mjs),
+// - 머리 제목 '읽을 거리 ▾'(누르면 바로 아래 [전체 · 추천 · 아스날] 고르기, 고른 것이 제목에 '추천'), 저장한 글은 고르기 없음,
 // - 머리 줄 '읽을 거리 ▾ · 새 글 n · 찾기 · [매체 ▾] · ⋯'은 폰 412에서도 한 줄.
 // 옛 주소(?view=recs·arsenal·reading&tab=marks)는 새 자리로, 뒤로가기 = 앞 화면, 막대는 하단바에 가리지 않는다. 글·주소·이름은 모두 예시(가짜 서버).
 import { test, expect } from '@playwright/test';
@@ -11,6 +12,7 @@ import { start } from './helpers/news-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { readRows, readPicked } from './helpers/read-switch.mjs';
+import { noteViewOpen, NOTE_CELLS, NOTE_CELLS_NO_FEED } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const id = n => `a6848000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -45,6 +47,7 @@ const box = async l => { const b = await l.boundingBox(); expect(b).not.toBeNull
 // RLB1(2026-12-10 사용자 결정, 요청 4014): 머리 제목 글자는 네 화면 모두 '읽기', 읽을 거리 칸(전체·추천·아스날)만 옆 작은 고르기 단추에 고른 이름.
 // viewName: 읽을 거리 칸이면 고른 이름('전체'·'추천'·'아스날'), 저장한 글·밑줄·메모면 고르기 없음('').
 async function titleState(page, width, viewName) {
+  if (viewName === '노트') { await expect(title(page, width)).toContainText('노트'); await expect(pick(page)).toHaveCount(0); return; } // MENU125b: 노트 화면 안 칸
   await expect(title(page, width).locator('.read-title-name')).toHaveText('읽기');
   if (['전체', '추천', '아스날'].includes(viewName)) await expect(title(page, width).locator('[data-read-pick]')).toHaveText(viewName);
   else await expect(title(page, width).locator('[data-read-pick]')).toHaveCount(0);
@@ -52,7 +55,7 @@ async function titleState(page, width, viewName) {
 
 async function barState(page, width, { pressed, viewName }) {
   await expect(page.locator('[data-menu-sub-tabs]')).toHaveCount(0); // 맨 위 하위 탭 줄 없음
-  await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+  await expect(readRows(page)).toHaveText(NOTE_CELLS);
   await expect(readPicked(page)).toHaveText([pressed]);
   await titleState(page, width, viewName);
   if (!phone(width)) { await expect(page.locator('[data-read-bar]')).toHaveCount(0); return; } // RBP1: PC 틀은 막대 없음
@@ -67,11 +70,11 @@ async function barState(page, width, { pressed, viewName }) {
 }
 
 for (const width of WIDTHS) {
-  test(`${width}: 읽을 거리 — 아래 막대 네 칸, 맨 위 탭 줄 없음, 제목 '읽을 거리 ▾' 고르기 [전체·추천·아스날], 머리 줄 한 줄, 뒤로가기`, async ({ page }) => {
+  test(`${width}: 읽을 거리 — 아래 막대 여섯 칸, 맨 위 탭 줄 없음, 제목 '읽을 거리 ▾' 고르기 [전체·추천·아스날], 머리 줄 한 줄, 뒤로가기`, async ({ page }) => {
     test.setTimeout(120000);
     const { errors } = await start(page, width);
     if (phone(width)) { await page.locator('#mobileMenuTab').click(); await clickSheetSub(page, 'outside'); }
-    else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]').click();
+    else await page.locator('#appView>.app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click();
     await expect(page.locator('#outsideView')).toBeVisible();
     await expect(page.locator('#outsideView .os-tabs')).toHaveCount(0); // 화면 안 [글|밑줄|메모] 탭 줄도 없음
     await barState(page, width, { pressed: '읽을 거리', viewName: '전체' });
@@ -128,7 +131,7 @@ for (const width of WIDTHS) {
     expect(errors).toEqual([]);
   });
 
-  test(`${width}: 저장한 글·밑줄·메모 — 막대로 전환(제목 = 그 이름), 저장한 글 안 거르기는 [전체|안 읽음]만, 뒤로가기 = 앞 화면`, async ({ page }) => {
+  test(`${width}: 저장한 글·밑줄·메모 — 막대로 전환, 저장한 글 안 거르기는 [전체|안 읽음]만, 뒤로가기 = 앞 화면`, async ({ page }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width, height: 860 });
     const errors = [];
@@ -136,7 +139,7 @@ for (const width of WIDTHS) {
     await openHome(page);
     await readingServer(page);
     if (phone(width)) { await page.locator('#mobileMenuTab').click(); await clickSheetSub(page, 'outside'); }
-    else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]').click();
+    else await page.locator('#appView>.app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click();
     await expect.poll(() => current(page)).toBe('outside');
 
     await barItem(page, 'saved').click();
@@ -146,34 +149,40 @@ for (const width of WIDTHS) {
     await expect(list.locator('.rd-row')).toHaveCount(25);
     await expect(list.locator('.rd-switch .ds-seg-btn')).toHaveText(['전체', '안 읽음 24']);
 
-    await barItem(page, 'marks').click();
-    await barState(page, width, { pressed: '밑줄', viewName: '' });
-    await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('marks');
-    await expect(list.locator('[data-rd-marks]')).toBeVisible();
-    await expect(list.locator('.rd-switch')).toHaveCount(0);
+    await noteViewOpen(page, 'highlight');
+    await barState(page, width, { pressed: '밑줄·메모', viewName: '노트' });
+    await expect.poll(() => new URL(page.url()).searchParams.get('nv')).toBe('highlight');
+    await expect(page.locator('#basketView')).toBeVisible();
+    await expect(page.locator('#readingView')).toBeHidden();
 
-    await barItem(page, 'memos').click();
-    await barState(page, width, { pressed: '메모', viewName: '' });
-    await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('memos');
-    await expect(list.locator('[data-rd-memo-list]')).toBeVisible();
+    await noteViewOpen(page, 'comment');
+    await barState(page, width, { pressed: '밑줄·메모', viewName: '노트' });
+    await expect.poll(() => new URL(page.url()).searchParams.get('nv')).toBe('comment');
 
     await barItem(page, 'saved').click();
     await barState(page, width, { pressed: '저장한 글', viewName: '' });
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(null);
+    await expect(list.locator('.rd-row')).toHaveCount(25);
     // 목록 마지막 줄이 막대에 가리지 않는다(끝까지 내렸을 때 — 막대가 있는 폰 틀).
     if (phone(width)) {
+      // SPL1 두칸따로(2026-12-12 사용자 요청 4264번): 두 칸 보기(600px~)의 목록은 자기 칸 안에서 스크롤한다 — 칸과 화면을 모두 끝까지 내린다.
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await list.evaluate(e => { const p = e.closest('.kptu-follow-pane') || e; p.scrollTop = p.scrollHeight; });
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       const last = await box(list.locator('.rd-row').last()), b = await box(bar(page));
       expect(last.y + last.height).toBeLessThanOrEqual(b.y + 0.5);
     }
 
-    // 저장한 글 안 보기 바꾸기는 기록 칸을 늘리지 않는다 — 뒤로가기 한 번 = 앞 화면(읽을 거리).
-    await page.goBack();
-    await expect.poll(() => current(page)).toBe('outside');
-    // 다른 화면에서 막대 [밑줄]을 누르면 저장한 글의 밑줄 보기로 바로(먼저 [전체]를 그렸다 바꾸지 않음).
+    // 노트 화면 안 보기 바꾸기([밑줄]→[메모])는 기록 칸을 늘리지 않는다 — 뒤로가기 한 번 = 앞 화면(노트 [메모]), 두 번 = 저장한 글, 세 번 = 읽을 거리.
+    for (const [view, nv] of [['basket', 'comment'], ['reading', null], ['outside', null]]) {
+      await page.goBack();
+      await expect.poll(() => page.evaluate(() => [window.KPTURouter.current, new URL(location.href).searchParams.get('nv')])).toEqual([view, nv]);
+    }
+    // 다른 화면에서 막대 [밑줄·메모]를 누르면 마지막으로 본 쪽(메모)으로 바로.
     await barItem(page, 'marks').click();
-    await expect.poll(() => current(page)).toBe('reading');
-    await barState(page, width, { pressed: '밑줄', viewName: '' });
+    await expect.poll(() => current(page)).toBe('basket');
+    await barState(page, width, { pressed: '밑줄·메모', viewName: '노트' });
+    await expect(page.locator('.nv-switch [data-note-view="comment"]')).toHaveAttribute('aria-pressed', 'true');
     expect(errors).toEqual([]);
   });
 }
@@ -182,9 +191,9 @@ for (const [query, view, pressed, name] of [
   ['?view=recs', 'recs', '읽을 거리', '추천'],
   ['?view=arsenal', 'arsenal', '읽을 거리', '아스날'],
   ['?view=reading', 'reading', '저장한 글', ''],
-  ['?view=reading&tab=marks', 'reading', '밑줄', ''],
-  ['?view=reading&tab=memos', 'reading', '메모', ''],
-]) for (const width of [412, 1280]) test(`옛 주소 ${query} ${width}: 새 자리(막대 '${pressed}' · 제목 '읽기${name ? ` · ${name} ▾` : ''}')로 열린다`, async ({ page }) => {
+  ['?view=reading&tab=marks', 'basket', '밑줄·메모', '노트'],
+  ['?view=reading&tab=memos', 'basket', '밑줄·메모', '노트'],
+]) for (const width of [412, 1280]) test(`옛 주소 ${query} ${width}: 새 자리(막대 '${pressed}' · 제목 ${name || '읽기'})로 열린다`, async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width, height: 860 });
   const errors = [];
@@ -196,12 +205,12 @@ for (const [query, view, pressed, name] of [
   expect(errors).toEqual([]);
 });
 
-test('운영자 기능이 없는 사람: 아래 막대는 [저장한 글 · 밑줄 · 메모], 제목 고르기 없음', async ({ page }) => {
+test('운영자 기능이 없는 사람: 아래 막대에 읽을 거리 칸만 없음, 제목 고르기 없음', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { features: [], menuLayout: null, query: '?view=reading' });
   await readingServer(page);
   await expect.poll(() => current(page)).toBe('reading');
-  await expect(bar(page).locator('.ds-seg-btn')).toHaveText(['저장한 글', '밑줄', '메모']);
+  await expect(bar(page).locator('.ds-seg-btn')).toHaveText(NOTE_CELLS_NO_FEED);
   await expect(pick(page)).toHaveCount(0);
   await expect(page.locator('[data-mobile-view-name] .read-title-name')).toHaveText('읽기');
 });
@@ -224,5 +233,5 @@ for (const width of [412, 690]) test(`처음 열 때 한 번에 최종 모양 ${
   await openHome(page, { query: '?view=recs' });
   await expect.poll(() => current(page)).toBe('recs');
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => window.__rbSeen)).toEqual(['4|읽을 거리|추천']);
+  expect(await page.evaluate(() => window.__rbSeen)).toEqual(['6|읽을 거리|추천']);
 });

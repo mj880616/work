@@ -6,6 +6,7 @@
 // changeWeekDocs: 다시 읽고 그 칸만 바꿔 조건부 쓰기). 한글 파일 1. 2) 주요 일정 칸에도 같은 줄('- 11.6.(금) 13:00 / 내용 / 장소')이 들어간다.
 // 이 자리(data-journal-weekly-hq-slot)는 이 모듈 하나가 그린다. 브라우저 저장소에 아무것도 두지 않는다.
 // S46-27: 같은 표를 한글 파일 상자 1. 요청사항 안에도 그린다(place 'weekly' | 'box'). 고치기 상태·끌기는 자리마다 따로, 자료는 같은 그 주 행 하나.
+import {dayFormHtml} from './record-day-edit.js';
 import {changeWeekDocs, withHq, withTitleEdit, draftHq, withLinePick} from './weekly-draft-store.js';
 import {withHqRow, withoutHqRow, movedHqRow, withPicked, eventFields, editFrom, cleanTime, hqLine, HQ_MAX, TITLE_MAX, PLACE_MAX, WHO_MAX} from './weekly-schedule-rows.mjs';
 import {timeCell, TIME_HINT} from './time-input.js';
@@ -262,7 +263,7 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
 // WEEKLY-일정정돈 B(사용자 11/29 06:52 시안 A, weekly-tidy.md ⑤ B) + WEEKLY-일정수정순서(11/29 18:09, ⑤ B3): 칸 이름 줄 없이 4줄 — 1줄 [날짜][시간 + 종일],
 //   2줄 [내용](전체 폭), 3줄 [장소][참석](글만큼 늘어나는 칸, 넘치면 아래로), 4줄 흐린 note(말줄임) + 오른쪽 [취소](글자) [저장](28px). 빈 칸은 흐린 자리표시로 칸 이름, 칸 이름은 읽기 이름(aria-label)으로.
 //   세 곳(2) 주요 일정·5. 주요 일정 손 줄·5. 주요 일정 줄 고치기)이 이 부품 하나라 모양도 한 곳(journal.css '.journal-row-edit').
-export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase, field, cancel, save, tag = '', min = '', max = '', who = false, note = null}) {
+export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase, field, cancel, save, tag = '', min = '', max = '', who = false, note = null, range = null}) {
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const form = el('div', 'journal-exec-form journal-row-edit row-edit-box');
   // WEEKLY-일정수정순서(weekly-tidy.md ⑤ B3): 1줄 [날짜]·[시간]·종일 / 2줄 [내용](전체 폭) / 3줄 [장소]·[참석] / 4줄 '원래: …'·[취소][저장].
@@ -271,6 +272,16 @@ export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase
   const sub = el('div', 'journal-row-edit-line journal-row-edit-where');
   const fields = [['day', '날짜', 'date'], ['time', '시간', 'text', 5], ['title', '내용', 'text', TITLE_MAX], ['place', '장소', 'text', PLACE_MAX], ...(who ? [['who', '참석', 'text', WHO_MAX]] : [])];
   for (const [name, label, type, maxLen] of fields) {
+    // range = '' | 'range'(요청 4729, 5. 주요 일정에 직접 쓴 줄): 날짜 자리에 조직 기록 줄과 같은 [하루|기간] + 달력(record-day-edit.js dayFormHtml). 기간이면 끝나는 날 칸(until)도.
+    if (name === 'day' && range !== null) {
+      const when = el('div', 'journal-row-edit-days');
+      when.innerHTML = dayFormHtml({mode:range === 'range' ? 'range' : 'day', day:values.day || '', end_day:values.until || ''}, {prefix:'row-day', noneOn:false, bare:true, busy, invalid:invalid === 'until' ? 'end_day' : invalid});
+      for (const input of when.querySelectorAll('input')) {
+        const key = input.dataset.rowDayField === 'end_day' ? 'until' : 'day'; input.dataset[field] = key; input.id = `${idBase}-${key}`;
+        if (key === 'day') { if (min) input.min = min; if (max) input.max = max; }
+      }
+      top.append(when); continue;
+    }
     const wrap = el('label', `journal-exec-field journal-exec-${name === 'title' ? 'what' : name}`);
     // UI-줄입력늘어나기: 내용·장소·참석(긴 글)은 글만큼 아래로 늘어나는 공용 칸(auto-grow.js), 날짜·시간은 한 줄 그대로.
     // WEEKLY-일정수정한줄(weekly-tidy.md ⑤ B2): 1줄 칸(시간·장소·참석)은 처음엔 자리표시 폭만큼 작게, 글만큼 옆으로 늘어나는 공용 칸(fit-width.js) —

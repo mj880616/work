@@ -5,6 +5,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
 import { revealLibraryRow } from './helpers/library-tree.mjs';
 import { installTgServer, telegramRows, T } from './helpers/tg-room-day-server.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 // S69-95 NOTE-메모넓히기(명진 11/25 03:16~03:17 "또 메모 남길만한 거 뭐가 있을까 워크온+ 내에" → 자료실 파일·사업 관리 회의 기록·조직 관리 담당조직 기록·
 // 텔레그램 소식 / "중요한 건 메모를 모아두는 화면에서는 메모도 보이지만 그 메모를 남긴 원문 기록으로 연결 도 되어야한다는 거야"):
@@ -66,7 +67,7 @@ async function leave(page, box, text, width) {
 async function fromCollection(page, width, { src, title, body }) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await tap(page, page.locator('.nv-switch [data-note-view="comment"]'), width);
+  await tap(page, await marksTab(page, 'comment'), width);
   const line = page.locator('#noteRows [data-memo-line]').filter({ hasText: body });
   await expect(line.locator('[data-memo-src]')).toHaveText(src);
   await expect(line.locator('.memo-title')).toContainText(title);
@@ -103,7 +104,7 @@ for (const width of [390, 1280]) {
     // 지운 자료에 단 메모: 남아 있고 링크만 꺼짐.
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await tap(page, page.locator('.nv-switch [data-note-view="comment"]'), width);
+    await tap(page, await marksTab(page, 'comment'), width);
     const gone = page.locator('#noteRows [data-memo-line]').filter({ hasText: '지운 자료에 단 메모' });
     await expect(gone.locator('[data-memo-gone]')).toHaveText('원래 기록이 없어요');
     await expect(gone.locator('[data-memo-open]')).toHaveCount(0);

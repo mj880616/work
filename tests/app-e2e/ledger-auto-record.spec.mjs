@@ -14,7 +14,7 @@ const NOTE=u(500),RUN=u(900),SRC=u(70);
 const WAIT=10*60*1000;
 
 async function mockApp(page,{server=true}={}){
- const db={records:[],changes:[],ai:[],saves:[],undo:[],exports:[],ledgerStatus:[]};
+ const db={records:[],changes:[],ai:[],saves:[],undo:[],exports:[],ledgerStatus:[],outbox:[],tasks:[],taskCreates:[]};
  await page.route(`${SB}/**`,async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method();
   const ok=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data??null)});
@@ -39,6 +39,17 @@ async function mockApp(page,{server=true}={}){
    return ok({ok:true,updated_at:new Date().toISOString(),documents:{}});
   }
   if(path==='/functions/v1/google-calendar')return ok({connected:false,enabled:false,selected:[],calendars:[],events:[],eventColors:{}});
+  if(path==='/functions/v1/google-tasks'&&url.searchParams.get('action')==='create'){
+   const b=request.postDataJSON();db.taskCreates.push(b);
+   const t={id:'task'+db.taskCreates.length,title:b.title,notes:b.notes,due:b.due?b.due+'T00:00:00.000Z':null,status:'needsAction',taskListId:'@default'};db.tasks.push(t);
+   return ok({ok:true,task:t,links:[],meeting_links:[]});
+  }
+  if(path==='/functions/v1/google-tasks'&&url.searchParams.get('action')==='overview')return ok({connected:true,authorized:true,needs_reconnect:false,pending_scope:'all',tasks:db.tasks});
+  if(path==='/rest/v1/app_ledger_task_outbox'){
+   const hit=db.outbox.filter(r=>[...url.searchParams].every(([k,v])=>['select','order','limit'].includes(k)||(v==='is.null'?r[k]==null:v.startsWith('eq.')?String(r[k])===v.slice(3):v.startsWith('in.(')?v.slice(4,-1).split(',').includes(r[k]):r[k]!=null&&r[k]>=v.slice(4))));
+   if(method==='PATCH')for(const r of hit)Object.assign(r,request.postDataJSON());
+   return ok(hit);
+  }
   if(path==='/functions/v1/google-tasks')return ok({connected:true,authorized:true,pending_scope:'all',tasks:[]});
   if(path==='/functions/v1/push-notifications')return ok({enabled:false,web_enabled:false,native_enabled:false,public_key:'qa'});
   if(path.startsWith('/functions/v1/'))return ok({});
@@ -144,5 +155,25 @@ test('원장 자동 기록: 서버 배포 전이면 저장은 그대로, 한 번
  await page.clock.fastForward(WAIT*4);
  expect(autoCalls(db)).toHaveLength(1);
  await expect(page.locator('.kptu-undo-notice, [role="alert"]:has-text("원장")')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+
+// 요청 #4696 2b: 서버가 적어 둔 '상대에게 하기로 한 일'은 앱을 연 뒤 구글 할 일로 한 번만 들어가고, 할 일을 보는 화면이 다시 읽는다.
+test('우리 쪽 약속: 앱을 연 뒤 할 일로 한 번만 보내고 알린다',async({page})=>{
+ test.setTimeout(90000);
+ const db=await mockApp(page);
+ db.outbox.push({id:u(601),source_kind:'work',source_id:NOTE,title:'가상회사에 의견서 보내기',counterparty:'가상회사',due_on:'2026-12-30',quote:'의견서를 보내 주기로 함',status:'pending',google_list_id:null,google_task_id:null,done_at:null});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await signIn(page,'home');
+ await page.evaluate(()=>{window.__told=[];window.addEventListener('kptu:google-tasks-changed',e=>window.__told.push(e.detail?.source||''));});
+ expect(db.taskCreates).toHaveLength(0);
+ await page.clock.fastForward(3*60*1000+1000);
+ await expect.poll(()=>db.outbox[0].status,{timeout:15000}).toBe('sent');
+ expect(db.taskCreates).toHaveLength(1);
+ expect(db.taskCreates[0]).toMatchObject({title:'가상회사에 의견서 보내기',due:'2026-12-30',notes:'상대: 가상회사\n적어 둔 말: 의견서를 보내 주기로 함'});
+ await expect.poll(()=>page.evaluate(()=>window.__told)).toContain('ledger');
+ await page.clock.fastForward(WAIT*7);
+ await page.waitForTimeout(500);
+ expect(db.taskCreates).toHaveLength(1);
  expect(errors).toEqual([]);
 });

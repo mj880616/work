@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { marksTab, MARKS_BOX } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a7000000-0000-4000-8000-000000000001';
@@ -57,7 +58,7 @@ async function server(page, { bodyDelay = 0 } = {}) {
 async function openNoteMarks(page, width) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const tab = page.locator('.nv-switch [data-note-view="highlight"]');
+  const tab = await marksTab(page, 'highlight'); // MENU125b: [밑줄·메모] 칸을 열고 그 안 전환
   await expect(tab).toBeVisible();
   if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   await expect(page.locator('#basketView [data-nnm] .nh-row').first()).toBeVisible();
@@ -150,15 +151,15 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
 }
 
 // 저장한 글 [밑줄] 탭(같은 공용 길)에서도 같은 자리로.
-test('저장한 글 [밑줄] 탭에서 눌러도 그 밑줄 자리로 간다 (phone-412)', async ({ page }) => {
+test('저장한 글에서 [밑줄·메모] 칸으로 가서 눌러도 그 밑줄 자리로 간다 (phone-412)', async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 412, height: 900 });
   await openHome(page);
   await server(page);
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
-  await page.locator('[data-read-bar-item="marks"]:visible').click(); // RTB2: [읽기] 아래 막대 [밑줄]
-  await page.locator(`#readingView [data-rd-marks] [data-nh-row="${H(1)}"] [data-nh-open]`).click();
+  await page.locator('[data-read-bar-item="marks"]:visible').click(); // MENU125b: [노트] 안 [밑줄·메모]
+  await page.locator(`${MARKS_BOX} [data-nh-row="${H(1)}"] [data-nh-open]`).click();
   await expect(page.locator('#readingView [data-rd-detail] .rd-title')).toHaveText('가상 긴 글');
   await expect.poll(() => seen(page, H(1)), { timeout: 8000 }).toBe('ok');
 });

@@ -228,10 +228,15 @@ export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, f
   }
   return {value: out};
 }
+// 숫자 칸이 있는 체크(걸음 수·잔 수 등): 숫자가 곧 그날 기록이다('했음' 단추 없음, 요청 4707).
+export const isNumberCheck = track => track?.shape === 'check' && 'number_unit' in (track.fields || {});
+// 적을 칸(숫자·시간·메모)이 하나라도 있는 체크: 날짜·칩을 누르면 바로 입력 칸, 저장 = 그날 기록됨(요청 4732). 칸이 없는 체크는 한 번 눌러 했음.
+export const isEntryCheck = track => track?.shape === 'check' && FIELD_KEYS.some(k => k in (track.fields || {}));
+export const CHECK_NUM_MAX = 1000000;
 // 체크 기록 칸 값 → 서버 값(빈 칸은 null).
 export function checkValues(track, {num, minutes, memo}) {
   const f = track?.fields || {}, out = {};
-  if ('number_unit' in f) { const n = num === '' || num == null ? null : Number(num); out.num = Number.isFinite(n) && n >= 0 && n <= 1000000 ? n : null; }
+  if ('number_unit' in f) { const n = num === '' || num == null ? null : Number(num); out.num = Number.isFinite(n) && n >= 0 && n <= CHECK_NUM_MAX ? n : null; }
   if ('minutes' in f) { const m = minutes === '' || minutes == null ? null : Math.round(Number(minutes)); out.minutes = Number.isFinite(m) && m >= 0 && m <= 1440 ? m : null; }
   if ('memo' in f) { const t = String(memo ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim(); out.memo = t ? [...t].slice(0, MEMO_MAX).join('') : null; }
   return out;

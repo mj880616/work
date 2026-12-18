@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 
 // V93-SW1(요청 #3882, 2026-12-09 사용자 "읽기에서 좌우 스와이프로 … 의도되지 않은 탭변경이 많음 / 글 읽으면서 상하 스크롤 의도로 스크롤 했는데
 // 좌우로 받아들이고 원치 않은 탭변경"): 좌우 밀기로 탭을 넘기는 판정은 공용 side-swipe.js 한 곳 — 처음 12px 움직인 방향으로 그 밀기 전체를 잠근다.
@@ -37,7 +38,7 @@ async function openOutside(page) {
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: null, query: '?view=outside' });
   await expect.poll(() => view(page)).toBe('outside');
-  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(4);
+  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(NOTE_CELLS.length);
   // 목록 칸에 긴 빈 칸(글 줄이 아닌 곳 — 줄 밀기 몫이 아님)을 더해 화면이 위아래로 굴러가게 한다.
   await page.evaluate(() => {
     // 목록 칸(.os-list)은 늦게 온 읽기로 다시 그려질 수 있어 그 바로 뒤(같은 #outsideRoot 안)에 둔다.

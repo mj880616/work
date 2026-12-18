@@ -127,7 +127,7 @@ test('모음: 저장 실패는 알리고 서버 값으로 다시 읽는다', asy
 });
 test('화면 연결: 탭 이름 보드, 저장 길은 서버 표 한 곳, 기기 저장 없음, 판 위 손짓은 판이 먼저', () => {
   const notes = read('app/basket-notes.js'), board = read('app/note-board.js'), data = read('app/note-board-links-data.js'), css = read('app/basket.css');
-  assert.match(notes, /data-note-view="board" aria-pressed="false">보드<\/button>/);
+  assert.match(read('app/menu-model.mjs'), /row\('board', '보드', \['basket'\], 'board'\)/, 'MENU125b: 탭 이름 보드는 [노트] 안 6칸의 한 칸');
   assert.doesNotMatch(notes, />포스트잇</);
   assert.match(notes, /boardKey:key, links:boardLinks\.forBoard\(key\)/);
   assert.match(data, /\/rest\/v1\/app_note_board_links/);

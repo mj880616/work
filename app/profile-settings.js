@@ -108,6 +108,8 @@ function openPage(key){
   if(!PAGES.includes(key))return;
   if(window.KPTURouter?.current==='profile'&&window.KPTURouter.setSub?.('profile',key))entered=true;
   show(key);
+  // 내 프로필을 연 뒤 생긴 '보낼 글 확인'도 장을 열 때 보이게(맨 위 알림 줄은 이 장에서 내려감).
+  if(key==='tgsend')import('./tg-confirm-data.js').then(m=>m.refreshWaiting(rt)).catch(()=>{});
 }
 // ‹: 이 화면 안에서 들어온 장이면 한 걸음 뒤로(폰 뒤로가기와 같음), 주소로 바로 열린 장이면 내 프로필로 바꿔 쓴다(뒤로 가면 앞 화면).
 function leavePage(){
@@ -120,6 +122,8 @@ const affilValue=()=>($('#psAffil')?.value||'').replace(/\s+/g,' ').trim();
 const FIELDS=[['#psName','name'],['#psAffil','affil']];
 async function load(){
   if(!user&&!(await context()))return false;
+  // 휴대폰 알림으로 바로 연 '텔레그램 보내기' 장(10분 안에 확인)은 이름·소식 읽기를 기다리지 않고 먼저 읽는다.
+  const tgFirst=page==='tgsend'?loadTgSend():null;
   const [profile]=await Promise.all([api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name,union_name,department_name,job_title&limit=1`),loadFeeds(),loadWeekly()]);
   const p=profile?.[0]||{},next={name:p.display_name||user.user_metadata?.display_name||'',affil:affilOf(p)};
   // 고치던 칸(서버 값과 달라진 칸)은 덮어쓰지 않는다. 고치지 않은 칸만 서버 값으로 맞춘다.
@@ -131,7 +135,7 @@ async function load(){
   void loadBackup();
   void loadDriveFolders();
   void loadMcpRead();
-  void loadTgSend();
+  if(!tgFirst)void loadTgSend();
   void loadHomeOff();
   void loadEdGrips();
   return true;
@@ -147,11 +151,16 @@ async function mountOnce(key,sel,load){
   return m.ready;
 }
 const summaryTo=key=>next=>setSummary(key,next);
+// 장마다 지금 돌고 있는 읽기 수. 내 프로필 읽기가 겹치면(처음 열기 + 화면 이동 알림) 같은 장의 읽기도 겹치는데,
+// 밀린 앞 읽기는 요약을 알리지 않고 끝난다(뒤 읽기가 이어서 알린다). 그때 빈 요약으로 정하면 첫 화면이 빈 줄로 먼저 그려진다.
+const partsInFlight=new Map();
 async function loadPart(key,sel,load,run=(x)=>x.load()){
+  partsInFlight.set(key,(partsInFlight.get(key)||0)+1);
   try{const part=await mountOnce(key,sel,load);if(part)await run(part)}
   catch(e){console.error('profile '+key,e?.name||'Error')}
-  // 못 읽었거나 장이 요약을 알리지 않았으면 빈 요약으로 정한다(숨길 수 있는 장은 줄 없이) — 첫 화면이 이 장을 기다리며 멈추지 않게.
-  if(!summaries[key].known)setSummary(key,{show:summaries[key].show});
+  finally{partsInFlight.set(key,partsInFlight.get(key)-1)}
+  // 이 장의 마지막 읽기까지 끝났는데도 못 읽었거나 요약을 알리지 않았으면 빈 요약으로 정한다(숨길 수 있는 장은 줄 없이) — 첫 화면이 이 장을 기다리며 멈추지 않게.
+  if(!partsInFlight.get(key)&&!summaries[key].known)setSummary(key,{show:summaries[key].show});
 }
 // APP-폰알림 N4: '알림 설정' 장(이 폰 알림·종류별 켜고 끄기·조용한 시간·시험 알림·등록된 폰)은 phone-push-settings.js.
 const loadPush=()=>loadPart('push','#psPushPanel',host=>import('./phone-push-settings.js').then(m=>m.mountPhonePushSettings(host,{rt,onSummary:summaryTo('push')})));

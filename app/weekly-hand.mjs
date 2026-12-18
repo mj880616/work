@@ -1,8 +1,9 @@
 // WEEKLY-한흐름확정 ⑤ 남은 부분(요청함 11/01 01:14·01:20·01:24, docs/design/weekly-one-flow.md 6.5절): 손으로 더한 줄 — 화면 없는 부분.
 // - 자료: 그 주 주간보고 행(app_weekly_exec_requests, 주마다 1행)의 임시저장 칸 draft.hand {calendar:[줄], notes:[줄]}.
 //   2) 주요 일정(draft.hq)·3) 상집 논의(draft.discuss)와 같은 자리·같은 쓰기(weekly-draft-store.js changeWeekDocs)라 DB 모양은 바뀌지 않는다.
-//   - calendar: 5. 주요 일정에 손으로 더한 줄 [{id, day, time, title, place}] — 2) 주요 일정 줄과 같은 모양·같은 검사(weekly-schedule-rows.mjs cleanHqRow,
+//   - calendar: 5. 주요 일정에 손으로 더한 줄 [{id, day, until?, time, title, place}](until = 기간 줄의 끝나는 날, 요청 4729) — 2) 주요 일정 줄과 같은 모양·같은 검사(weekly-schedule-rows.mjs cleanHqRow,
 //     달력 일정 키 event 는 두지 않음). 날짜는 그 표의 2주 안 날만 표에 들어간다(밖이면 보이지 않고 남음).
+//     기간 줄은 2주에 하루라도 걸치면 들어간다(시작이 앞 주면 첫날 자리, 날짜 글은 시작~끝 그대로 — 달력 여러 날 일정과 같은 규칙).
 //     화면 표·복사 글·한글 파일 5. 주요 일정 표에 달력 일정과 같은 줄로 들어간다(withHandCalendar). 달력 일정이 아니라서 칸별 고침·기억·빼기 대상이 아니다.
 //   - notes: '참고 — 보고서 칸 밖 재료'에 손으로 더한 메모 줄 [{id, text}] — 화면·복사 글에만(한글 파일 칸 밖).
 //   - details(WEEKLY-사업영역세부줄, 명진 11/02): '2) 세부 내용 — 회의·활동 결과'에 손으로 더한 줄 [{id, text}] — notes 와 같은 모양.
@@ -14,7 +15,7 @@
 // - 동작 기록: 더하기·고치기·지우기는 같은 쓰기에 draft.picks 항목(kind 'line', 칸 'calendar'·'notes', act add·fix·cut — weekly-draft-store.js withLinePick).
 // 브라우저 저장소에 아무것도 두지 않는다. 내용은 업무 글이라 로그에 쓰지 않는다.
 import {readHq, withHqRow, withoutHqRow, hqLine} from './weekly-schedule-rows.mjs';
-import {newId, formDay} from './weekly-exec-requests.js';
+import {newId, rangeDay} from './weekly-exec-requests.js';
 import {readTables} from './weekly-detail-tables.mjs';
 
 export const HAND_CALENDAR_MAX = 30;
@@ -23,8 +24,6 @@ export const HAND_NOTE_MAX = 200;
 export const HAND_DETAILS_MAX = 30;
 export const DETAIL_EDITS_MAX = 60;
 export const HAND_PARTS = Object.freeze(['calendar', 'notes', 'details']);
-// 화면 표의 작은 표시(달력 일정이 아니라 손으로 더한 줄).
-export const HAND_TAG = '손';
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const one = s => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim();
 const cut = (s, n) => [...one(s)].slice(0, n).join('');
@@ -82,7 +81,7 @@ export function withHandRow(hand, part, row) {
   const rows = handRows(hand, part), id = row?.id && ID.test(row.id) ? row.id : makeId(), before = rows.find(r => r.id === id) ?? null;
   if (!before && rows.length >= maxOf(part)) return null;
   if (part === 'calendar') {
-    const next = withHqRow(rows, {id, day:row.day, time:row.time, title:row.title, place:row.place});
+    const next = withHqRow(rows, {id, day:row.day, until:row.until, time:row.time, title:row.title, place:row.place});
     const c = next?.find(r => r.id === id);
     if (!c?.title) return null;
     return {hand:withPart(hand, part, next), row:c, before};
@@ -101,24 +100,26 @@ export const handText = (part, row) => (!row ? '' : part === 'calendar' ? hqLine
 export const handKey = id => `hand:${id}`;
 export const handId = key => (String(key ?? '').startsWith('hand:') ? String(key).slice(5) : '');
 
-// 5. 주요 일정 표(journal-weekly.js upcomingSchedule 모양)에 손으로 더한 줄을 그날 줄에 넣는다. 그날 하루 일정 줄 안에서 시간 순(종일 먼저, 시간 없는 줄 끝).
+// 5. 주요 일정 표(journal-weekly.js upcomingSchedule 모양)에 손으로 더한 줄을 그날 줄에 넣는다. 기간 줄은 같은 기간 줄(없으면 새 줄)에, 하루 줄은 그날 하루 일정 줄 안에서 시간 순(종일 먼저, 시간 없는 줄 끝).
 // 2주 밖 날짜·날짜 없는 줄은 넣지 않는다. rows·allRows 둘 다. 달력을 아직 못 읽었으면(읽는 중·실패) 그대로.
 const order = t => (t === '종일' ? '' : t || '99');
 export function withHandCalendar(calendar, rows, whatOf) {
   const list = readCalendar(rows);
   if (!calendar || calendar.loading || calendar.failed?.length || !list.length) return calendar;
-  const days = new Set(calendar.days ?? []);
+  const days = new Set(calendar.days ?? []), from = calendar.days?.[0] ?? '', to = calendar.days?.at(-1) ?? '';
+  const inside = h => (h.until ? h.day <= to && h.until >= from : days.has(h.day));
   const put = base => {
     const out = (base ?? []).map(r => ({...r, items:[...r.items]}));
     for (const h of list) {
-      if (!days.has(h.day)) continue;
-      const item = {what:whatOf(h), multi:false, key:handKey(h.id), time:h.time, title:h.title, place:h.place, hand:h.id};
-      let row = out.find(r => r.day === h.day && !r.items[0]?.multi);
-      if (!row) { row = {day:h.day, label:formDay(h.day), items:[]}; out.push(row); }
+      if (!inside(h)) continue;
+      const day = h.day < from ? from : h.day, label = rangeDay(h.day, h.until);
+      const item = {what:whatOf(h), multi:!!h.until, key:handKey(h.id), time:h.time, title:h.title, place:h.place, hand:h.id};
+      let row = out.find(r => r.day === day && !!r.items[0]?.multi === item.multi && (!item.multi || r.label === label));
+      if (!row) { row = {day, label, items:[]}; out.push(row); }
       row.items.push(item);
     }
     for (const r of out) if (r.items.some(i => i.hand)) r.items = r.items.map((i, n) => [i, n]).sort((a, b) => order(a[0].time).localeCompare(order(b[0].time)) || a[1] - b[1]).map(([i]) => i);
     return out.sort((a, b) => a.day.localeCompare(b.day) || (a.items[0]?.multi ? 1 : 0) - (b.items[0]?.multi ? 1 : 0));
   };
-  return {...calendar, rows:put(calendar.rows), ...(calendar.allRows ? {allRows:put(calendar.allRows)} : {}), handCount:list.filter(h => days.has(h.day)).length};
+  return {...calendar, rows:put(calendar.rows), ...(calendar.allRows ? {allRows:put(calendar.allRows)} : {}), handCount:list.filter(inside).length};
 }

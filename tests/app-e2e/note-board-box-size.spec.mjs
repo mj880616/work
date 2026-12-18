@@ -67,7 +67,7 @@ async function fixture(page, width, { frameless = false, seed = [], hiddenOpen =
 async function openBoard(page, hiddenOpen = false) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   if (hiddenOpen) return; // 판을 숨겨 둔 채 여는 시험: 카드는 보여야 붙는다
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
 }

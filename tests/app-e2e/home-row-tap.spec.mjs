@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { openHome } from "./helpers/home-entry.mjs";
+import { openSheetRow } from './helpers/today-sheet.mjs';
+import { holdTouch } from './helpers/finger.mjs';
 // HOME-줄누르기 → HOME-업무일지홈(2026-10-30): 홈(업무일지)의 그날 일정 줄·D-day 칩을 누르면 그 자리로.
 // 일정은 달력의 수정 창(새 창 없음)이 홈 위에 열리고, 닫으면 홈 그대로. 옛 '내일'·'놓친 약속' 칸은 홈에서 없앴다.
 // 할 일 줄(B·C): 기한은 작은 진회색(.task-due-text), 연결된 사업 보고 이름은 흐린 글씨, 파란 [사업 보고 후속] 꼬리표·칸 없음.
@@ -82,9 +84,10 @@ for (const width of [412, 1440]) test(`할 일 줄: 기한은 진회색 작은 �
   await expect(todo.locator("[data-journal-todo-count]")).toHaveText("1");
   await expect(today.locator("[data-journal-task-due]")).toHaveText("오늘");
   await expect(today.locator("[data-journal-task-meeting]")).toHaveText("테스트 회의");
-  // 기한 지난 것(늘 펼친 목록) 안: '지남 10.3'.
-  const fold = todo.locator("[data-journal-overdue]");
-  await expect(fold.locator("[data-journal-overdue-head]")).toHaveText("기한 지난 것 1");
+  // HOME-오늘한장: 기한 지난 것은 '오늘 한 장'의 '못 한 것' 줄 — 펼치면 '지남 10.3'.
+  await expect(todo.locator('[data-journal-task="overdue"]')).toHaveCount(0);
+  const fold = await openSheetRow(page, "missed");
+  await expect(fold.locator("[data-sheet-count]")).toHaveText("1");
   await expect(fold.locator('[data-journal-task="overdue"] [data-journal-task-due]')).toHaveText("지남 10.3");
   await expect(fold.locator('[data-journal-task="overdue"] [data-journal-task-meeting]')).toHaveCount(0);
   const look = await today.evaluate((li) => {
@@ -135,12 +138,10 @@ test("폰 꾹 누르기: 홈 일정 줄에 같은 일정 메뉴, 손을 떼도 �
   await openHome(page, { beforeLoad: () => calendarRoutes(page) });
   const row = schedule(page).locator(".journal-event-open", { hasText: "오전 일정" });
   await expect(row).toBeVisible();
-  const box = await row.boundingBox();
-  const cdp = await context.newCDPSession(page);
-  const point = { x: box.x + 30, y: box.y + box.height / 2 };
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-  await page.waitForTimeout(700);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // 보고할 일정 표시(✓·□)를 받으면 일정 칸 주인이 줄을 한 번 다시 그린다(REPORT_MARKS_CHANGED). 읽기가 다 끝난 뒤, 다시 그려진 줄을
+  // 다시 찾아 누르는 공용 손가락 도움(holdTouch)으로 꾹 누른다 — 잰 뒤 줄이 바뀌어 빈 상자를 누르지 않게.
+  await page.waitForLoadState("networkidle");
+  await holdTouch(row, 700);
   await expect(page.locator("#rowMenu")).toBeVisible();
   await expect(page.locator("#rowMenu").getByRole("button", { name: "열기" })).toBeVisible();
   await page.waitForTimeout(300);

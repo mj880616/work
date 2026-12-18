@@ -141,7 +141,7 @@ async function fixture(page, { many = false } = {}) {
 async function openPhotos(page) {
   const wide = (page.viewportSize()?.width || 1280) > 760;
   if (wide) await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
-  else await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+  else { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   await expect(page.locator('#photosView')).toBeVisible();
 }
 const cells = page => page.locator('#photosRoot [data-photos-list] [data-photos-open]');
@@ -188,6 +188,7 @@ async function openInfoMany(page) {
   await expect(cell).toBeVisible();
   const off = page.locator('#photosRoot [data-photos-sel-off]');
   if (await off.isVisible()) await off.click();
+  await cell.evaluate(el => el.scrollIntoView({ block: 'center' })); // MENU125: 폰은 하단바 위에 [파일] 하위 탭 줄이 있어 맨 아래 칸은 굴려 올린 뒤 누른다
   const b = await cell.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
   await expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText('1개 선택됨');
@@ -316,6 +317,14 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×']);
       // 지운 자동 말은 찾기에도 안 걸린다.
       await dlg.locator('[data-pi-close]').click();
+      // 요청 #4203 뒤(폰): 고르는 중에는 머리 줄이 숨는다(고르기 막대가 맨 위) — 고르기를 끝내면 머리 줄이 그대로 다시 보여야 한다
+      // (꾹 눌러 고를 때 막대가 끼며 옮겨진 스크롤은 '아래로 민 것'이 아니다). 찾기는 머리 줄 돋보기로.
+      const selOff = page.locator('#photosRoot [data-photos-sel-off]');
+      if (await selOff.isVisible()) {
+        await selOff.click();
+        await expect(page.locator('#photosRoot.is-selecting')).toHaveCount(0);
+        await expect(page.locator('#appView')).not.toHaveAttribute('data-rh-off', '');
+      }
       const box = await screenFind(page);
       await box.fill('가짜개');
       await expect(foot(page)).toHaveText('맞는 사진이 없어요.');

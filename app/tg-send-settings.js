@@ -3,14 +3,19 @@
 //   거짓·실패면 첫 화면 줄도 없다(숨김이 아니라 그리지 않음). 실제로 막는 것은 서버(tg-send 함수·DB 함수)다.
 // - 상태·연결·끊기는 tg-send 함수 하나(?action=status|login-start|login-code|login-password|disconnect). 세션·코드·비밀번호는
 //   서버를 지나기만 하고, 이 화면은 입력칸 값을 어디에도 남기지 않는다(보낸 뒤 칸을 비움, 기기 저장 없음).
-// - 보낸 글: app_tg_sends·app_tg_send_items를 주인 읽기 정책으로 읽기만(최근 20건). 보내기는 Claude 대화에서만 한다.
+// - 보낸 글: app_tg_sends·app_tg_send_items를 주인 읽기 정책으로 읽기만(최근 20건, 확인하지 않은 초안은 뺌). 보낼 글은 Claude 대화에서만 만든다.
+// - TGSEND2 PR4(요청 4636): 맨 위는 '보낼 글 확인' 칸(tg-confirm.js). 그 칸을 먼저 그린 뒤 아래를 그린다(늦게 끼어들어 밀지 않게).
+//   '늘 WORK ON+에서 확인'은 서버 설정(app_tg_send_always_set) — 누르면 바로 바뀌고, 저장하지 못하면 되돌린다.
 // - 상태를 받은 뒤 한 번에 그린다(RC5-01). 다시 그리기가 입력 중인 칸 값·초점을 빼앗지 않게 입력칸은 단계가 바뀔 때만 새로 그린다.
 import {tgState, summaryText, phoneValue, codeValue, errorText, sendLine} from './tg-send-model.mjs';
 import {myFeatures} from './my-features.js';
 import {formatSeoulTime} from './meeting-time.js';
+import {mountTgConfirm} from './tg-confirm.js';
+import {mountTgContacts} from './tg-contacts.js';
+import {onWaiting, waitingNow, setAlways} from './tg-confirm-data.js';
 import {waitHtml, failHtml} from './wait-state.js';
 import {askConfirm} from './small-notice.js';
-import {esc, groupHtml, infoRow, actionRow, foldRow, noteHtml} from './settings-list.mjs';
+import {esc, groupHtml, infoRow, actionRow, foldRow, switchRow, noteHtml} from './settings-list.mjs';
 
 const CHECK = '/rest/v1/rpc/app_tg_send_login_check';
 const FN = '/functions/v1/tg-send';
@@ -24,6 +29,10 @@ const day = at => formatSeoulTime(at, {year: 'numeric', month: 'numeric', day: '
 export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} = {}) {
   let state = null, loaded = false, busy = false, error = '', loading = null, stepDrawn = '';
   let sends = null, sendsFailed = false;
+  host.innerHTML = '<div data-tgs-confirm></div><div data-tgs-main></div><div class="tgk" data-tgs-contacts></div>';
+  const contacts = mountTgContacts(host.querySelector('[data-tgs-contacts]'), {rt});
+  const main = host.querySelector('[data-tgs-main]');
+  const confirm = mountTgConfirm(host.querySelector('[data-tgs-confirm]'), {rt, onSettled: () => { if (state) void loadSends(); }});
   const call = (action, body) => rt.api(`${FN}?action=${action}`, {method: 'POST', body: body || {}, refreshSession: false, singleFlight: false});
 
   const fieldRow = ({id, label, type = 'text', mode = '', auto = 'off', hint = ''}) =>
@@ -61,12 +70,13 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
       const line = sendLine(job, sends.items);
       // 글자 바꾸기(esc)는 infoRow가 desc에 한 번만 한다(여기서 또 하면 '&'가 '&amp;'로 보임).
       const people = line.people.map(p => `${p.name} ${p.result}`).join(' · ');
-      return `<li>${infoRow({label: line.text || '(빈 글)', desc: [when(job.created_at), people].filter(Boolean).join(' · '), sum: line.sum})}</li>`;
+      const file = line.files && `파일 ${line.files}`;
+      return `<li>${infoRow({label: line.text || file || '(빈 글)', desc: [when(job.created_at), line.text && file, people].filter(Boolean).join(' · '), sum: line.sum})}</li>`;
     }).join('')}</ol>`;
   }
 
   function render() {
-    if (!state) { host.innerHTML = ''; if (loaded) onSummary?.({show: false}); return; }
+    if (!state) { main.innerHTML = ''; if (loaded) onSummary?.({show: false}); return; }
     const s = state;
     onSummary?.({text: summaryText(s)});
     const step = `${s.status}:${s.ready}`;
@@ -81,9 +91,10 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
       return;
     }
     stepDrawn = step;
-    host.innerHTML = groupHtml([
+    main.innerHTML = groupHtml([
       infoRow({label: '연결', sum: s.status === 'connected' ? (s.name ? `연결됨 · ${s.name}` : '연결됨') : s.status === 'off' ? '연결 안 됨' : '연결하는 중', sumAttrs: {'data-tgs-state': s.status}}),
       s.status === 'connected' && s.connectedAt ? infoRow({label: '연결한 날', sum: day(s.connectedAt)}) : '',
+      s.status === 'connected' && waitingNow()?.allowed ? switchRow({label: '늘 WORK ON+에서 확인', desc: '꺼 두어도 새 사람이나 6명 넘게 보낼 때는 여기서 확인해요', checked: waitingNow().always, attrs: {'data-tgs-always': true}}) : '',
       s.status === 'connected' ? actionRow({label: '연결 끊기', danger: true, disabled: busy, attrs: {'data-tgs-disconnect': true}}) : '',
     ]) + `<div data-tgs-step>${stepHtml(s)}</div>`
       + `<p class="sl-status sl-error mr-error" role="alert" data-tgs-error${error ? '' : ' hidden'}>${esc(error)}</p>`
@@ -148,6 +159,19 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
       await act('disconnect', {});
     }
   });
+  let alwaysTurn = 0;
+  host.addEventListener('change', async e => {
+    if (!e.target.matches?.('[data-tgs-always]')) return;
+    const on = e.target.checked, mine = ++alwaysTurn;
+    error = ''; showError();
+    try { await setAlways(rt, on); } catch {
+      if (mine !== alwaysTurn) return;
+      syncAlways(); error = '저장하지 못했어요. 다시 해 주세요.'; showError();
+    }
+  });
+  function showError() { const el = main.querySelector('[data-tgs-error]'); if (el) { el.textContent = error; el.hidden = !error; } }
+  function syncAlways() { const el = main.querySelector('[data-tgs-always]'), now = waitingNow(); if (el && now) el.checked = now.always; }
+  onWaiting(syncAlways);
   host.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.target.matches?.('#tgsPhone,#tgsCode,#tgsPassword')) return;
     e.preventDefault();
@@ -157,10 +181,10 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
   async function loadSends() {
     sendsFailed = false; sends = null; render();
     try {
-      const jobs = await rt.api(`${SENDS}?select=id,created_at,text,status,recipient_count&order=created_at.desc&limit=${RECENT}`, {singleFlight: false});
+      const jobs = await rt.api(`${SENDS}?select=id,created_at,text,status,recipient_count,files&or=(confirmed_at.not.is.null,drafted_at.is.null)&order=created_at.desc&limit=${RECENT}`, {singleFlight: false});
       const list = Array.isArray(jobs) ? jobs : [];
       const ids = list.map(j => j.id).filter(id => /^[0-9a-f-]{36}$/i.test(String(id)));
-      const items = ids.length ? await rt.api(`${ITEMS}?select=job_id,position,name,status,reason&job_id=in.(${ids.join(',')})`, {singleFlight: false}) : [];
+      const items = ids.length ? await rt.api(`${ITEMS}?select=job_id,position,name,status,reason,reason_detail&job_id=in.(${ids.join(',')})`, {singleFlight: false}) : [];
       sends = {jobs: list, items: Array.isArray(items) ? items : []};
     } catch { sendsFailed = true; }
     render();
@@ -175,13 +199,19 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
     loading = (async () => {
       try {
         // 서버 허용 표에 tg_send가 없는 계정은 아무것도 묻지 않는다. 있으면 화면 확인(읽기 전용 함수라 GET)을 받은 뒤에만 상태를 묻는다.
+        if (!loaded) confirm.wait();
         const list = await myFeatures(rt).catch(() => []);
-        const check = list.includes('tg_send') ? await rt.api(CHECK, {singleFlight: false}) : null;
-        state = check && check.allowed === true ? tgState(await call('status')) : null;
+        const open = list.includes('tg_send');
+        const asked = open ? confirm.load() : null; // 기다리는 확인이 급하니 함께 읽는다
+        const check = open ? await rt.api(CHECK, {singleFlight: false}) : null;
+        const next = check && check.allowed === true ? tgState(await call('status')) : null;
+        await asked;
+        state = next;
       } catch { state = null; } // 허용 안 됨·함수 배포 전·읽기 실패 → 첫 화면 줄 없음
+      if (!state) { confirm.clear(); contacts.clear(); }
       loaded = true;
       render();
-      if (state) await loadSends();
+      if (state) { void contacts.load(); await loadSends(); }
     })().finally(() => { loading = null; });
     return loading;
   }

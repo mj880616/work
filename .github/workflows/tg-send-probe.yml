@@ -46,7 +46,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tg-probe"
           # 저장소 맨 위 package.json 때문에 Deno가 npm 꾸러미를 node_modules에서만 찾는다 — 시험 파일을 밖으로 옮겨 설정 없이 돈다.
           cp -r scripts/tg-send-probe "$RUNNER_TEMP/probe-src"
-          for c in gramjs-tcp gramjs-wss mtcute-tcp mtcute-web; do
+          for c in gramjs-tcp gramjs-wss mtcute-tcp mtcute-web upload-1 upload-5 upload-10 upload-20 upload-40; do
             export DENO_DIR="$RUNNER_TEMP/deno-$c"
             timeout 120 deno run --no-config --no-prompt --allow-net --allow-read --allow-env --allow-sys --allow-ffi \
               "$RUNNER_TEMP/probe-src/probe.ts" "$c" > "$RUNNER_TEMP/tg-probe/deno-$c.json" 2> "$RUNNER_TEMP/tg-probe/deno-$c.err" || true
@@ -79,7 +79,8 @@ jobs:
             -v "$GITHUB_WORKSPACE/scripts/tg-send-probe:/home/deno/probe:ro" \
             "supabase/edge-runtime:$TAG" start --main-service /home/deno/probe/edge/main
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 2; done
-          for c in "gramjs?transport=tcp:edge-gramjs-tcp" "gramjs?transport=wss:edge-gramjs-wss" "mtcute:edge-mtcute-web"; do
+          for c in "gramjs?transport=tcp:edge-gramjs-tcp" "gramjs?transport=wss:edge-gramjs-wss" "mtcute:edge-mtcute-web" \
+            "upload?mb=1:edge-upload-01" "upload?mb=5:edge-upload-05" "upload?mb=10:edge-upload-10" "upload?mb=20:edge-upload-20" "upload?mb=40:edge-upload-40" "upload?mb=80:edge-upload-80"; do
             path="${c%%:*}"; name="${c##*:}"
             curl -sS --max-time 170 "http://127.0.0.1:9000/$path" > "$RUNNER_TEMP/tg-probe/$name.json" || echo '{"worker_error":"curl 실패"}' > "$RUNNER_TEMP/tg-probe/$name.json"
             echo "== $name"; tail -c 1500 "$RUNNER_TEMP/tg-probe/$name.json"; echo

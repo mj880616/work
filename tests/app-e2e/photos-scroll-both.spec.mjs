@@ -49,7 +49,7 @@ async function fixture(page, width) {
 }
 async function openPhotos(page, width) {
   if (width <= 760) {
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -85,6 +85,15 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       await jumpDown(page, 6); // 2026-10 → 2026-04
       const april = dayOf(page, '2026-04').first();
       await expect(april).toBeInViewport();
+      // 요청 #4203(머리 줄 다시 보기) 뒤: 건너뛰기는 손으로 민 것이 아니라 머리 줄은 보인 채([최신으로]가 거기 있다), 건너뛴 날 머리 글자는 그 아래에 온다(가리지 않음).
+      await page.waitForTimeout(400);
+      const cover = await page.evaluate(() => {
+        const h = document.querySelector('[data-sf-tools="photos"]').closest('.mobile-shell-header, [data-screen-tools="line"]');
+        const cs = getComputedStyle(h), d = document.querySelector('#photosRoot [data-photos-day^="2026-04"]');
+        return { shown: cs.visibility !== 'hidden' && Number(cs.opacity) > 0.5, headBottom: h.getBoundingClientRect().bottom, dayTop: d.getBoundingClientRect().top };
+      });
+      expect(cover.shown).toBe(true);
+      expect(cover.dayTop).toBeGreaterThanOrEqual(cover.headBottom - 1);
       await expect(dayOf(page, '2026-05')).toHaveCount(0);
       // 예전 글자 줄은 없고, 맨 위로는 아이콘 단추 하나.
       await expect(root(page).getByText('부터 보는 중')).toHaveCount(0);
@@ -109,6 +118,11 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       await expect(dayOf(page, '2026-03').first()).toBeAttached();
       await expect(dayOf(page, '2026-02').first()).toBeAttached();
       // [최신으로]: 맨 위 최신 사진부터, 단추는 사라진다.
+      // 요청 #4203: 아래로 넘기면 머리 줄이 비켜 숨는다 — 사용자처럼 위로 조금 밀어 머리 줄을 다시 보이게 한 뒤 누른다.
+      // 숨는 모습(0.15초 흐려짐)이 끝나야 '숨음'이다 — 시간을 재지 않고 숨은 것을 본 뒤 민다. 덜 숨은 때를 '보임'으로 읽으면 밀지 않고 눌러, 곧 숨은 단추를 기다리다 멈춘다(CI 반복 시험 흔들림).
+      await expect(newestBtn).toBeHidden();
+      for (let i = 0; i < 3 && !(await newestBtn.isVisible()); i++) await page.mouse.wheel(0, -40).then(() => page.waitForTimeout(200));
+      await expect(newestBtn).toBeVisible();
       await newestBtn.click();
       await expect(dayOf(page, '2026-10').first()).toBeInViewport();
       await expect(newestBtn).toBeHidden();

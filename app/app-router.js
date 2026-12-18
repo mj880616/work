@@ -48,7 +48,7 @@
   // with setPlace (replaceState: no history entry of its own, so Back still goes to the previous screen); the screen reads them back
   // with place(view) when it is entered. A step to another screen or side drops them (each screen starts fresh), a reload keeps them.
   // Nothing is stored anywhere else (no device storage, no new server state).
-  const PLACE_PARAMS={lock:['for','renew'],meetings:['areas','chip','report'],basket:['note','doc','folder'],library:['folder'],diary:['day'],home:['day'],weekly:['day'],calendar:['date'],tasks:['task'],team:['org'],calls:['box','call'],photos:['tab','pf'],telegram:['by','room','rday'],files:['at','shelf'],arsenal:['match'],outside:['item'],help:['topic'],reading:['tab','folder']};
+  const PLACE_PARAMS={lock:['for','renew'],meetings:['areas','chip','report'],basket:['note','doc','folder','nv'],wardrobe:['cloth'],library:['folder'],diary:['day'],home:['day'],weekly:['day'],calendar:['date'],tasks:['task'],team:['org'],calls:['box','call'],photos:['tab','pf'],telegram:['by','room','rday'],files:['at','shelf'],arsenal:['match'],outside:['item'],help:['topic'],reading:['tab','folder']};
   // 옛 자리 칸: 이제 어느 화면도 쓰지 않지만 옛 주소에 남아 있을 수 있는 이름(화면을 바꿀 때 지운다). mode = 옛 홈 [주간 정리](NAV-조직사업합침).
   const RETIRED_PLACE_KEYS=['mode'];
   const PLACE_KEYS=[...new Set([...Object.values(PLACE_PARAMS).flat(),...RETIRED_PLACE_KEYS])];
@@ -692,10 +692,14 @@
     // RLN1(2026-12-10 사용자 결정, 요청 4014): 보이는 줄이 화면 여럿·한 화면 안 보기를 맡는 하위 줄([읽기] — menu-model.mjs rows, topbar-actions.js가 그린다)은
     // 맡는 화면(data-nav-views)과 보기(data-nav-tab)로 고른다: 한 묶음에서 줄 하나만 — 보기가 맞는 줄, 없으면 보기 없는 줄(menu-model.mjs navRowAt과 같은 규칙).
     // 추천·아스날 화면(옛 주소 포함)에서는 '읽을 거리' 줄이 고른 줄이다.
-    const tab=place(target).tab||'';
+    // MENU125b: 노트 화면(basket)의 보기(주소 nv)도 같은 보기 값이다 — 보드·달력·밑줄·메모 줄은 그 보기로 고른다(nvTab: highlight·comment → marks). 노트 쪽이 아닌 정리함은 [노트] 줄을 켜지 않는다.
+    const nvTab={board:'board',calendar:'calendar',highlight:'marks',comment:'marks'};
+    const here=place(target);
+    const tab=target==='basket'?(nvTab[here.nv]||''):(here.tab||'');
     document.querySelectorAll('.app-nav .nav-sub').forEach(box=>{
       const rows=[...box.querySelectorAll('.nav-sub-btn[data-nav-views]')];
       if(!rows.length)return;
+      if(target==='basket'&&!noteMode){rows.forEach(btn=>{btn.classList.remove('active');btn.removeAttribute('aria-current')});return;}
       const hits=rows.filter(btn=>btn.dataset.navViews.split(' ').includes(target));
       const pick=hits.find(btn=>btn.dataset.navTab&&btn.dataset.navTab===tab)||hits.find(btn=>!btn.dataset.navTab)||null;
       // 칸 머리와 같은 화면 줄(data-nav-entry = 그 화면)은 [일정]의 [달력]처럼 그 화면에서 '같은 화면 줄'(true) — 머리가 이 화면(page)이다.
@@ -799,8 +803,22 @@
     return true;
   }
 
+  // MENU125b(2026-12-17 사용자 결정, 안 A): 옛 밑줄·메모 주소 둘 — 저장한 글 보기(?view=reading&tab=marks|memos)와 노트의 옛 '밑줄' 폴더
+  // (?view=basket&pane=note&folder=news-hl) — 는 노트 안 [밑줄·메모] 칸(?view=basket&pane=note&nv=highlight|comment)으로 연다.
+  // 옛 이름을 새 주소로 바꾸는 곳은 여기 하나다: 이 파일이 붙을 때(첫 화면을 고르기 전 — 맨 아래) 한 번, 그 뒤 뒤로·앞으로 올 때마다(restoreFromUrl).
+  // 그래서 화면들은 처음부터 새 주소만 읽고, 옛 화면·옛 전환 줄을 먼저 그렸다가 바꾸지 않는다(RC5-01).
+  // 주소만 고쳐 쓰고(기록 칸을 늘리지 않음 — replaceState) 저장된 보기 값은 건드리지 않는다.
+  function legacyAddress(){
+    const params=new URLSearchParams(location.search),view=params.get(VIEW_PARAM);
+    const nv=view==='reading'?{marks:'highlight',memos:'comment'}[params.get('tab')]
+      :view==='basket'&&params.get('pane')==='note'&&params.get('folder')==='news-hl'?'highlight':null;
+    if(!nv)return;
+    params.set(VIEW_PARAM,'basket');params.set('pane','note');params.set('nv',nv);params.delete('tab');params.delete('folder');
+    history.replaceState(history.state,'',location.pathname+'?'+params+location.hash);
+  }
   function restoreFromUrl(source='restore'){
     if(!appReady())return false;
+    legacyAddress();
     const view=viewFromUrl();
     if(!view)return false;
     const written=new URLSearchParams(location.search).get(VIEW_PARAM);
@@ -905,6 +923,7 @@
   const askGo=()=>++goSeq;
   const stillLatest=token=>token===goSeq;
   const api={current:null,sub:null,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer,settling:layerSettling},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
+  legacyAddress(); // 첫 화면 이름을 정하는 loader-v2.js·화면 모듈이 주소를 읽기 전에
   window.KPTURouter=api;
   // NAV-PC앞뒤통일: one notice after the history position or the screen changed, so the top line repaints ‹ › from canBack/canForward.
   let moveQueued=false;

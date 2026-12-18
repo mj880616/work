@@ -387,7 +387,11 @@ test('v3.2 업무(S67-47 ORG-근거만): 제목은 call_title, 조직 연결은 
   assert.equal(p({txt:'통화 010-0000-0000_261024_093000.txt'}).organization_id,null);
   // 제목 주제(끝 조각)·한 조각 제목은 내용이라 건드리지 않는다
   assert.equal(p({title:'예시지부 파업 소식 공유'}).title,'예시지부 파업 소식 공유');
-  assert.equal(p({title:'김가상 국장 · 예시지부 파업 소식'}).title,'김가상 국장 · 예시지부 파업 소식');
+  assert.equal(p({title:'홍길동 국장 · 예시지부 파업 소식'}).title,'홍길동 국장 · 예시지부 파업 소식');
+  // 요청 #4723: 제목의 사람이 상대 칸과 다르면 상대 칸이 기준(분석 본문 상대, 연락처로 확정한 상대). 주제 속 이름은 그대로.
+  assert.equal(p({title:'김가상 국장 · 예시지부 파업 소식'}).title,'홍길동 위원장 · 예시지부 파업 소식');
+  const fixedName=p({txt:'통화 가상노조 이가상 부장_261024_093000.txt',title:'가상노조 · 홍길동 위원장 · 홍길동 건 문의'});
+  assert.equal(fixedName.counterpart,'가상노동조합 이가상 부장');assert.equal(fixedName.title,'가상노조 · 이가상 부장 · 홍길동 건 문의');
   // 모르는 조직·깨진 목록이면 그대로 연결 없음
   assert.equal(p({related:'["모르는노조"]',title:'모르는노조 위원장 · 교섭',head:''}).organization_id,null);
   assert.equal(p({related:'[깨짐',title:'교섭 일정',head:''}).organization_id,null);
@@ -618,7 +622,7 @@ test('AI 답 검사: 요약 제어 문자 제거·길이 자르기, 참조 중�
   assert.equal([...items[0].summary].length,400);assert.equal(items[0].title,'제목');assert.deepEqual(items[0].refs,[0,1]);assert.equal(r.dropped,0);
   assert.equal(parseTelegram(JSON.stringify({items:[{title:'',summary:'x',refs:['m9'],organization:'',project:''}]}),2,o,[]),null,'항목이 전부 틀리면 응답이 깨진 것');
   assert.equal(parseTelegram('{"x":1}',2,o,[]),null);assert.equal(parseTelegram('[]',2,o,[]),null);assert.equal(parseTelegram(null,2,o,[]),null);
-  assert.deepEqual(parseTelegram(JSON.stringify({items:[]}),2,o,[]),{items:[],dropped:0,unlinked:0,day:null,askDropped:0,promiseDropped:0}); // FORGETWORK ①-b: 상대 약속 버린 수 칸
+  assert.deepEqual(parseTelegram(JSON.stringify({items:[]}),2,o,[]),{items:[],dropped:0,unlinked:0,day:null,askDropped:0,promiseDropped:0,kept:[]}); // FORGETWORK ①-b: 상대 약속 버린 수 칸, ①-b2: 저절로 닫을 약속 줄
 });
 
 test('AI 답 검사(TG-소식멈춤3): 모르는 조직·프로젝트 참조는 연결만 비우고, 틀린 항목만 뺀다',()=>{

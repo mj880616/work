@@ -12,6 +12,7 @@ import {createHtmlBudget} from './html-budget.mjs';
 import { LedgerError, LEDGER_LIMITS, LEDGER_TITLE, readLedger, buildBackup, renderLedgerDocument, ledgerStatus, backupsToTrash, kstDate, backupName } from './ledger-export.mjs';
 import { basketState, prepareBasket, selectBasketOrganizations, BASKET_LIMITS } from './basket.mjs';
 import { runLibraryPrevPrune, PrevPruneError } from './library-prev-prune.mjs';
+import { runDocumentTrashPurge, DocumentTrashPurgeError } from './document-trash-purge.mjs';
 import { createCollectorPull } from './collector-pull.mjs';
 import { AI_USAGE_BODY_BYTES, parseAiUsageReport, readAiUsage, seoulDay, summarizeAiUsage, openAiPrice } from './ai-usage.mjs';
 export { basketState, BASKET_LIMITS };
@@ -257,8 +258,8 @@ export function collectorStatus(appProperties) {
   return out;
 }
 
-/** @param {{ env: Record<string, string | undefined>, fetcher?: typeof fetch, now?: () => Date, driveTrash?: { inspect: (request: typeof fetch, id: string, folder: string, token: string) => Promise<string>, trash: (request: typeof fetch, id: string, folder: string, token: string) => Promise<string> } | null }} deps */
-export function createHandler({ env, fetcher = fetch, now = () => new Date(), driveTrash = null, folderStore = null }) {
+/** @param {{ env: Record<string, string | undefined>, fetcher?: typeof fetch, now?: () => Date, driveTrash?: { inspect: (request: typeof fetch, id: string, folder: string, token: string) => Promise<string>, trash: (request: typeof fetch, id: string, folder: string, token: string) => Promise<string> } | null, purgeDocument?: ((input: { userId: string, workspaceId: string, documentId: string, trashedBefore: string }) => Promise<any>) | null }} deps */
+export function createHandler({ env, fetcher = fetch, now = () => new Date(), driveTrash = null, purgeDocument = null, folderStore = null }) {
   // DRVFIX: 앱 폴더 id 저장·잠금(서버 키 REST). 작업공간은 authorize()가 정한 'kptu-work' 하나만 넘긴다.
   const store = () => folderStore || (folderStore = restFolderStore({ fetcher, url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY }));
   const COPY_MARKS = Object.freeze([{ key: 'kptu_summary', value: 'folder' }, { key: 'kptu_workspace', value: WORKSPACE }]);
@@ -340,7 +341,8 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       dbRows('app_project_progress_updates', timeParams(projectSelect('id,project_id,workstream_id,effective_on,status_label,summary,next_step'), { ...projectScope, deleted_at: 'is.null' }, 'effective_on', window.startDate, window.today)),
       dbRows('app_project_milestones', { select: projectSelect('id,project_id,title,start_at'), ...projectScope, start_at: `gte.${window.start}` }),
       dbRows('app_record_links', { select: 'id,project_id', ...scope, project_id: 'not.is.null', google_task_id: 'not.is.null', task_completed: 'eq.false', status: 'eq.confirmed' }),
-      dbRows('app_documents', { select: 'id,project_id', ...scope, project_id: 'not.is.null' }),
+      // TRASH-자료실자료 ②: 서버 키는 숨김 정책을 건너뛰므로 휴지통 자료는 자료 수에서 직접 뺀다.
+      dbRows('app_documents', { select: 'id,project_id', ...scope, project_id: 'not.is.null', deleted_at: 'is.null' }),
       // Strict metadata allowlist: transcript_text/notes/decisions are never selected.
       dbRows('app_meetings', timeParams('id,series_name,title,meeting_at,round_no,project_id', { ...scope, deleted_at: 'is.null' }, 'meeting_at', window.start, window.end)),
     ]);
@@ -729,6 +731,23 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       return json({ ok: false, error: known ? error.message : 'LIBRARY_PREV_PRUNE_FAILED' }, known ? error.status : 502);
     }
   }
+  // TRASH-자료실자료 ④: POST ?action=document_trash_purge[&dry_run=1]. The cron secret only (the daily workflow has no user).
+  // Permanently removes library documents that have been in the trash for over 30 days, in every workspace, with that workspace's own owner and
+  // Drive connection (document-trash-purge.mjs + _shared/document-purge.ts). dry_run=1 only counts. Counts and stage codes only leave the server.
+  async function documentTrashPurge(req) {
+    try {
+      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || typeof purgeDocument !== 'function') throw new SummaryError('SERVER_CONFIG_MISSING');
+      if (req.headers.get('x-drive-summary-cron-secret') === null) throw new SummaryError('UNAUTHORIZED', 401);
+      const { ownerId } = await authorize(req);
+      if (ownerId) throw new SummaryError('UNAUTHORIZED', 401);
+      const flag = new URL(req.url).searchParams.get('dry_run');
+      if (flag !== null && flag !== '1') throw new SummaryError('BAD_REQUEST', 400);
+      return json({ ok: true, ...await runDocumentTrashPurge({ db: serviceDb, purge: purgeDocument, dryRun: flag === '1', now }) });
+    } catch (error) {
+      const known = error instanceof SummaryError || error instanceof DocumentTrashPurgeError;
+      return json({ ok: false, error: known ? error.message : 'DOCUMENT_TRASH_PURGE_FAILED' }, known ? error.status : 502);
+    }
+  }
   const actionOf = req => { try { return new URL(req.url).searchParams.get('action'); } catch { return null; } };
   // S52-46 FEED-최신화즉시수집: POST ?action=collector_pull. Owner JWT only; cron and collector secrets are refused (collector-pull.mjs).
   const collectorPull = createCollectorPull({
@@ -748,6 +767,7 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
     // S70-29(2026-11-25): LIB-글자채우기야간 text_backfill·text_backfill_dismiss는 일회용이라 지웠다. 옛 주소는 사본 다시 만들기로 흐르지 않게 410으로 끊는다.
     if (actionOf(req) === 'text_backfill' || actionOf(req) === 'text_backfill_dismiss') return json({ ok: false, error: 'GONE' }, 410);
     if (actionOf(req) === 'library_prev_prune') return libraryPrevPrune(req);
+    if (actionOf(req) === 'document_trash_purge') return documentTrashPurge(req);
     let token, folder;
     const documents = {};
     try {

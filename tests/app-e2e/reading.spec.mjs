@@ -158,7 +158,7 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
   });
 }
 
-// S68-45(명진 11/23 11:08 "안읽은 글 눌러서 읽었는데 읽음 처리 안됨"): 안 읽은 줄을 눌러 열면 읽음. 저장이 실패하면 조용히 넘기지 않고(알림 한 줄)
+// S68-45(사용자 11/23 11:08 "안읽은 글 눌러서 읽었는데 읽음 처리 안됨"): 안 읽은 줄을 눌러 열면 읽음. 저장이 실패하면 조용히 넘기지 않고(알림 한 줄)
 // 점은 그대로 — 다음에 열 때 다시 저장한다.
 test('열면 읽음 412: 저장 실패 → 알림 한 줄·점 그대로, 다음에 열 때 다시 저장', async ({ page }) => {
   test.setTimeout(90000);
@@ -194,6 +194,7 @@ test('＋(글 추가): 주소 → 넣기 → note-import로 원문을 받아 글
   const s = await server(page);
   await goReading(page, 1280);
   await page.locator('#appView>.app-topline [data-rd-add]').click(); // S71-26: ＋는 맨 위 줄 검색 칸 오른쪽
+  await page.locator('#rdAddMenu').getByRole('button', { name: '주소로 넣기', exact: true }).click(); // SAVEDWRITE ①: ＋ 안 두 줄 [주소로 넣기]·[직접 쓰기]
   await list(page).locator('input.rd-url').fill('javascript:alert(1)');
   await list(page).getByRole('button', { name: '저장', exact: true }).click(); // S68-34: 줄 ⋯ 이름 '저장한 글 메뉴'와 겹치지 않게 정확히
   await expect(list(page).locator('.rd-bad')).toContainText('가져올 수 없어요');

@@ -7,6 +7,7 @@ import { openSignedIn } from './helpers/session-login.mjs';
 import {showAllLibraryCategories} from './helpers/library-categories.mjs';
 import {openMeetingResult,closeMeetingResult,showReportsOf} from './helpers/meeting-open.mjs';
 import {noticeText,answerAsk} from './helpers/small-notice.mjs';
+import {documentTrashReply} from './helpers/document-trash-server.mjs';
 import {addReport} from './helpers/report-add.mjs';
 import {fillRecordText} from './helpers/record-doc.mjs';
 // 회의 목록의 회의자료 표시: 폰은 줄의 "회의자료 있음", PC 3단(MEET-결과3단)은 가운데 줄에 표시가 없고 오른쪽 결과의 회의자료 줄 수로 본다.
@@ -20,17 +21,13 @@ async function expectMeetingDocs(page,width,count){
 
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
-const DELETE_CONFIRM='“first.pdf” 자료 등록을 삭제할까요?\n파일도 Drive 휴지통으로 이동할 수 있습니다. 삭제 결과에서 원본 보존 여부를 확인해 주세요.';
-const DELETE_LEGACY='자료 등록을 삭제했어요. Drive 파일 처리 결과는 확인하지 못했어요. 원본 상태를 직접 확인해 주세요.';
-const DELETE_UNKNOWN='삭제 결과를 확인하지 못했어요. 다시 삭제하지 말고 업무 자료 목록 또는 사업 보고 자료를 다시 열어 확인해 주세요. Drive 원본 상태도 직접 확인해 주세요.';
-const DELETE_AUTH='로그인 세션을 확인하지 못했어요. 다시 로그인한 뒤 자료 목록과 원본 상태를 먼저 확인해 주세요.';
 const file=name=>({name,mimeType:'application/pdf',buffer:Buffer.from(name)});
 const selectionDraft=page=>page.evaluate(()=>{const detail={otherDraft:false};window.dispatchEvent(new CustomEvent('kptu:before-reload',{detail}));return detail.otherDraft});
 const meeting={id:'meeting-1',workspace_id:'ws',title:'자료 확인 회의',series_name:'자료 확인 회의',meeting_at:'2026-10-10T10:00:00Z',transcript_text:'회의 원문',created_by:'owner'};
 
 async function boot(page,width){
   await page.setViewportSize({width,height:900});
-  const state={docs:['first.pdf','second.pdf'].map((name,i)=>({id:'doc-'+i,workspace_id:'ws',meeting_id:meeting.id,file_name:name,title:name,category:'회의자료',tags:[],created_at:'2026-10-10T00:00:00Z'})),deletes:[],uploads:[],error:null,hold:false,release:null,errors:[],refreshes:0,deleteStatus:200,deletePayload:{ok:true},meetingPatches:[]};
+  const state={docs:['first.pdf','second.pdf'].map((name,i)=>({id:'doc-'+i,workspace_id:'ws',meeting_id:meeting.id,file_name:name,title:name,category:'회의자료',tags:[],created_at:'2026-10-10T00:00:00Z'})),deletes:[],uploads:[],error:null,hold:false,release:null,errors:[],refreshes:0,deleteStatus:200,meetingPatches:[]};
   page.on('pageerror',e=>state.errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')state.errors.push(m.text())});
   await page.route(`${SB}/**`,async route=>{
@@ -50,13 +47,8 @@ async function boot(page,width){
       if(req.method()==='PATCH'){const body=req.postDataJSON();(state.docPatches||=[]).push({q,body});const hit=state.docs.filter(match);hit.forEach(d=>Object.assign(d,body));return ok(hit.map(d=>({id:d.id,meeting_id:d.meeting_id})));}
       return ok(state.docs.filter(match));
     }
-    if(path==='/functions/v1/document-actions'){
-      state.deletes.push(req.postDataJSON());
-      if(state.deleteStatus!==200&&!(state.deleteStatus===401&&state.deletes.length>1))return route.fulfill({status:state.deleteStatus,json:state.deletePayload});
-      if(state.error)return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:state.error})});
-      state.docs=state.docs.filter(d=>d.id!==req.postDataJSON().document_id);
-      return ok(state.deletePayload);
-    }
+    if(path==='/functions/v1/document-actions'&&state.deleteStatus!==200){state.deletes.push(req.postDataJSON());return route.fulfill({status:state.deleteStatus,json:{error:'denied'}})}
+    if(req.method()==='POST'&&(path==='/functions/v1/document-actions'||path.includes('/rpc/app_trash_'))){const reply=await documentTrashReply(state,path,req.postDataJSON());if(reply!==undefined)return ok(reply)} // TRASH-자료실자료 ③
     if(path==='/functions/v1/library-files'&&/^\{"action":"drive-auto"\}$/.test(req.postData()||''))return route.fulfill({status:200,json:{ok:true,added:0}}); // S70-73: 자료실을 열 때 자동 등록 부탁 — 올리기가 아님
     if(['/functions/v1/library-files','/functions/v1/meeting-files'].includes(path)){
       const raw=req.postDataBuffer().toString('utf8');
@@ -78,11 +70,11 @@ async function boot(page,width){
 }
 
 for(const width of [390,1280]){
-  // LIB-바로지우기: 자료실 지우기는 확인창 없이 바로 빠지고 뒤에서 보낸다 — 자료실 쪽은 library-quick-delete.spec.mjs가 본다.
-  for(const view of ['meetings'])test(`delete helper fetch failure preserves documents and offers retry guidance ${view} ${width}px`,async({page})=>{
+  // TRASH-자료실자료 ③: 사업 보고의 자료 [삭제]도 업무 자료와 같은 휴지통 길 — 업무 자료 쪽은 library-trash.spec.mjs가 본다.
+  for(const view of ['meetings'])test(`trash module fetch failure keeps documents and says so ${view} ${width}px`,async({page})=>{
     const state=await boot(page,width),pageErrors=[];
     page.on('pageerror',e=>pageErrors.push(e.message));
-    await page.route('**/app/document-delete.js*',route=>route.abort());
+    await page.route('**/app/library-trash.js*',route=>route.abort());
     if(view==='meetings'){
       await openMeetingResult(page,'meeting-1');
       await expect(page.locator('#meetingRoundDetailModal')).toBeVisible();
@@ -94,26 +86,24 @@ for(const width of [390,1280]){
     }
     if(view==='meetings')await mrdMore(page);
     await page.locator(view==='meetings'?'[data-mrd-delete-document="doc-0"]':'[data-lu-delete="doc-0"]').click();
-    expect(await noticeText(page)).toBe('자료를 삭제하지 못했어요.');
-    await expect(page.locator('#kptuNotice .kptu-notice-note')).toHaveText('관리자에게 오류 확인을 요청해 주세요.');
+    expect(await noticeText(page)).toBe('자료를 삭제하지 못했어요 · 잠시 뒤 다시');
     expect(state.deletes).toEqual([]);expect(state.docs).toHaveLength(2);expect(pageErrors).toEqual([]);
   });
-  test(`meeting material deletion confirms, cancels and refreshes all three lists ${width}px`,async({page})=>{
+  test(`meeting material goes to the trash without asking, undo restores it, all lists refresh ${width}px`,async({page})=>{
     const state=await boot(page,width);
     await expectMeetingDocs(page,width,2);
     await openMeetingResult(page,'meeting-1');
     await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);
     const remove=page.locator('[data-mrd-delete-document="doc-0"]');
     await mrdMore(page);await remove.click();
-    await expect(page.locator('.kptu-ask .kptu-ask-note')).toHaveText('파일도 Drive 휴지통으로 이동할 수 있습니다. 삭제 결과에서 원본 보존 여부를 확인해 주세요.');
-    expect(await answerAsk(page,false)).toBe('“first.pdf” 자료 등록을 삭제할까요?');
-    await expect(remove).toBeEnabled();
-    expect(state.deletes).toEqual([]);
-    await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);
-    await mrdMore(page);await remove.click();
-    await answerDelete(page,DELETE_LEGACY);
     await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(1);
-    expect(state.deletes).toEqual([{action:'delete',document_id:'doc-0'}]);
+    await expect(page.locator('.kptu-ask')).toHaveCount(0);
+    await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('자료를 휴지통으로 옮겼어요.');
+    await page.locator('[data-undo-notice] [data-undo-action]').click();
+    await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);expect(state.docTrash).toEqual([]);
+    await mrdMore(page);await remove.click();
+    await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(1);
+    expect(state.deletes).toEqual([1,2].map(()=>({action:'delete-many',document_ids:['doc-0']})));
     await closeMeetingResult(page);
     await expectMeetingDocs(page,width,1);
     await clickView(page,'library');
@@ -123,15 +113,15 @@ for(const width of [390,1280]){
     expect(state.errors).toEqual([]);
   });
 
-  test(`failed meeting material deletion uses library error guidance and keeps lists ${width}px`,async({page})=>{
-    const state=await boot(page,width);state.error='permission denied';
+  test(`refused meeting material deletion says so and keeps lists ${width}px`,async({page})=>{
+    const state=await boot(page,width);state.deleteStatus=400;
     await openMeetingResult(page,'meeting-1');
     await mrdMore(page);await page.locator('[data-mrd-delete-document="doc-0"]').click();
-    await answerDelete(page,DELETE_UNKNOWN);
+    expect(await noticeText(page)).toBe('자료를 삭제하지 못했어요 · 잠시 뒤 다시');
     await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);
     await closeMeetingResult(page);
     await expectMeetingDocs(page,width,2);
-    expect(state.deletes).toEqual([{action:'delete',document_id:'doc-0'}]);
+    expect(state.deletes).toEqual([{action:'delete-many',document_ids:['doc-0']}]);
   });
 
   test(`library cancellation controls request files, empty reselection, and saving queues without locking ${width}px`,async({page})=>{
@@ -429,81 +419,6 @@ for(const width of [390,1280])for(const screen of ['library','new meeting','meet
 
 // FILE-첨부삭제 결정 3(S56-57): 보고 자료 줄의 ×는 없어지고 [삭제]는 줄 ⋯ 안에 있다 — ⋯를 연 뒤 누른다.
 const mrdMore=(page,id='doc-0')=>page.locator(`#mrdMaterials [data-mrd-doc-row="${id}"] .file-line-more > summary`).click();
-async function openDeleteControl(page,view){
-  if(view==='meetings'){
-    await openMeetingResult(page,'meeting-1');
-    await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);
-    await mrdMore(page);
-  }else{
-    await clickView(page,'library');await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
-    await showAllLibraryCategories(page);// UI-PC자료실: 회의 분류는 기본으로 꺼져 있다.
-    await expandLibraryTree(page);await page.locator('[data-lu-menu="doc-0"]').click();
-  }
-  expect(await page.evaluate(()=>({owner:window.KPTURuntime.session.read()?.user?.id,token:!!window.KPTURuntime.session.read()?.access_token,workspace:window.KPTURuntime.context.read()?.workspace?.id,view:window.KPTURouter.current}))).toEqual({owner:'owner',token:true,workspace:'ws',view});
-  return page.locator(view==='meetings'?'[data-mrd-delete-document="doc-0"]':'[data-lu-delete="doc-0"]');
-}
-// 지우기 확인은 공용 작은 확인창(글 = 첫 줄, 설명 = 둘째 줄) → [지우기]. 결과 안내는 작은 알림 한 줄(첫 문장)과 그 아래 설명(나머지).
-// 브라우저 기본 창은 하나도 뜨지 않아야 한다.
-async function answerDelete(page,notice){
-  const native=[];const onDialog=async d=>{native.push(d.type());await d.dismiss()};page.on('dialog',onDialog);
-  const [text,note]=DELETE_CONFIRM.split('\n');
-  await expect(page.locator('.kptu-ask .kptu-ask-note')).toHaveText(note);
-  expect(await answerAsk(page,true)).toBe(text);
-  const at=notice.indexOf('. ');
-  expect(await noticeText(page)).toBe(at<0?notice:notice.slice(0,at+1));
-  if(at>=0)await expect(page.locator('#kptuNotice .kptu-notice-note')).toHaveText(notice.slice(at+2));
-  page.off('dialog',onDialog);expect(native).toEqual([]);
-}
-async function spyActualDeleteRuntime(page){
-  await page.evaluate(()=>{
-    const rt=window.KPTURuntime,api=rt.api;
-    window.__deleteOptions=[];window.__deleteErrors=[];window.__deleteEvents=0;
-    window.addEventListener('kptu:documents-changed',()=>window.__deleteEvents++);
-    rt.api=function(path,options){
-      if(!path.endsWith('document-actions'))return api(path,options);
-      window.__deleteOptions.push(options);
-      return api(path,options).catch(e=>{window.__deleteErrors.push({name:e.name,status:e.status,code:e.code,drive_result:e.drive_result,token_delete_result:e.token_delete_result,document_delete_result:e.document_delete_result});throw e});
-    };
-  });
-}
-const deleteResults=[
-  [{ok:true,drive_result:'preserved',drive_preserved:true,reason:'note_reference'},'자료 등록을 삭제했습니다. 잊지 말기 원본 파일은 Drive에 보존했습니다.'],
-  [{ok:true,drive_result:'trashed',drive_preserved:false,reason:'ordinary_library'},'자료 등록을 삭제하고 파일을 Drive 휴지통으로 이동했습니다. 파일은 Drive 휴지통에서 확인해 주세요.'],
-  [{ok:true,drive_result:'already_trashed',drive_preserved:false,reason:'ordinary_library'},'자료 등록을 삭제했습니다. 파일은 이미 Drive 휴지통에 있었습니다.'],
-  [{ok:true,drive_result:'missing',drive_preserved:false,reason:'ordinary_library'},'자료 등록을 삭제했습니다. 연결된 Drive 파일은 찾을 수 없었습니다.'],
-  [{ok:true,drive_result:'no_file',drive_preserved:false,reason:'ordinary_library'},'자료 등록을 삭제했습니다. 이 자료에 연결된 Drive 파일 ID는 없었습니다.'],
-  [{ok:true},DELETE_LEGACY]
-];
-for(const width of [390,1280])for(const view of ['meetings']){// 자료실은 library-quick-delete.spec.mjs
-
-  for(const [payload,notice] of deleteResults)test(`delete integration confirmed ${payload.drive_result||'legacy'} ${view} ${width}px`,async({page})=>{
-    const state=await boot(page,width);state.deletePayload=payload;
-    const remove=await openDeleteControl(page,view);await spyActualDeleteRuntime(page);
-    await remove.focus();await page.keyboard.press('Enter');
-    await answerDelete(page,notice);
-    await expect(page.locator(view==='meetings'?'#mrdMaterials .mrd-file-row':'#documentList [data-lu-document]')).toHaveCount(1);
-    expect(state.deletes).toEqual([{action:'delete',document_id:'doc-0'}]);
-    expect(await page.evaluate(()=>window.__deleteEvents)).toBe(1);
-    const opts=await page.evaluate(()=>window.__deleteOptions);
-    expect(opts).toHaveLength(1);expect(opts[0]).toMatchObject({refreshSession:false,expectedSessionEpoch:await page.evaluate(()=>window.KPTURuntime.session.epoch())});
-    expect(state.errors).toEqual([]);
-  });
-  for(const failure of ['401','400 phases','malformed','network'])test(`delete integration ${failure} one request conservative result ${view} ${width}px`,async({page})=>{
-    const state=await boot(page,width),remove=await openDeleteControl(page,view);await spyActualDeleteRuntime(page);
-    if(failure==='401'){state.deleteStatus=401;state.deletePayload={error:'JWT expired'}}
-    if(failure==='400 phases'){state.deleteStatus=400;state.deletePayload={error:'자료 등록 삭제 결과를 확인하지 못했습니다.',code:'RESULT_UNKNOWN',drive_result:'preserved',token_delete_result:'confirmed',document_delete_result:'unknown'}}
-    if(failure==='malformed')state.deletePayload=null;
-    if(failure==='network')await page.route(`${SB}/functions/v1/document-actions`,route=>{state.deletes.push(route.request().postDataJSON());return route.abort('failed')});
-    await remove.click();
-    await answerDelete(page,failure==='401'?DELETE_AUTH:DELETE_UNKNOWN);
-    expect(state.deletes).toEqual([{action:'delete',document_id:'doc-0'}]);expect(state.refreshes).toBe(0);
-    expect(await page.evaluate(()=>window.__deleteEvents)).toBe(0);
-    await expect(page.locator(view==='meetings'?'#mrdMaterials .mrd-file-row':'#documentList [data-lu-document]')).toHaveCount(2);
-    if(failure==='400 phases')expect(await page.evaluate(()=>window.__deleteErrors)).toEqual([{name:'KPTURuntimeError',status:400,code:'http_400',drive_result:undefined,token_delete_result:undefined,document_delete_result:undefined}]);
-    expect(await page.evaluate(()=>window.__deleteOptions[0])).toMatchObject({refreshSession:false,expectedSessionEpoch:await page.evaluate(()=>window.KPTURuntime.session.epoch())});
-  });
-}
-
 // FILE-첨부삭제 결정 3(2026-11-11 명진 '추천대로'): 보고 자료 줄 ⋯ → [빼기](이 보고에서만 떼기, 자료실·Drive 그대로) / [삭제](예전 × 길).
 for(const width of [412,1280])test(`보고 자료 ⋯ [빼기]: 한 번 묻고 이 보고 줄만 떼고, 자료실 자료·Drive는 그대로 ${width}px`,async({page})=>{
   const state=await boot(page,width);
