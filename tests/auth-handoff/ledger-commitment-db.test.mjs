@@ -376,6 +376,42 @@ test('LEDGER stage 1 DB: plan, dry-run, apply, owner only, follow-up date, repla
    await call('public.app_auto_ledger_record($1,$2)',[run_id,'{}']);
   });
 
+  // 2단계(ai-assist) 묶음이 실제 함수와 맞물리는지: AI 답 → 서버 검사 → 묶음 → DB. 이름·글은 지어낸 것.
+  await t.test('Edge batch (ledger-auto.ts) against the real functions: head + children, change, fulfilled, our task, sources once',async()=>{
+   await freshDay();
+   const auto=await import('../../supabase/functions/ai-assist/ledger-auto.ts'),TODAY=D[0];
+   const row=async title=>{const r=await made(title);return {ledger_id:r.ledger_id,title:r.title,kind:r.kind,validity:r.validity,sensitivity:r.sensitivity,counterparty:r.counterparty,commitment_status:r.commitment_status,follow_up_on:r.follow_text,follow_up_basis:r.follow_up_basis};};
+   const source=(n,kind,text,over={})=>({kind,id:uid(n),stamp:NOW(),written:NOW(),day:TODAY,at:n,text,ref:'r'+n,...over});
+   const item=(over={})=>({kind:'event',title:'엣지 협의.',summary:'가상 요지.',date:'',sensitivity:'S1',source:'r701',event:'',same_as:'',counterparty:'',follow_up_on:'',decision_type:'',sure:true,reference:false,
+    skip:'',event_item:0,same_item:0,effect:'',quote:'',said_by:'',said_where:'',topic:'',organizations:[],event_turn:'',decision_reason:'',evidence_type:'',source_name:'',...over});
+   const orgs=[{ledger_id:'ORG-0901',name:'가 지부',aliases:[]},{ledger_id:'ORG-0902',name:'나 지부',aliases:[]}],topics=[{ledger_id:'TOP-0901',name:'가상 주제',aliases:[],description:''}];
+   const go2=async(items,packed,{our_tasks=[],...extra}={})=>{
+    const parsed=auto.parseLedgerAuto(JSON.stringify({items,our_tasks,outdated:[]}),packed,new Map(),[],TODAY,{orgs,topics,...extra});
+    const batch=auto.buildAutoBatch(parsed,packed,new Map(),{input:1,output:1},[],{v2:true,counts:{commitments_cut:0}});
+    const {run_id}=await begin();const r=await call('public.app_auto_ledger_record($1,$2)',[run_id,JSON.stringify(batch)]);assert.equal(r.ok,true,JSON.stringify(r));return r;};
+   const y=D[0].slice(0,4),m=Number(D[0].slice(5,7));
+   const first=[source(701,'meeting',`나 지부 협의. 점검표를 ${D[9]}까지 주겠다고 함. 시설 12곳 중 5곳 1인 근무(${y}년 ${m}월 현장 조사). 나 지부에 의견서를 보내 주기로 함`),source(702,'work','나 지부가 점검표 준다고 함')];
+   // 회의 연결은 실제 회의 행이 있어야 하므로 이 시험에서는 업무일지로 둔다.
+   first[0].kind='work';
+   const r1=await go2([item(),item({kind:'commitment',title:'엣지 점검표 제공 약속',counterparty:'나 지부',follow_up_on:D[9],event_item:1,quote:`점검표를 ${D[9]}까지 주겠다고 함`,said_by:'담당자',topic:'TOP-0901',organizations:['ORG-0902']}),
+    item({kind:'decision',title:'엣지 조사 먼저.',decision_type:'adopted',decision_reason:'자료가 모자라서',event_item:1}),
+    item({kind:'evidence',title:'엣지 시설 12곳 중 5곳 1인 근무.',date:`${y}-${String(m).padStart(2,'0')}`,evidence_type:'field_fact',source_name:'현장 조사',event_item:1}),
+    item({kind:'commitment',title:'점검표 준다는 약속',counterparty:'나 지부',source:'r702',same_item:2,quote:'점검표 준다고 함'})],first,
+    {our_tasks:[{title:'엣지 의견서 보내기',counterparty:'나 지부',due_on:'',quote:'나 지부에 의견서를 보내 주기로 함',source:'r701'}]});
+   assert.equal(r1.records_new,4);assert.equal(r1.attached,3);assert.equal(r1.tasks,1);assert.equal(r1.sources_added,1);
+   const c=await made('엣지 점검표 제공 약속');assert.equal(c.follow_text,D[9]);assert.equal(c.follow_up_basis,'stated');assert.ok(c.topic_id);
+   assert.equal((await lines(c.id)).length,2,'약속한 자리 둘');assert.equal((await made('엣지 시설 12곳 중 5곳 1인 근무.')).date_precision,'month');
+   assert.equal((await one("select status from public.app_ledger_task_outbox where title='엣지 의견서 보내기'")).status,'pending');
+   // 기한이 바뀌고(새 기록), 같은 실행의 다른 글 근거도 새 기록에 붙는다.
+   const r2=await go2([item({kind:'commitment',title:'엣지 점검표 제공 약속',counterparty:'나 지부',source:'r703',same_as:c.ledger_id,effect:'changed',follow_up_on:D[30],quote:'점검표는 다음 달에 주겠다고 함'}),
+    item({kind:'commitment',title:'엣지 점검표 제공 약속',counterparty:'나 지부',source:'r704',same_as:c.ledger_id})],
+    [source(703,'work','나 지부 점검표는 다음 달에 주겠다고 함'),source(704,'work','나 지부 점검표 밀림')],{commitments:[await row('엣지 점검표 제공 약속')]});
+   assert.equal(r2.replaced,1);assert.equal((await recId(c.id)).validity,'superseded');assert.equal((await recId(c.id)).title,'엣지 점검표 제공 약속','옛 제목·요지는 그대로');
+   const c2=await made('엣지 점검표 제공 약속');assert.notEqual(c2.id,c.id);assert.equal(c2.follow_text,D[30]);assert.equal((await lines(c2.id)).length,4);
+   const r3=await go2([item({kind:'commitment',title:'엣지 점검표 제공 약속',counterparty:'나 지부',source:'r705',same_as:c2.ledger_id,effect:'fulfilled',quote:'나 지부 점검표 받았음'})],[source(705,'work','나 지부 점검표 받았음')],{commitments:[await row('엣지 점검표 제공 약속')]});
+   assert.equal(r3.replaced,1);assert.equal((await made('엣지 점검표 제공 약속')).commitment_status,'fulfilled');
+   assert.equal((await undoChange((await made('엣지 점검표 제공 약속')).id)).ok,true);assert.equal((await recId(c2.id)).commitment_status,'waiting','되돌리면 기다리는 약속으로');
+  });
   await t.test('rollback: wrong order and used columns stop it; functions go back to the old bodies; re-apply works',async()=>{
    await assert.rejects(pool.query(docs[COLS].rollback),/ROLLBACK_BLOCKED: wrong order/);
    // 되돌리지 않은 한 번 정리가 있으면 멈춘다.
