@@ -1,0 +1,5 @@
+/* LIFE-L1: [생활] 화면 틀(습관·옷장·식물). 습관 카드 모양은 journal.css(홈 습관 시트와 같은 한 벌). 글자 크기·간격은 --ds-* 토큰만. */
+#appView :is(#habitsView,#wardrobeView,#plantsView){ box-sizing:border-box; min-width:0; min-height:70dvh; } /* 빈 칸도 어디서나 좌우로 밀 수 있게 화면을 채운다 */
+#appView #habitsView .life-body{ padding:0 0 var(--ds-bar-touch); }
+#appView :is(#wardrobeView,#plantsView) .life-soon{ display:flex; flex-direction:column; align-items:flex-start; gap:var(--ds-button-gap); padding:var(--ds-gap-pane); color:var(--kptu-muted); font-size:var(--ds-text-row); }
+#appView :is(#wardrobeView,#plantsView) .life-soon p{ margin:0; }

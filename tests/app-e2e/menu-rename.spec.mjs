@@ -131,10 +131,11 @@ for(const width of [1440,390]){
     await expect(modal(page).locator('.me-note')).toContainText('[완료]');
 
     // 메뉴 줄을 끌어도(손잡이) 고친 글자는 그대로.
-    const rowList=await row(page,'team').evaluate(el=>el.closest('[data-reorder-list]').dataset.reorderList);
-    const before=await ids(page,rowList),idx=before.indexOf('team'),target=before[idx>0?idx-1:idx+1]; // NAV-잊지말기메뉴뺌: 위 메뉴가 [읽기][조직·사업] 둘이라 앞 줄 위로
-    const handle=row(page,'team').locator('[data-reorder-handle]');
-    await row(page,'team').evaluate(el=>el.scrollIntoView({block:'center'})); // 창 머리(고정)에 가리지 않게 가운데로
+    // MENU125: 위 메뉴는 [조직·사업] 한 줄뿐이라 하단바 칸 [파일]을 앞 줄 위로 끈다.
+    const rowList=await row(page,'files').evaluate(el=>el.closest('[data-reorder-list]').dataset.reorderList);
+    const before=await ids(page,rowList),idx=before.indexOf('files'),target=before[idx>0?idx-1:idx+1];
+    const handle=row(page,'files').locator('[data-reorder-handle]');
+    await row(page,'files').evaluate(el=>el.scrollIntoView({block:'center'})); // 창 머리(고정)에 가리지 않게 가운데로
     const from=await handle.boundingBox(),to=await row(page,target).boundingBox();
     const toY=idx>0?to.y+3:to.y+to.height-3;
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();

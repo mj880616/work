@@ -13,7 +13,7 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const F = 'c2000000-0000-4000-8000-000000000001';
 const SHEET = '#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]';
 const PANEL = { files: '#filesView', library: '#libraryView' };
-const TABS = ['업무 자료', '드라이브']; // FILETAB(요청): [업무 자료]가 첫 탭 — [파일]을 누르면 업무 자료가 먼저 열린다
+const TABS = ['업무 자료', '드라이브', '사진']; // MENU125: [사진]도 [파일] 아래 줄. // FILETAB(요청): [업무 자료]가 첫 탭 — [파일]을 누르면 업무 자료가 먼저 열린다
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = page => page.locator('#appView > .app-nav .nav-btn[data-menu-id="files"]');
@@ -31,7 +31,7 @@ async function menuNames(page, width) {
   return [...bar, ...sheet];
 }
 
-for (const width of [412, 1280]) test(`${width}: 메뉴·[파일] 하위 줄 어디에도 [자료 요약] 없음 — [파일] 아래는 [드라이브|업무 자료], 누르면 그 화면·선택 표시, 뒤로가기 = 이전 화면`, async ({ page }) => {
+for (const width of [412, 1280]) test(`${width}: 메뉴·[파일] 하위 줄 어디에도 [자료 요약] 없음 — [파일] 아래는 [업무 자료|드라이브|사진], 누르면 그 화면·선택 표시, 뒤로가기 = 이전 화면`, async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
