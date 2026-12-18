@@ -47,6 +47,7 @@
 | 사업영역 진행상황(`app_project_workstreams`) | 영구 | 있음 | ✕ | `project-system-v3.js` `delWs` |
 | 사업영역 주요 일정(`app_project_milestones`) | 영구(연결된 Google 일정도 지움) | 있음 | ✕ | `project-system-v3.js` |
 | 저장한 글 — 직접 넣은 글(`app_reading_items`) | 영구(밑줄은 남음) | 있음 | ✕ | `reading.js`·`reading-data.js` |
+| 교섭 건(`app_bargaining_cases`) | 휴지통(지운 시각) → 보관 창 [휴지통] 탭에서 되살리기·영구 삭제, 30일 자동 삭제(`20261217160000_bargaining_trash`, 종류 `bargaining_case`) | 있음 | 있음 | `bargaining-cases.js`, `project-trash-model.mjs` |
 | 주요 인물(`app_org_key_people`) | 영구 | 있음 | ○(새 id로 다시 넣음) | `org-key-people.js` |
 | 메모(`app_memos`) | 영구 | 없음 | ○ | `memo-thread.js` |
 | 하루 기록(일기)·업무일지 한 줄(`app_notes` kind `diary`·`work`) | 영구(사진은 Drive 휴지통) | 없음 | ○ | 하루 1행 고유 색인이라 휴지통에서 일부러 뺌(`20261026100000`) |
@@ -207,7 +208,7 @@
 | **조직 기록·조직 메모·조직 타임라인** | ○ 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N' 창(②) + 사업 관리 보관 창 [휴지통] 탭 | ○ 창 머리 [휴지통 비우기] | ○ 창 안 어디서나(②) | ✕ | `deleted_at` + 삭제 가로채기 트리거(②, `20261208200000`), 비우기 = 줄마다 `app_trash_purge('org_record')` |
 | **사업 기록 줄·진행 기록·진행상황** | ○ 사업 관리 › 보관 창 [휴지통] 탭(종류 '사업 기록'·'진행 기록'·'진행상황' + 사업영역 이름) | ✕(탭은 줄마다 영구 삭제만 — 위 사업영역 줄과 같은 사용자 결정 대기) | ✕(같은 결정 대기) | ○ 30일(`20261212100000`) | `deleted_at` + 삭제 가로채기 트리거(②, `20261212003000`), `app_trash_purge('project_record')` |
 | **저장한 글(직접 넣은 글)** | ○ 저장한 글 폴더 나무 맨 아래 '휴지통 N' 창(6-8) | ○ 창 머리 [휴지통 비우기] | ○ 나무 줄·창 안 어디서나 | ○ 30일(`20261213100000`) | `deleted_at` + 삭제 가로채기 트리거(원래 글 연결 없는 줄만), `app_trash_purge('reading')` |
-| **자료실 자료** | ✕ 6초 되돌리기 뒤 행 영구 + Drive 휴지통 | — | — | — | 영구 — 설계 `docs/design/library-document-trash.md`(읽는 길 전수·줄 세우기, 2026-12-16) |
+| **자료실 자료** | ✕ 6초 되돌리기 뒤 행 영구 + Drive 휴지통 | — | — | — | 영구 — 설계 `docs/design/library-document-trash.md`(읽는 길 전수·줄 세우기, 2026-12-16). **① Expand PR 올림(2026-12-17, `20261217150000_document_trash_cols`, 화면 변화 없음)** — 칸·숨김 정책·찾기 거르기·공용 참조 확인 함수·서버 키 Edge 거르기, 다음 ② 휴지통 길 |
 
 ### 6-2. 줄 세우는 PR(같은 영역 한 번에 하나)
 
