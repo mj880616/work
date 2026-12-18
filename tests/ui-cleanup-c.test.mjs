@@ -64,7 +64,7 @@ const SQUARE = [
 ];
 test('⑥ 폰 추가 버튼은 위쪽 줄 안 네모 작은 + 한 규칙에 들고, 떠 있는 동그란 [+]는 없다', () => {
   const css = read('ui-standard.css');
-  const rule = /#appView :is\(([^{}]+)\)\{\s*position:relative;/.exec(css);
+  const rule = /#appView :is\(([^{}]+)\)\{\s*(?:\/\*[^*]*\*\/\s*)?box-sizing:border-box; display:grid; place-items:center; width:var\(--ds-compact-height\)/.exec(css);
   assert.ok(rule, '폰 네모 작은 + 규칙');
   assert.deepEqual(rule[1].split(',').map(s => s.trim()), SQUARE.map(a => a[0]));
   for (const [, f, mark] of SQUARE) assert.match(read(f), mark, f);

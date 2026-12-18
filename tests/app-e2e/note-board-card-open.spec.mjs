@@ -30,7 +30,7 @@ async function setup(page, width, { photo = false } = {}) {
 async function openBoard(page, count = 4) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(count);
   const fit = page.locator('[data-nb-fit]'); // 폰 좁은 화면에서도 카드 셋이 모두 보이게
   if (await fit.isVisible()) await fit.click();

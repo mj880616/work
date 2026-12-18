@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { NOTE_CELLS, noteViewOpen } from './helpers/note-view.mjs';
 
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -68,14 +69,15 @@ for (const width of [412, 884, 1440]) test(`[달력] 보기: 탭 노출·만든 
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
 
-  // 보기 탭: 폴더 · 목록 · 보드 · 태그 · 메모(S69-94, 옛 댓글) · 밑줄(NOTE-밑줄탭) · 달력(맨 끝), 한 줄 안에 들어간다.
-  const tabs = page.locator('.nv-switch [data-note-view]');
-  await expect(tabs).toHaveText(['폴더', '목록', '보드', '태그', '메모', '밑줄', '달력']);
-  const sw = await page.locator('.nv-switch').boundingBox();
+  // MENU125b: 노트 칸 안 보기는 폴더 · 목록 · 태그, 달력은 [노트] 안 6칸의 한 칸(폰 아래 막대·PC 왼쪽 줄). 한 줄 안에 들어간다.
+  const tabs = page.locator('.nv-switch [data-note-view]:visible');
+  await expect(tabs).toHaveText(['폴더', '목록', '태그']);
+  await expect(page.locator('[data-read-bar-item]:visible')).toHaveText(NOTE_CELLS);
+  const sw = await page.locator('.nv-switch:visible').boundingBox();
   expect(sw.x).toBeGreaterThanOrEqual(0); expect(sw.x + sw.width).toBeLessThanOrEqual(width);
-  const tab = page.locator('.nv-switch [data-note-view="calendar"]');
+  const tab = page.locator('[data-read-bar-item="calendar"]:visible');
   await press(page, tab, width);
-  await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'calendar');
   await expect(cal(page)).toBeVisible();
   await expect(page.locator('[data-nx-tree]')).toBeHidden();
 
@@ -133,8 +135,8 @@ for (const width of [412, 884, 1440]) test(`[달력] 보기: 탭 노출·만든 
   expect(errors).toEqual([]);
 });
 
-// 폰: 좌우로 밀어 보기 이동 — [밑줄]에서 왼쪽으로 밀면 [달력](NOTE-밑줄탭: 차례 … 메모·밑줄·달력).
-test('[달력] 폰 밀기: 밑줄 → 달력 → 밑줄 (412)', async ({ page }) => {
+// MENU125b: 밀기는 한 칸 안 보기 사이만 옮긴다 — [달력]은 [노트] 안 한 칸이라 좌우로 밀어도 그대로(칸은 아래 막대로 옮긴다).
+test('[달력] 폰 밀기: 달력 칸에서는 좌우로 밀어도 그대로 (412)', async ({ page }) => {
   const s = server();
   await page.setViewportSize({ width: 412, height: 915 });
   await openHome(page, { beforeLoad: () => s.install(page) });
@@ -142,7 +144,8 @@ test('[달력] 폰 밀기: 밑줄 → 달력 → 밑줄 (412)', async ({ page })
   await page.evaluate(() => window.KPTURouter.go('basket', { source: 'delegated' }));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
-  await page.locator('.nv-switch [data-note-view="highlight"]').tap(); // NOTE-밑줄탭: [달력] 바로 앞은 [밑줄]
+  await noteViewOpen(page, 'calendar');
+  await expect(cal(page)).toBeVisible();
   // 손가락 밀기는 다른 화면 시험(calendar-month-view)과 같이 touches 값을 붙인 사건으로 낸다.
   const swipe = dx => page.locator('[data-nx-body]').evaluate((el, dx) => {
     const r = el.getBoundingClientRect(), x = 206, y = r.top + 60;
@@ -150,9 +153,9 @@ test('[달력] 폰 밀기: 밑줄 → 달력 → 밑줄 (412)', async ({ page })
     fire('touchstart', x, 'touches'); fire('touchend', x + dx, 'changedTouches');
   }, dx);
   await swipe(-120);
-  await expect(page.locator('.nv-switch [data-note-view="calendar"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'calendar');
   await expect(cal(page)).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-10-06T01:00:05Z')); // 밀기 뒤 잠깐(400ms) 다시 밀기를 막는 시계를 넘긴다(시험 시계는 멈춰 있다).
   await swipe(120);
-  await expect(page.locator('.nv-switch [data-note-view="highlight"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'calendar');
 });

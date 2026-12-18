@@ -65,7 +65,7 @@ export async function boardFixture(page, width, { bid = 'bs70003', seed = [], li
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   if (open) {
-    await page.locator('.nv-switch [data-note-view="board"]').click();
+    await page.locator('[data-read-bar-item="board"]:visible').click();
     await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
   }
   return { errors, linkCalls, linkRows, textCalls, textRows, rows, boardRows };

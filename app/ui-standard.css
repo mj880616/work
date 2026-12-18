@@ -357,7 +357,8 @@
      같은 버튼(같은 창)의 모양만 바꾼다. 아래 한 규칙이 네모 작은 +의 모양이고, 새 화면도 이 모양을 쓴다.
      목록이 바뀌면 tests/ui-cleanup-c.test.mjs가 화면 버튼 목록과 맞는지 본다. */
   #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]){
-    position:relative; box-sizing:border-box; display:grid; place-items:center; width:var(--ds-compact-height); min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:var(--ds-compact-height);
+    /* 자리(position)는 여기서 정하지 않는다 — 세 버튼 모두 아래 S48-6·MENU125b 자리 규칙이 정한다(::before·::after의 기준도 그 자리). */
+    box-sizing:border-box; display:grid; place-items:center; width:var(--ds-compact-height); min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:var(--ds-compact-height);
     margin:0; padding:0; border:0; border-radius:var(--ds-radius-control); color:var(--kptu-primary-ink); background:var(--kptu-surface);
     /* 선은 테두리 대신 안쪽 그림자: 테두리 두께만큼 누르는 범위(::after 44px)가 밀리지 않게. */
     box-shadow:inset 0 0 0 var(--ds-line-width) var(--ds-line); font-size:0; line-height:0; overflow:visible;
@@ -399,8 +400,9 @@
   /* QUICK-입력정리: 잊지 말기 목록에는 입력칸이 없어 아래 전환 줄 몫만 비운다(빈 띠 없음). */
   #appView #basketView.view-panel:has([data-basket-list]:not([hidden])){ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   #appView #tasksView.view-panel{ padding-bottom:calc(var(--kptu-quick-dock,120px) + var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
-  /* NQ1(2026-12-09 사용자 결정 요청 3950): 노트 목록에는 빠른 입력 줄이 없다 — [+ 새 노트]는 전환 줄 안(아래 S48-6)이라 전환 줄 몫 + 16px만. */
-  #appView #basketView.view-panel:has(> [data-note-host]:not([hidden]) > [data-note-list]:not([hidden])){ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  /* NQ1(2026-12-09 사용자 결정 요청 3950): 노트 목록에는 빠른 입력 줄이 없다. MENU125b: [+ 새 노트]가 막대 위에 떠 있어 막대 몫 + [+] 몫(네모 + 위아래 8px)을 비운다 — 끝까지 내리면 마지막 줄이 [+]에 가리지 않는다. 보드는 줄 목록이 아니라 판이라 막대 몫 + 16px만. */
+  #appView #basketView.view-panel:has(> [data-note-host]:not([hidden]) > [data-note-list]:not([hidden])){ padding-bottom:calc(var(--kptu-switch-dock,0px) + var(--ds-compact-height) + 16px + env(safe-area-inset-bottom))!important; }
+  #appView #basketView.view-panel:has(> [data-note-host]:not([hidden]) > [data-note-list][data-notes-view="board"]:not([hidden])){ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* UI-작은알림자리: 작은 알림은 화면 위쪽(base-ui.css --kptu-notice-top)이라 화면별 bottom 올리기는 없앴다. */
 
 
@@ -920,8 +922,8 @@
    공용 [+]·빠른 입력·목록 끝 여백·알림은 --kptu-switch-dock만큼 위로 올라간다(위 8-9e-2 규칙들, [+] 위치 규칙은 그 한 곳). */
 @media(max-width:760px){
   html:has(:where(#appView :is(#calendarView,#tasksView,#diaryView):not(.hidden) > .schedule-switch:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
-  /* FOLDER-나무새기준 ⑧(01:25 탭 자리 규칙): 폰 노트 [폴더|목록|포스트잇|태그|댓글]도 같은 전환 줄(아래 가운데), 노트 입력칸은 그 위. */
-  html:has(:where(#appView #basketView:not(.hidden) > [data-note-host]:not([hidden]) > [data-note-list]:not([hidden]) .nv-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+  /* MENU125b(2026-12-17 사용자 결정, 안 A): 폰 노트 화면의 아래 전환 줄은 [노트 · 보드 · 달력 · 밑줄·메모 · 읽을 거리 · 저장한 글](read-bar.js .rd-bar — 아래 읽기 규칙과 한 줄)이다.
+     노트 안 [폴더|목록|태그]·[밑줄|메모]는 노트 화면 머리 줄의 작은 전환(.nv-switch)이라 아래에 붙지 않는다. */
   /* V90-TB1(2026-12-08 사용자 결정, docs/design/approved/org-biz-tabs-bottom.html): 폰·폴드(~760px) [조직·사업] 세 칸(조직 관리·사업 관리·주간 보고)의 큰 탭 줄
      [조직|사업|주간 보고](org-biz-tabs.js, .orgbiz-tabs)이 같은 전환 줄(아래 가운데)이다 — 맨 위 따로 있던 탭 줄은 없다. 담당조직 [목록|전체 표](#soTeamTabs)는 이 줄을 떠나
      앱 머리 줄 제목 오른쪽(아래 .screen-seg-slot, org-overview.js)으로 올라갔다. 끝 여백은 아래 #teamView·#meetingsView·#homeView 규칙이 --kptu-switch-dock 몫을 이미 비운다. */
@@ -934,7 +936,7 @@
      [읽을 거리 · 저장한 글 · 밑줄 · 메모](read-bar.js .rd-bar)도 같은 전환 줄(아래 가운데) — 맨 위 하위 탭 줄은 없다. 글을 연 폰 화면(저장한 글 목록 숨김·
      읽을 거리 좁은 폰 상세)에는 없다 — 그 숨김과 이 값 0은 같은 조건으로 그 화면 CSS가 함께 둔다(reading.css·now.css, :has 안에 :has를 넣을 수 없어서).
      옛 저장한 글 [안 읽음|전체|밑줄|메모](.rd-switch)는 목록 맨 위 거르기 줄로 올라갔다. */
-  html:has(:where(#appView :is(#outsideView,#recsView,#arsenalView,#readingView):not(.hidden) .rd-bar)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+  html:has(:where(#appView :is(#outsideView,#recsView,#arsenalView,#readingView,#basketView):not(.hidden) .rd-bar)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* LIB-위쪽한줄: 자료실은 아래 알약이 없어 --kptu-switch-dock을 쓰지 않는다. S70-54: 앱 머리 '자료실'에 찾기 돋보기·[+]·⋯(맨 위 칸 하나로), 화면 첫 줄은 고르기 둘. */
   /* UI-보기탭드롭다운(11/10): 사업 보고 보기는 위 줄 고르기 상자 [목록 ▾]라 아래 전환 줄이 없다(--kptu-switch-dock 쓰지 않음).
      S70-57: 앱 머리 '사업 관리'에 찾기 돋보기(맨 위 칸 하나로) — 화면 첫 줄의 아이콘·제목은 없앴고 첫 줄은 고르기·[녹음][+][⋯]. */
@@ -947,14 +949,14 @@
 
   /* 자리만(UI-보기탭한모양 S52-17): 모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로. 이 줄은 아래 탭 바로 위 화면 기준 fixed 한 줄(44px)이고,
      묶음 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-bar,.menu-sub-tabs-dock):not([hidden]){
+  #appView :is(.schedule-switch,.orgbiz-tabs,.rd-bar,.menu-sub-tabs-dock):not([hidden]){
     position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom));
     display:flex; max-width:calc(100% - 24px); margin:0 auto; overflow:visible;
     background:var(--kptu-surface);
     box-shadow:0 0 0 100vmax var(--kptu-surface); clip-path:inset(0 -100vmax);
   }
   /* 칠한 줄 바탕은 누름을 받지 않으므로, 같은 자리에 보이지 않는 판을 깔아 알약 옆을 눌러도 뒤 화면이 눌리지 않게 한다. */
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-bar,.menu-sub-tabs-dock):not([hidden])::before{
+  #appView :is(.schedule-switch,.orgbiz-tabs,.rd-bar,.menu-sub-tabs-dock):not([hidden])::before{
     content:""; position:absolute; z-index:-1; left:-100vmax; right:-100vmax; top:0; bottom:0;
   }
   /* UI-폴드보기탭가운데(S68-44, 명진 11/23 11:43): 펼친 폴드(600~760px, 폰 틀 — 공용 판정 screen-width.mjs)도 접은 폰과 같이 이 줄 하나로 아래 가운데.
@@ -963,15 +965,18 @@
   /* S48-6 UI-폰달력월보기 결정 6(2026-11-02 명진, #1708 시안 안 a): 전환 줄이 있는 일정 화면(달력·일기)의 [+]는
      전환 줄 오른쪽 끝에 놓는다(모양은 위 네모 작은 + 한 규칙). 달력 칸·목록을 가리지 않고 높이도 늘지 않는다.
      같은 버튼(같은 창)의 자리만 정한다. 자판이 열리면 숨는 규칙은 맨 아래 UI-자판가림 그대로. */
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]){
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn){
     position:fixed; z-index:29; right:calc(12px + env(safe-area-inset-right));
     bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom) + (var(--kptu-touch-target,44px) - var(--ds-compact-height)) / 2);
   }
-  /* NQ1(2026-12-09 사용자 결정 요청 3950, 시안 A docs/design/mockups/note-new-button.html): 노트 [+ 새 노트]도 같은 자리(전환 줄 오른쪽 끝).
-     보기 탭은 가운데 그대로(UI-폴드보기탭가운데 S68-44)이고, 양쪽에 [+] 몫(12px + 네모 + 사이 8px)을 비워 [+]와 겹치지 않는다.
-     일곱 칸이 그 폭보다 넓으면(좁은 폰·폴드 접은 화면) 칸 최소 폭만 풀어 함께 줄어든다(글자·높이는 그대로, 넘쳐 잘리지 않게). */
-  #appView #basketView [data-note-list] .nv-switch:not([hidden]){ max-width:calc(100% - 2 * (12px + var(--ds-compact-height) + 8px)); }
-  #appView #basketView [data-note-list] .nv-switch:not([hidden]) > button.ds-seg-btn{ flex:0 1 auto; min-width:0; }
+  /* MENU125b: 노트 [+ 새 노트](NQ1 네모 작은 +)는 노트 안 6칸 막대가 줄 폭을 다 쓰므로 막대 줄 안이 아니라 막대 바로 위 오른쪽 끝에 떠 있다 — 막대 칸을 가리지 않는다.
+     자리는 이 규칙 하나다(위 일정 [+] 묶음에 함께 넣고 덮지 않는다 — :is 묶음 선택자가 더 세서 이 자리가 져 [저장한 글] 칸을 가렸다).
+     막대 여섯 칸이 폭보다 넓은 좁은 폰에서는 칸 최소 폭만 풀어 함께 줄어든다(글자·높이 그대로). */
+  #appView #basketView [data-note-list] [data-note-new]{
+    position:fixed; z-index:29; right:calc(12px + env(safe-area-inset-right));
+    bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom) + 8px);
+  }
+  #appView #basketView > .rd-bar:not([hidden]) > button.ds-seg-btn{ flex:1 1 auto; min-width:0; }
   /* 일기 목록 끝 여백: [+]가 전환 줄 안이라 전환 줄 + 16px만. */
   #appView #diaryView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
 

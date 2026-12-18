@@ -62,8 +62,8 @@ test('top-level V3 navigation opens the library and keeps removed controls absen
   const nav=page.locator('.app-nav :is(.nav-btn,.nav-sub-btn)[data-view]');
   await expect(nav).toHaveCount(views.length);await expect(page.locator('.app-nav [data-menu-write]')).toHaveCount(0);
   expect(await nav.evaluateAll(nodes=>nodes.map(node=>node.dataset.view))).toEqual(views);
-  // RLN1(2026-12-10 사용자 결정, 요청 4014): [노트] 아래 읽기 줄(MENU125)은 아래 막대와 같은 칸(data-read-bar-item) — 읽을 거리·저장한 글·밑줄·메모.
-  expect(await page.locator('.app-nav [data-nav-sub="note"] .nav-sub-btn').evaluateAll(n=>n.map(x=>x.dataset.readBarItem))).toEqual(['feed','saved','marks','memos']);
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): [노트] 아래 읽기 줄(MENU125)은 아래 막대와 같은 칸(data-read-bar-item) — MENU125b 6칸.
+  expect(await page.locator('.app-nav [data-nav-sub="note"] .nav-sub-btn').evaluateAll(n=>n.map(x=>x.dataset.readBarItem))).toEqual(['note','board','calendar','marks','feed','saved']);
   await expect(page.locator('.app-nav [data-view="journal"]')).toHaveCount(0);
   await expect(page.locator('#userBadge,#teamManageTop,#ccMessageTop,#pagesMediaEntry')).toHaveCount(0);
   await page.locator('#appView>.app-topline [data-account-open]').click();

@@ -141,8 +141,8 @@ for (const width of [700, 884]) test(`노트 폴드 ${width}: 왼쪽 폴더 나�
 });
 
 // UI-폴드보기탭가운데(S68-44, 명진 11/23 11:43 '노트 폴드펼침 화면 폴더 목록 보드 태그 댓글 달력 가운데 정렬'): 펼친 폴드(폰 틀 673~760)도 아래 가운데.
-test('노트 보기 전환 줄 자리: 폴드(폰 틀)·폰 아래 가운데 · PC 위', async ({ page }) => {
-  const sw = () => page.locator('[data-note-list] .nv-switch');
+test('노트 안 6칸 막대 자리: 폴드(폰 틀)·폰 아래 가운데 · 보기 전환은 어느 폭이든 위(MENU125b)', async ({ page }) => {
+  const sw = () => page.locator('[data-read-bar]:visible'), top = () => page.locator('[data-note-list] .nv-switch:visible');
   await notes(page, 700);
   for (const vw of [673, 700, 707, 760, 412, 390]) {
     await page.setViewportSize({ width: vw, height: 900 }); await settle(page);
@@ -150,11 +150,14 @@ test('노트 보기 전환 줄 자리: 폴드(폰 틀)·폰 아래 가운데 · 
     expect(await sw().evaluate(e => getComputedStyle(e).position)).toBe('fixed');
     expect(Math.abs(s.x + s.width / 2 - vw / 2), `${vw} 가운데`).toBeLessThan(4);
     expect(s.y + s.height).toBeLessThanOrEqual(tabs.y + 1);
+    expect(await top().evaluate(e => getComputedStyle(e).position)).not.toBe('fixed');
+    expect((await box(top())).y).toBeLessThan(200);
   }
   for (const vw of [884, 1280]) {
     await page.setViewportSize({ width: vw, height: 900 }); await settle(page);
-    expect(await sw().evaluate(e => getComputedStyle(e).position)).not.toBe('fixed');
-    expect((await box(sw())).y).toBeLessThan(400);
+    await expect(page.locator('[data-read-bar]')).toHaveCount(0); // PC 틀은 왼쪽 메뉴 [노트] 아래 줄
+    expect(await top().evaluate(e => getComputedStyle(e).position)).not.toBe('fixed');
+    expect((await box(top())).y).toBeLessThan(400);
   }
 });
 

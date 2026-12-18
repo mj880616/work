@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { readPicked } from './helpers/read-switch.mjs';
+import { marksTab, MARKS_BOX } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6900000-0000-4000-8000-000000000001', GONE = 'a6900000-0000-4000-8000-000000000009';
@@ -53,25 +54,25 @@ async function server(page) {
 }
 
 const readingList = page => page.locator('#readingView [data-rd-list]');
-const readingRows = page => page.locator('#readingView [data-rd-marks] .nh-row');
+const readingRows = page => page.locator(MARKS_BOX + ' .nh-row');
 const noteRows = page => page.locator('#basketView [data-nnm] .nh-row');
 const quotes = loc => loc.locator('.nh-q').allTextContents();
 
 async function readingMarks(page) {
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
-  // RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
+  // MENU125b: 저장한 글 화면에서 [노트] 안 [밑줄·메모] 칸으로 간다(모아 보기는 노트 화면 한 곳).
   const tab = page.locator('[data-read-bar-item="marks"]:visible');
-  await expect(tab).toHaveText('밑줄');
+  await expect(tab).toHaveText('밑줄·메모');
   await tab.click();
-  await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
+  await expect(readPicked(page)).toHaveText('밑줄·메모'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
   return tab;
 }
 // 노트 보기 [밑줄](NOTE-밑줄탭 — 옛 폴더 '밑줄' 줄 자리)을 열고 출처 칩 '전체 n'으로 개수를 본다.
 async function noteMarks(page, width, n) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const tab = page.locator('.nv-switch [data-note-view="highlight"]');
+  const tab = await marksTab(page, 'highlight'); // MENU125b: [밑줄·메모] 칸을 열고 그 안 전환
   await expect(tab).toBeVisible();
   if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   await expect(page.locator('[data-nt-chips] [data-hl-group=""]')).toHaveText(`전체 ${n}`);

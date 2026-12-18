@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { clickView, openReadPlace } from './helpers/shell-navigation.mjs';
+import { NOTE_CELLS, NOTE_CELLS_NO_FEED } from './helpers/note-view.mjs';
 
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정):
 // - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [드라이브][업무 자료](옛 자료실 — V93-FT1 보강: 하위 이름 '파일' → '드라이브'). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][추천][저장한 글][아스날].
@@ -53,7 +54,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   for (const gone of GONE) expect(names, `메뉴 칸에 '${gone}' 없음`).not.toContain(gone);
   if (width > 760) {
     await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '드라이브', '사진']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
-    await expect(pcSubs(page, 'note')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RLN1(2026-12-10 사용자 결정, 요청 4014): 아래 막대와 같은 줄
+    await expect(pcSubs(page, 'note')).toHaveText(NOTE_CELLS); // RLN1(2026-12-10 사용자 결정, 요청 4014): 아래 막대와 같은 줄
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="note"]')).toHaveClass(/nav-sub/);
   } else {
@@ -106,7 +107,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     else {
       // RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 [읽기]는 맨 위 하위 탭 줄 대신 아래 막대 + 제목 '읽을 거리 ▾' 고르기(read-bottom-bar.spec.mjs가 자세히 지킨다).
       await expect(page.locator(`#${await view(page)}View [data-menu-sub-tabs]`)).toHaveCount(0);
-      await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+      await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(NOTE_CELLS);
       await openReadPlace(page, next);
     }
     await expectView(page, next);
@@ -131,7 +132,7 @@ for (const width of [412, 1280]) test(`${width}: 운영자 기능이 없는 계�
   expect(names.filter(t => t === '노트')).toHaveLength(1);
   for (const gone of GONE) expect(names).not.toContain(gone);
   if (width > 760) {
-    await expect(pcSubs(page, 'note')).toHaveText(['저장한 글', '밑줄', '메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
+    await expect(pcSubs(page, 'note')).toHaveText(NOTE_CELLS_NO_FEED); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
     await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '드라이브', '사진']);
   }
   await clickView(page, 'reading');
@@ -212,5 +213,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '6:4:note:' : '6:3:note:'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 6 — MENU125) · MENU-폰막대: [메뉴] 창 메뉴 줄 없음
+  expect(seen[0]).toBe(features.length ? '6:6:note:' : '6:5:note:'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 6 — MENU125) · MENU-폰막대: [메뉴] 창 메뉴 줄 없음
 });

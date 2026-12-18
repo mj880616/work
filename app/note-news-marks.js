@@ -11,7 +11,8 @@ import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
 import {ribbonHtml} from './row-marks.mjs';
 import {canDeleteNews} from './now-marks.js';
 import {requestNewsOpen} from './news-request.mjs';
-import {openOnScreen} from './source-open.js';
+import {openOnScreen, openTelegramItem} from './source-open.js';
+import {lockedLineHtml} from './locked-line.mjs';
 import {notify} from './small-notice.js';
 import {openRowMenu, appMenuPoint} from './row-menu.js';
 import {sourceTag, quoteGone} from './text-highlights-model.mjs';
@@ -50,7 +51,13 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
   let newsOn = true;
   // S68-09: 읽을 거리 밑줄은 모든 사람 것(누르면 읽을 거리 화면으로) — News 기능 키와 상관없이 노트 밑줄과 함께 보인다.
   // S69-04: 저장한 글 [밑줄] 탭과 같은 한 규칙(visibleMarks) — 같은 목록·같은 개수.
-  const hlNow = () => visibleMarks(highlightsNow(), {newsOn, noteHidden});
+  // MENU125b: 옛 저장한 글 [밑줄] 보기가 하던 잠금 규칙(SEC-기능PIN잠금)도 여기서 지킨다 — 텔레그램을 잠가 두었으면 텔레그램 밑줄은 목록·출처 칩·찾기에 글로 나오지 않고
+  // 목록 맨 아래 '텔레그램 밑줄 n줄 · 잠김 [풀기]' 한 줄(공용 locked-line.mjs — 풀기는 공용 잠금 창).
+  const hlAll = () => visibleMarks(highlightsNow(), {newsOn, noteHidden});
+  const tgLocked = () => !!window.KPTUFeatureLock?.hides?.('telegram') && !!window.KPTUFeatureLock?.settings?.();
+  const hlNow = () => { const all = hlAll(); return all && tgLocked() ? all.filter(h => h.source_type !== 'telegram') : all; };
+  const lockedLine = () => { const n = tgLocked() ? (hlAll() || []).filter(h => h.source_type === 'telegram').length : 0; return n ? lockedLineHtml({features: ['telegram'], label: '텔레그램 밑줄', count: n, cls: 'nbx-faint forget-locked', attrs: 'data-nh-locked'}) : ''; };
+  window.addEventListener('kptu:feature-lock-changed', () => { if (!off) onChange(); });
   async function load() {
     const my = ++seq;
     off = false;
@@ -104,9 +111,9 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
   function hlListHtml({group = '', query = ''} = {}) {
     const all = hlNow();
     if (!all) return hlFailed ? failHtml({retry: 'data-nnm-retry'}) : waitHtml({rows: 4, h: 56});
-    const list = hlRowsOf(all, {group, query});
-    return list.length ? `<div class="nh-list nw-card nnm-card">${hlRows(list)}</div>`
-      : emptyHtml(query ? '찾은 밑줄 없음' : '저장한 밑줄 없음', {attrs: 'data-nnm-empty'});
+    const list = hlRowsOf(all, {group, query}), locked = group ? '' : lockedLine();
+    return list.length ? `<div class="nh-list nw-card nnm-card">${hlRows(list)}</div>${locked}`
+      : locked && !query ? locked : locked + emptyHtml(query ? '찾은 밑줄 없음' : '저장한 밑줄 없음', {attrs: 'data-nnm-empty'});
   }
   function listHtml(at) {
     const chips = `<div class="filter-chips nnm-chips" role="group" aria-label="저장한 글 거르기">${SAVED_KINDS.map(k => `<button type="button" class="ds-chip" data-nnm-kind="${k.id}" aria-pressed="${kind === k.id}">${esc(k.label)}</button>`).join('')}</div>`;
@@ -184,6 +191,12 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     if (h.source_type === 'reading') { window.KPTUReadingOpen = {id: h.source_id, highlight: h.id}; void openOnScreen('reading'); return; }
     // SUMMARY-자료요약노트 ③: 옛 브리핑 밑줄(종류 brief, source_id = 자료 id)은 그 자료를 가리키는 요약 노트로. 없으면 알림 한 줄(밑줄은 그대로).
     if (h.source_type === 'brief') { void openSummaryForMark(h); return; }
+    // 텔레그램 원문 밑줄: 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로(옛 저장한 글 [밑줄]과 같은 길 — 뒤로가기 한 번 = 이 목록).
+    if (h.source_type === 'telegram') {
+      const lost = () => notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false});
+      void openTelegramItem(h.source_id, {highlight: h.id}).then(ok => { if (!ok) lost(); }, lost);
+      return;
+    }
     if (requestNewsOpen({type: h.source_type, id: h.source_id, highlight: h.id})) void goNews();
   };
   box?.addEventListener('click', e => {

@@ -2903,7 +2903,7 @@ async function pickMenuNotes(page, width, noteView) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('#basketView [data-note-view="list"]')).toHaveAttribute('aria-pressed', 'true');
-  if (noteView === 'calendar') { await page.locator('#basketView [data-note-view="calendar"]').click(); await expect(page.locator('#noteRows [data-nt-cal]')).toBeVisible(); }
+  if (noteView === 'calendar') { await page.locator('[data-read-bar-item="calendar"]:visible').click(); await expect(page.locator('#noteRows [data-nt-cal]')).toBeVisible(); }
   const trigger = noteView === 'calendar' ? page.locator('#noteRows [data-nt-folder]') : page.locator('#basketView [data-nt-folder], #basketView [data-nl-ph-folder]').filter({ visible: true });
   await expect(trigger).toHaveCount(1);
   return { errors, trigger };

@@ -58,8 +58,8 @@ const path = (x, y, dx, dy, n = 10) => Array.from({ length: n + 1 }, (_, i) => [
 // 시험은 시계를 멈춰 두므로(home-entry) 다음 손동작 전에 1초 흐르게 한다(claimedSince: '앞 줄 밀기보다 뒤에 시작한 손동작').
 const tick = async page => { await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000)); };
 const tab = (list, v) => list.locator(`.rd-switch [data-filter-value="${v}"]`);
-// RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(저장한 글 안 거르기 줄은 [전체 | 안 읽음]만).
-const markTab = page => page.locator('[data-read-bar-item="marks"]:visible');
+// 아래 막대 [저장한 글] 칸(저장한 글 안 거르기 줄은 [전체 | 안 읽음]만).
+const savedTab = page => page.locator('[data-read-bar-item="saved"]:visible');
 const rows = list => list.locator('.rd-row[data-rd-open]');
 const cells = list => list.locator('[data-row-swipe-act="end"]');
 const detail = page => page.locator('#readingView [data-rd-detail]:not([hidden]) .rd-title');
@@ -70,7 +70,7 @@ async function box(loc) {
 }
 
 for (const width of [412, 390]) {
-  test(`저장한 글 ${width} 실제 손가락: 안 읽음·전체·밑줄 탭마다 오른쪽 끝(⋯ 자리)에서 시작한 왼쪽 밀기는 칸을 열고, 오른쪽 밀기는 [선택], 줄 밖 밀기도 탭 그대로(RSW1)`, async ({ page }) => {
+  test(`저장한 글 ${width} 실제 손가락: 안 읽음·전체 탭마다 오른쪽 끝(⋯ 자리)에서 시작한 왼쪽 밀기는 칸을 열고, 오른쪽 밀기는 [선택], 줄 밖 밀기도 탭 그대로(RSW1)`, async ({ page }) => {
     test.setTimeout(150000);
     const { s, errors, list, cdp } = await openReading(page, width);
     const menu = page.locator('#readingView [data-rd-more][aria-expanded="true"]');
@@ -118,33 +118,29 @@ for (const width of [412, 390]) {
       await page.keyboard.press('Escape'); // S70-64b: [✕]·[그만] 없음 — Esc(폰은 뒤로가기)로 끝
       await expect(bar).toBeHidden();
     }
-    // S69-04: [밑줄] 탭은 글 줄이 아니라 밑줄 줄(노트 › 밑줄과 같은 부품 .nh-row) — 글 줄 밀기 대상이 아니다.
-    await tick(page);
-    await markTab(page).click();
-    await expect(markTab(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(list.locator('[data-rd-marks] .nh-row')).toHaveCount(3);
-    await expect(rows(list)).toHaveCount(0);
-    // ⑤ 줄 밖에서 밀어도 탭은 [밑줄] 그대로(RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다). S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
+    // MENU125b: 옛 [밑줄] 보기는 노트 화면([밑줄·메모] 칸)으로 갔다 — 여기서는 저장한 글 [전체] 그대로 본다.
+    const stays = async () => { await expect(savedTab(page)).toHaveAttribute('aria-pressed', 'true'); await expect(tab(list, 'all')).toHaveAttribute('aria-checked', 'true'); };
+    // ⑤ 줄 밖에서 밀어도 탭은 [전체] 그대로(RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다). S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
     // S71-26: ＋만 있던 목록 머리 줄이 없어져 줄 밖 = 목록 마지막 줄 아래 빈 곳(화면 칸 안). 높이 32 띠로 잰다.
     const gapBox = async () => {
-      const l = await box(list.locator('.rd-row[data-rd-open], [data-rd-marks] .nh-row').last()); // 지금 탭 목록 마지막 줄
+      const l = await box(rows(list).last()); // 지금 탭 목록 마지막 줄
       return { x: l.x, y: l.y + l.height + 24, width: l.width, height: 32 };
     };
     await tick(page);
     let h = await gapBox();
     await finger(page, cdp, path(h.x + 20, h.y + h.height / 2, 160, 0));
     await page.waitForTimeout(200);
-    await expect(markTab(page)).toHaveAttribute('aria-pressed', 'true');
+    await stays();
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     await tick(page);
     h = await gapBox();
     await finger(page, cdp, path(h.x + h.width / 2 + 60, h.y + h.height / 2, -160, 0));
     await page.waitForTimeout(200);
-    await expect(markTab(page)).toHaveAttribute('aria-pressed', 'true');
+    await stays();
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     // 왼쪽 가장자리(24px 안)에서 시작한 오른쪽 밀기는 줄 밀기가 아니다(뒤로가기 손동작 몫) — 줄은 그대로.
     await tick(page);
-    const b = await box(list.locator('[data-rd-marks] .nh-row').first());
+    const b = await box(rows(list).first());
     await finger(page, cdp, path(8, b.y + b.height / 2, 160, 0));
     await expect(page.locator('#readingView .row-swipe-pickbar:not([hidden])')).toHaveCount(0);
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);

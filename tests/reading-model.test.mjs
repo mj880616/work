@@ -25,7 +25,7 @@ test('폰 공유: 글에서 주소 하나와 제목 한 줄, 주소가 없으면
   assert.deepEqual(newRow('https://www.ex.com/a', '  긴\n제목 '), {url: 'https://www.ex.com/a', title: '긴 제목', site: 'ex.com'});
 });
 
-test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜, 거르기 칩 [안 읽음 n][전체][밑줄]', () => {
+test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜, 거르기 칩 [전체][안 읽음 n]', () => {
   const rows = [
     {id: 'a', url: 'https://ex.com/1', title: '첫 글', site: 'ex.com', saved_at: '2026-11-21T15:30:00Z', read_at: null, body_state: 'ok'},
     {id: 'b', url: 'https://www.ex.org/2', title: null, site: null, saved_at: '2026-11-20T00:00:00Z', read_at: '2026-11-21T00:00:00Z', body_state: 'weird'},
@@ -43,20 +43,16 @@ test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜
   assert.deepEqual(filterEntries(only, 'unread', 'b').map(e => e.key), ['a', 'b']);
   assert.deepEqual(filterEntries(only, 'all', 'b').map(e => e.key), ['a', 'b']);
   assert.deepEqual(filterEntries(only, 'all').map(e => e.key), ['a', 'b']);
-  // S69-04: [밑줄]은 글 줄을 거르지 않는다(밑줄 줄 목록은 visibleMarks) — 탭 숫자는 넘겨받은 밑줄 수 그대로.
-  assert.deepEqual(filterEntries(only, 'marks'), []);
-  assert.deepEqual(filterOptions(only, 5).map(o => o.label), ['전체', '안 읽음 1', '밑줄 5', '메모']);
-  assert.deepEqual(filterOptions(only, null).map(o => o.label), ['전체', '안 읽음 1', '밑줄', '메모']);
-  // S69-94: [메모] — 이 화면 글에 남긴 메모 모아 보기(글 줄은 거르지 않음, 탭 숫자는 넘겨받은 메모 수).
-  assert.deepEqual(filterOptions(only, 5, 3).map(o => o.label), ['전체', '안 읽음 1', '밑줄 5', '메모 3']);
-  // S70-40b ④ READ-목록머리: 안 읽은 글이 없으면 숫자 0을 붙이지 않는다(밑줄·메모와 같게).
-  assert.deepEqual(filterOptions([], 0, 0).map(o => o.label), ['전체', '안 읽음', '밑줄', '메모']);
-  assert.deepEqual(filterEntries(only, 'memos'), []);
-  assert.equal(emptyText('memos', 0), '남긴 메모가 없어요 · 글 아래 [메모 남기기]');
-  assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
+  // MENU125b(2026-12-17 사용자 결정): 칩은 [전체][안 읽음 n]뿐 — [밑줄]·[메모]는 노트 안 [밑줄·메모] 칸이다(옛 값은 모르는 값 → [전체]).
+  assert.deepEqual(filterOptions(only).map(o => o.label), ['전체', '안 읽음 1']);
+  // S70-40b ④ READ-목록머리: 안 읽은 글이 없으면 숫자 0을 붙이지 않는다.
+  assert.deepEqual(filterOptions([]).map(o => o.label), ['전체', '안 읽음']);
+  assert.equal(keepFilter('marks'), 'all'); assert.equal(keepFilter('memos'), 'all');
+  assert.deepEqual(filterEntries(only, 'marks').map(e => e.key), ['a', 'b'], '옛 [밑줄] 값은 [전체]');
+  assert.equal(emptyText('all', 0), '저장한 글이 없어요 — [+ 추가]에 주소를 넣거나 폰에서 공유 → WORK ON+ 저장한 글');
   assert.equal(keepFilter('news'), 'all', 'S68-29: [News] 칩 값은 없다');
   assert.equal(keepFilter('x'), 'all', 'S70-24: 처음·모르는 값은 [전체]');
-  assert.deepEqual(FILTERS, ['all', 'unread', 'marks', 'memos'], 'S70-24: [전체]가 맨 앞');
+  assert.deepEqual(FILTERS, ['all', 'unread'], 'S70-24: [전체]가 맨 앞');
   assert.equal(shortDay('없음'), '');
 });
 
@@ -74,8 +70,8 @@ test('한 목록(S68-27·S68-29): 읽을 거리 표 하나 — News에서 보낸
   assert.deepEqual(all.map(e => e.key), [R3, R2, R1]);
   assert.deepEqual(all.map(e => e.link), [{type: 'outside', id: N2}, null, {type: 'news', id: N1}]);
   assert.equal(linkOf({news_article_id: 'nope'}), null);
-  // S68-29(명진 11/23 02:23): News에서 보낸 줄을 따로 거르는 칩은 없다(S69-94부터 칩은 [안 읽음][전체][밑줄][메모]).
-  assert.deepEqual(filterOptions(all, 2).map(o => o.label), ['전체', '안 읽음 2', '밑줄 2', '메모']);
+  // S68-29(사용자 11/23 02:23): News에서 보낸 줄을 따로 거르는 칩은 없다(MENU125b부터 칩은 [전체][안 읽음]).
+  assert.deepEqual(filterOptions(all).map(o => o.label), ['전체', '안 읽음 2']);
   assert.deepEqual(filterEntries(all, 'news').map(e => e.key), filterEntries(all, 'all').map(e => e.key), '옛 칩 값은 처음 칩(전체)으로 — S70-24');
   assert.deepEqual(filterEntries(all, 'unread').map(e => e.key), [R3, R1], '안 읽음은 줄의 읽음 칸 하나로');
   assert.deepEqual(filterEntries(all, 'all').map(e => e.key), [R3, R2, R1]);

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
+import { NOTE_CELLS, NOTE_CELLS_NO_FEED } from './helpers/note-view.mjs';
 // MULTI-처음쓰는사람 ④(docs/design/new-user-start.md 2-1): 메뉴는 서버 운영자 기능 답(app_my_features)에 따라 목록에서 뺀다(숨김이 아니라 빼기).
 // - 새 계정(기능 없음): 통화·텔레그램 소식·아스날·News가 PC 왼쪽 메뉴·폰 [메뉴] 창·메뉴 편집 어디에도 없다.
 // - S62-11 MULTI-구글드라이브사진모두(명진 결정): [파일]은 모두에게 — 새 계정에도 위 메뉴에 있다(각자 자기 드라이브만, 서버가 막음).
@@ -33,7 +34,7 @@ for(const width of [1280,760,412]){
     // MENU125: 읽기 줄은 [노트] 칸 아래다(저장한 글은 모두에게). 그 안 운영자 줄(읽을 거리·아스날)만 빠지고, 칸 자체는 노트 화면을 연다.
     await expect(page.locator('#appView [data-menu-id="read"],#appView [data-menu-id="photos"]')).toHaveCount(0);
     await expect(page.locator('#appNav [data-menu-id="note"]')).toHaveAttribute('data-basket-kind-nav','note');
-    if(width>760)await expect(page.locator('#appNav [data-nav-sub="note"] .nav-sub-btn')).toHaveText(['저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
+    if(width>760)await expect(page.locator('#appNav [data-nav-sub="note"] .nav-sub-btn')).toHaveText(NOTE_CELLS_NO_FEED); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
     expect(page.locator('#mobileMenu [data-menu-tail-line]')).toHaveCount(0);
     // 메뉴 편집 창: 뺀 메뉴는 칸에도 미리보기에도 없다.
     await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
@@ -74,6 +75,6 @@ test('운영자 기능 답을 못 받으면 메뉴를 빼지 않는다',async({p
   await page.setViewportSize({width:1280,height:900});
   await openHome(page,{fail:'app_my_features'});await settle(page);
   // NAV-파일·읽기합침: 운영자 기능 줄은 [노트] 하위 줄(읽을 거리·아스날). 답을 못 받으면 빼지 않는다.
-  await expect(page.locator('#appNav [data-nav-sub="note"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄
+  await expect(page.locator('#appNav [data-nav-sub="note"] .nav-sub-btn')).toHaveText(NOTE_CELLS); // RLN1: 아래 막대와 같은 줄
   await expect(page.locator('#appNav [data-menu-id="read"]')).toHaveCount(0);
 });

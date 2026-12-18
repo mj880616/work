@@ -8,6 +8,7 @@ import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
 import { clickSheetSub, clickSettingsRow, clickView } from './helpers/shell-navigation.mjs';
 import { readRows, readPicked } from './helpers/read-switch.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 // OUTSIDE-바깥성명 ④ 화면 1 → S51-8 NEWS-전면개편 P4b(docs/design/news-overhaul.md 6.1·6.3절, 시안 mockups/news-overhaul.html): News 목록(?view=outside).
 // 탭 [전체][사회운동][언론][밑줄] + 길 '보관 ↗'(S68-24, [보관] 탭 없앰 — 읽을 거리 [News]로) — 폰 아래 떠 있는 탭 줄·폴드 오른쪽 아래·PC 위, 좌우 밀기 = 탭 이동, 고른 탭은 서버 view_prefs.news_tab.
 // 위 찾기 칸(제목 바로 거르기), [매체: 전체 ▾](자료실 분류 창 부품), 줄은 날짜 묶음 → 흰 상자 안 줄(매체 색 띠·같은 색 이름·분류 꼬리표·시각·★),
@@ -171,7 +172,7 @@ for (const width of [412, 884, 1280]) {
     await openOutside(page, width);
     // RTB2(2026-12-10): 화면 안 탭 줄은 없고 [읽기] 아래 막대(옛 '보관 ↗' 길도 없음). 처음은 [전체](news_tab·옛 now_tab 둘 다 없음 → 저장 안 함).
     await expect(root(page).getByRole('tab')).toHaveCount(0);
-    await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
+    await expect(readRows(page)).toHaveText(NOTE_CELLS); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
     // [전체] = 사회운동 글 + 언론 기사를 시각 최신 순으로(날짜 묶음 → 흰 상자).
@@ -592,7 +593,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   // RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄은 없앴다 — 같은 공용 ⑤ 모양인 [읽기] 아래 막대의 눌린 칸 [읽을 거리]와 ▾를 비교한다.
   // RBP1: PC 틀에는 아래 막대가 없다 — ▾만 같은 기준 높이·바탕인지 본다.
   const bar = width <= 760, tabs = page.locator('[data-read-bar]:visible'), dd = page.locator('[data-nw-media]:visible'), text = tabs.locator('[data-read-bar-item="feed"]');
-  await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+  await expect(readRows(page)).toHaveText(NOTE_CELLS);
   const look = l => l.evaluate(el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return { h: Math.round(r.height), font: s.fontSize, bg: s.backgroundColor, fg: s.color }; });
   const d = await look(dd);
   expect(d.h).toBe(32); expect(d.bg).toBe('rgb(230, 228, 223)'); // 기본 차분한 회색
@@ -617,7 +618,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await expect(root(page)).toHaveAttribute('data-tab', 'movement');
   await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 전체');
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => window.__vfSeen)).toEqual([`매체: 사회운동 전체|${width <= 760 ? 4 : 0}|true`]);
+  expect(await page.evaluate(() => window.__vfSeen)).toEqual([`매체: 사회운동 전체|${width <= 760 ? NOTE_CELLS.length : 0}|true`]);
   // THEME-흙빛·탭색: 메뉴 › 화면 색 창 아래 '버튼·탭 색'(옛 내 프로필 장): 열네 칸, 기본 회색 → 남색.
   await clickSettingsRow(page, '[data-theme-open]'); // UIU3(요청 3638 ① B): 화면 색은 설정 화면 줄
   const tone = page.locator('#themeModal [data-pick-tone-host]');

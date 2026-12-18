@@ -40,11 +40,14 @@ const ICON = Object.freeze({
   wardrobe: 'M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2v1.5L21 15v3H3v-3l9-5.5M12 8',
   plants: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2-5 6-5 0 3-2 5-6 5z',
   library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
+  // MENU125b: [노트] 안 6칸(노트·보드·달력·밑줄·메모)의 그림 — 노트 화면(라우터 이름 basket)이 [노트] 칸 첫 줄을 맡는다
+  basket: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  board: 'M3 4h8v7H3zM13 4h8v4h-8zM13 10h8v10h-8zM3 13h8v7H3z',
+  calendar: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14',
   photos: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01',
   outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
   marks: 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14',
-  memos: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8M8 12h5',
   recs: 'M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.3l5.9-.9z',
   arsenal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8',
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2',
@@ -64,10 +67,12 @@ export const ITEMS = Object.freeze([
   // MENU125(요청 4688번, 2026-12-17 03:24 사용자 결정 "읽기는 노트 안으로" · "목표는 7개 유지"): 옛 [읽기] 칸은 [노트] 안으로 들어왔다. 이 칸의 하위 줄(읽을 거리·저장한 글·밑줄·메모)과
   // 아래 막대(read-bar.js)·옛 주소(?view=outside·recs·reading·arsenal)는 그대로이고 들어가는 자리만 [노트] 아래다. 노트 자체는 여전히 노트 화면(kind note — view 없음)이라
   // 칸을 누르면 노트가 열리고(firstSub 아님), 읽기 화면에서는 이 칸이 묶음 머리처럼 켜진다(group). 폰 맨 위 탭 줄은 없고 아래 막대가 그 자리다(bottomBar).
-  // 노트 안 6칸 통폐합(노트·보드·달력·밑줄·메모·읽을 거리·저장한 글)은 이 표 위에서 다음 PR이 맡는다.
+  // MENU125b(2026-12-17 03:27 사용자 결정, 안 A): 노트 안 6칸 = 노트 · 보드 · 달력 · 밑줄·메모 · 읽을 거리 · 저장한 글. 앞 넷은 노트 화면(basket)의 보기(주소 nv — 노트 안 [폴더·목록·태그] 고르기는 [노트] 칸 안),
+  // '밑줄·메모'는 노트·읽기 어디서 남겼든 한 칸(출처 칩으로 거름), '읽을 거리' 안에 추천·아스날(머리 제목 고르기). 옛 [읽기] 안 [밑줄]·[메모] 줄은 없다(?view=reading&tab=marks·memos 옛 주소는 이 칸).
   {id: 'note', label: '노트', kind: 'note', tabSwipe: false, bottomBar: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
-    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')]),
-    rows: Object.freeze([row('feed', '읽을 거리', ['outside', 'recs', 'arsenal']), row('saved', '저장한 글', ['reading']), row('marks', '밑줄', ['reading'], 'marks'), row('memos', '메모', ['reading'], 'memos')])},
+    sub: Object.freeze([sub('basket', '노트'), sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')]),
+    rows: Object.freeze([row('note', '노트', ['basket']), row('board', '보드', ['basket'], 'board'), row('calendar', '달력', ['basket'], 'calendar'), row('marks', '밑줄·메모', ['basket'], 'marks'),
+      row('feed', '읽을 거리', ['outside', 'recs', 'arsenal']), row('saved', '저장한 글', ['reading'])])},
   // NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 … 그 소식이 있을 때마다 보이는 그걸로만 하자"): [잊지 말기]는 메뉴 칸이 아니다
   // (PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음). 들어가는 길은 홈 '오늘 한 장' 칸 맨 끝 늘 있는 입구 하나(home-forget-line.js, HOME-오늘한장 2026-12-12 — 폰 하단 탭 위 띠는 없앰). 화면·주소 ?view=basket·서버 자료는 그대로다.
   // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.

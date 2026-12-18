@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { start } from './helpers/news-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 import { readPicked } from './helpers/read-switch.mjs';
+import { noteViewOpen, MARKS_BOX, MEMOS_BOX } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const rid = n => `a6849000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -62,8 +63,9 @@ async function barsShown(page, width, pressed) {
     expect(await page.evaluate(() => document.body.classList.contains('kptu-mobile-keyboard'))).toBe(false);
   }
 }
-async function titleIs(page, width, { pickText }) {
+async function titleIs(page, width, { pickText, noteSide = false }) {
   const t = title(page, width);
+  if (noteSide) { await expect(t).toContainText('노트'); await expect(pick(page)).toHaveCount(0); return; } // MENU125b: 밑줄·메모는 노트 화면 안이라 제목이 '노트'
   await expect(t.locator('.read-title-name')).toHaveText('읽기');
   if (pickText) await expect(pick(page)).toHaveText(pickText);
   else await expect(pick(page)).toHaveCount(0);
@@ -87,15 +89,15 @@ for (const width of WIDTHS) {
       await barsShown(page, width, '저장한 글');
       await titleIs(page, width, {});
 
-      await barItem(page, 'marks').click();
-      await expect(page.locator('#readingView [data-rd-marks] .nh-row')).toHaveCount(40);
-      await barsShown(page, width, '밑줄');
-      await titleIs(page, width, {});
+      await noteViewOpen(page, 'highlight');
+      await expect(page.locator(MARKS_BOX + ' .nh-row')).toHaveCount(40);
+      await barsShown(page, width, '밑줄·메모');
+      await titleIs(page, width, { noteSide: true });
 
-      await barItem(page, 'memos').click();
-      await expect(page.locator('#readingView [data-rd-memo-list]')).toBeVisible();
-      await barsShown(page, width, '메모');
-      await titleIs(page, width, {});
+      await noteViewOpen(page, 'comment');
+      await expect(page.locator(MEMOS_BOX)).toBeVisible();
+      await barsShown(page, width, '밑줄·메모');
+      await titleIs(page, width, { noteSide: true });
 
       await barItem(page, 'feed').click();
       await expect.poll(() => current(page)).toBe('outside');

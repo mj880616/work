@@ -4,6 +4,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { noteViewOpen } from './helpers/note-view.mjs';
 // S70-35 NOTE-목록표머리 ①(설계 docs/design/note-list-columns.md, 명진 11/25 10:54 "노트 목록화면 제목줄을 만들어주고 … 드래그해서 열 간격 조절" ·
 // "스크롤할 때 제목줄은 틀고정"): 노트 [목록] 보기 머리 줄(제목 | 폴더 | 태그 | 수정일 | 첨부), 칸 자리 맞춤, 틀 고정, 칸 너비 끌기(서버 저장), 폰은 아래 작은 줄.
 // 이름·내용은 모두 가짜. 서버는 흉내 낸다(기기 저장 없음).
@@ -279,18 +280,20 @@ for (const width of [412, 411]) {
     await expect(ph(page)).toBeVisible();
     await expect(ph(page).locator('[data-nl-ph-count]')).toHaveText('노트 30');
     await expect(ph(page).locator('[data-nl-ph-sort]')).toHaveText('수정한 날 순 ▾');
-    // 높이·글자는 기준값(--ds-compact-height-sm · --ds-text-meta)이고, 앱 위 줄 바로 아래에서 시작해 첫 노트까지 빈 띠가 없다.
+    // 높이·글자는 기준값(--ds-compact-height-sm · --ds-text-meta)이고, 앱 위 줄 → 보기 전환 줄(MENU125b, 이 머리와 같은 줄) → 첫 노트 사이에 빈 띠가 없다.
     const m = await page.evaluate(() => {
       const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;font-size:var(--ds-text-meta);height:var(--ds-compact-height-sm)'; document.body.append(probe);
       const tokens = { font: parseFloat(getComputedStyle(probe).fontSize), h: probe.getBoundingClientRect().height }; probe.remove();
-      const head = document.querySelector('[data-nl-ph]').getBoundingClientRect(), cs = getComputedStyle(document.querySelector('[data-nl-ph]'));
+      const head = document.querySelector('[data-nl-ph]').getBoundingClientRect(), line = document.querySelector('#basketView .note-list-head').getBoundingClientRect(), sw = document.querySelector('#basketView .nv-switch[data-nv-group="note"]').getBoundingClientRect(), cs = getComputedStyle(document.querySelector('[data-nl-ph]'));
       const view = document.querySelector('#basketView').getBoundingClientRect(), first = document.querySelector('#basketView [data-nx-recent]:not([hidden]) .ft-box, #basketView [data-note-rows] .nl-cols').getBoundingClientRect();
-      return { tokens, font: parseFloat(cs.fontSize), h: head.height, gapTop: head.top - view.top, gapBottom: first.top - head.bottom };
+      return { tokens, font: parseFloat(cs.fontSize), h: head.height, gapTop: line.top - view.top, gapBottom: first.top - line.bottom, lineH: line.height, swH: sw.height, sameLine: head.top >= sw.top && head.bottom <= sw.bottom };
     });
     expect(m.font).toBe(m.tokens.font);
     expect(m.h).toBeLessThanOrEqual(m.tokens.h + 2);
     expect(m.gapTop).toBeLessThanOrEqual(1);
     expect(m.gapBottom).toBeLessThanOrEqual(2);
+    // 얇은 머리 줄은 보기 전환 오른쪽 같은 줄, 글자가 다 안 들어가면 바로 아래 줄(겹치지 않고 그 사이 빈 띠 없음).
+    expect(m.lineH).toBeLessThanOrEqual(m.sameLine ? m.swH + 2 : m.swH + m.h + 2);
     // 정렬 메뉴: ⋯ 메뉴 '정렬: …'와 같은 칸·같은 값(서버 note_list_sort).
     const sortBtn = ph(page).locator('[data-nl-ph-sort]');
     await sortBtn.click();
@@ -381,7 +384,7 @@ for (const width of [412, 344]) {
     // 다른 보기에는 머리 줄이 없다.
     await page.evaluate(() => window.scrollTo(0, 0));
     for (const v of ['board', 'tag', 'comment', 'highlight', 'calendar']) {
-      await page.locator(`#basketView [data-note-view="${v}"]`).click(); await settle(page);
+      await noteViewOpen(page, v); await settle(page);
       await expect(ph(page)).toBeHidden();
     }
     expect(s.errors).toEqual([]);
@@ -423,12 +426,13 @@ test('화면 열 때 머리 줄 구성이 바뀌지 않는다(폰 412 [폴더])'
   expect(s.errors).toEqual([]);
 });
 
-test('폰 412: [태그] 보기에는 머리 줄이 없고 빈 머리가 자리를 먹지 않는다', async ({ page }) => {
+test('폰 412: [태그] 보기에는 얇은 머리 줄이 없고, 보기 전환 줄 말고 빈 자리를 먹지 않는다', async ({ page }) => {
   const s = await fixture(page, 412);
   await page.locator('#basketView [data-note-view="tag"]').click(); await settle(page);
   await expect(ph(page)).toBeHidden();
   const h = await page.evaluate(() => document.querySelector('.note-list-head').getBoundingClientRect().height + parseFloat(getComputedStyle(document.querySelector('.note-list-head')).marginTop) + parseFloat(getComputedStyle(document.querySelector('.note-list-head')).marginBottom));
-  expect(h).toBe(0);
+  const sw = await page.locator('#basketView .nv-switch:visible').boundingBox();
+  expect(h).toBeLessThanOrEqual(sw.height + 8); // MENU125b: 보기 전환이 이 줄에 있다(첫 상자와 8px)
   expect(s.errors).toEqual([]);
 });
 

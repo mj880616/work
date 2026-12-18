@@ -139,7 +139,7 @@ test('왼쪽 폴더 나무에 놓으면 아무 일 없다 (1280)', async ({page}
 
 test('포스트잇 보기에서도 목록 칸에 놓으면 새 노트 창 (1280)', async ({page}) => {
   const f = await fixture(page);
-  await page.locator('[data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   const wrap = page.locator('[data-note-board-wrap]'); await expect(wrap).toBeVisible();
   const dt = await files(page, [['보고서.pdf', 'application/pdf']]);
   // S69-83: 보드가 없으면 판 대신 빈 안내 한 줄([전체] 없음) — 그 자리에 놓아도 같은 새 노트 창.

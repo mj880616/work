@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { openReadPlace } from './helpers/shell-navigation.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 
 // V89-SW1 P1(결정 장부): 폰 하위 탭 줄은 좌우로 밀어 옆 탭으로 간다(공용 tab-swipe.js). 손짓은 실제 터치(CDP Input.dispatchTouchEvent)로 넣는다. 가짜 서버·합성 자료만 쓴다.
 // RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기](읽을 거리·추천·저장한 글·아스날)는 하위 탭·[글|밑줄|메모]·
@@ -38,7 +39,7 @@ test('P1 [읽기] 폰 412(RSW1·RTB2): 추천·저장한 글·아스날 어디�
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=recs');
   await expect(page.locator('[data-menu-sub-tabs]')).toHaveCount(0);
-  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(4);
+  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(NOTE_CELLS.length);
   for (const v of ['recs', 'reading', 'arsenal']) {
     if (v !== 'recs') { await openReadPlace(page, v); await expect.poll(() => view(page)).toBe(v); }
     const before = await url(page);

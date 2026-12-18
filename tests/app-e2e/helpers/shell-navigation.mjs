@@ -42,9 +42,9 @@ async function openReadFromNote(page,view){
     }
     await page.waitForFunction(()=>window.KPTURouter?.current==='basket'&&document.querySelector('#basketView:not(.hidden)')?.dataset.kind==='note');
   }
-  if(await page.locator('[data-read-bar-item]:visible').count())return openReadPlace(page,view);
-  // 메뉴 정리 ①만 든 화면: 폰 노트 화면에 아래 막대가 아직 없다(②가 놓는다). 그때만 다른 화면의 바로 가기와 같은 한 걸음 길로 연다 — ②가 들어가면 이 줄을 지운다.
-  await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
+  // MENU125b: 노트 화면 아래에도 노트 안 6칸 막대가 선다 — 사람처럼 그 막대 칸으로 간다(막대가 없으면 여기서 멈춰 시험이 잡는다).
+  await page.locator('[data-read-bar-item]:visible').first().waitFor();
+  return openReadPlace(page,view);
 }
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).

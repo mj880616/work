@@ -691,8 +691,6 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .ntf-none, #basketView .ntf-msg { font-size:12px; color:var(--kptu-muted); margin:0; }
 #basketView .ntf-msg:empty { display:none; }
 #basketView .nx-tags { flex:0 1 auto; min-width:0; max-width:38%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--kptu-muted); }
-/* 폴드 접은 폭(~380px)에서는 보기 단추 다섯 개가 검색 칸을 밀어내지 않게 둘째 줄로. */
-@media (max-width:380px) { #basketView .note-list-head { flex-wrap:wrap; } #basketView .note-list-head > .nv-switch { order:3; } }
 /* NOTE-주소로 가져오기 2단계(시안 docs/design/mockups/note-import-by-url.html): 열린 노트 맨 위 원문 칸(그리는 곳 note-import-view.js 한 곳).
    원문 링크는 작은 한 줄, 가져오는 중·실패 안내도 색 상자 없이 작은 글 한 줄(UI-기다림표시통일). 버튼 모양은 공용 6가지 그대로(자리만 정한다). */
 #basketView .ni { display:grid; gap:4px; margin:8px 0 0; min-width:0; }
@@ -890,8 +888,12 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nl-ph { display:none; }
 @media (max-width:599px) {
   #basketView .note-list-head { margin:0; }
+  /* MENU125b: 얇은 머리 줄은 보기 전환 오른쪽 같은 줄에 서고, 그 글자가 다 들어가지 않는 폭(접은 폴드 344·[거르기]가 있을 때)에서만 아래 줄로 내려간다 — 잘리거나 겹치지 않는다. */
+  #basketView .note-list-head { flex-wrap:wrap; row-gap:0; }
+  /* 보기 전환([폴더|목록|태그]·[밑줄|메모])이 이 머리 줄에 있다 — 얇은 머리 줄(.nl-ph, 제 밑선이 있음)이 없을 때만 첫 상자와 8px 띄운다. */
+  #basketView [data-note-list]:not([data-notes-view="board"],[data-notes-view="calendar"]) .note-list-head:not(:has(> .nl-ph:not([hidden]))) { margin-bottom:8px; }
   #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .note-list-head:has(> .nl-ph:not([hidden])) { position:sticky; top:calc(var(--kptu-stick-top,0px) + var(--nx-bar-h,0px)); z-index:2; background:var(--kptu-bg); border-bottom:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
-  #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .nl-ph { display:flex; flex:1; min-width:0; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box; height:var(--ds-compact-height-sm); padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); line-height:1; color:var(--kptu-muted); }
+  #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .nl-ph { display:flex; flex:1 1 auto; min-width:0; max-width:100%; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box; height:var(--ds-compact-height-sm); padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); line-height:1; color:var(--kptu-muted); }
   /* NOTE-머리한줄(docs/design/approved/notes-head-one-line.md): 왼쪽 '최근 ⌄'+'· 노트 N'(목록만), 오른쪽 정렬·칸(목록만)·'+ 새 폴더'(폴더 첫 화면).
      넘치면 '노트 N'이 먼저 줄어든다(말줄임) — 단추는 줄이지 않는다. */
   .nl-ph-lead { display:flex; flex:1 1 auto; align-items:center; gap:6px; min-width:0; }
@@ -975,6 +977,8 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 /* 미니맵: 오른쪽 아래, 접기 가능(이번 접속 기억). 지금 보이는 자리는 네모. 판이 화면 아래로 넘쳐도 .nb-mini-dock(높이 0, sticky)이 화면 아래 끝에 붙어 항상 화면 안에 든다. */
 .nb-mini-dock { position:sticky; bottom:0; z-index:3; height:0; pointer-events:none; }
 .nb-mini { position:absolute; right:8px; bottom:8px; z-index:3; pointer-events:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; --nb-mini-ink:var(--kptu-muted); --nb-mini-dim:var(--kptu-border); }
+/* MENU125b: 폰 틀에서는 [+ 새 노트]가 판 오른쪽 아래 위에 떠 있다 — 미니맵 단추를 그 위로 올려 겹치지 않게(전체 화면에서는 [+]가 덮여 그대로). */
+@media (max-width:760px) { .nbw:not(.nbw-full) .nb-mini { bottom:calc(var(--ds-compact-height) + 8px); } }
 #appView #basketView .nb-mini .nb-mini-toggle { border:var(--ds-line-width,1px) solid var(--kptu-border); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); }
 .nb-mini[data-open] { flex-direction:column-reverse; }
 .nb-mini-body { position:relative; width:168px; height:112px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); overflow:hidden; touch-action:none; cursor:pointer; }
