@@ -6,6 +6,7 @@
 - 1판: 2026-12-11, 작업 세션 CLO1(Claude Code 웹). 2판: 2026-12-12, 예약 작업 세션(Claude Code 웹) — 아래 0-1 바뀐 점. 3판: 2026-12-12, 예약 작업 세션(Claude Code 웹) — 아래 0-2 바뀐 점, 새 11절(내 몸). 4판: 2026-12-12, 예약 작업 세션(Claude Code 웹) — 아래 0-3 바뀐 점(날씨별 코디 추천·체성분·평가·쓰기 확인).
 - 예시는 모두 가짜(브랜드 '가상브랜드A'·'B상점', 옷 그림은 손으로 그린 도형).
 - 표기: **[사실]** 저장소에서 확인 / **[추천]** 이 문서의 추천(★) / **[추정]** 확인하지 못한 값.
+- 시트에서 가져오기(2026-12-19 사용자 결정, 요청 #4756): [`wardrobe-sheet.md`](wardrobe-sheet.md) — 옷 자료·그림은 다른 AI가 만든 시트·그림을 읽어 쓴다.
 - 함께 볼 설계: Claude 쓰기 연결 [`mcp-claude-write.md`](mcp-claude-write.md), 서버 AI 대신 Claude 대화 조사(PR #4194 `claude-chat-instead-of-api.md`), 식물(PR #4193 `plants.md` — 이 문서 6절 공용 도구를 같이 씀), 노트 속성 [`note-properties.md`](note-properties.md).
 
 ## 0. 한눈에

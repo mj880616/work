@@ -388,7 +388,8 @@ export function forgetDiaryPhoto(noteId, fileId, size, failedUrl) {
   if (!flight) return Promise.resolve();
   return flight.then(url => { if (url === failedUrl && photoCache.get(key) === flight) { photoCache.delete(key); photoReady.delete(key); URL.revokeObjectURL(url); } }, () => {});
 }
-export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTURuntime, fetcher = globalThis.fetch} = {}) {
+// via(옷장 시트, 요청 4756): 'pic'·'photo'면 노트 첨부가 아니라 옷 노트에 적힌 시트 그림·사진이다 — 그 권한을 따로 보는 서버 함수 wardrobe-sheet에서 받는다.
+export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTURuntime, fetcher = globalThis.fetch, via = ''} = {}) {
   const scope = ownerScope(rt);
   if (scope !== cacheScope) { clearPhotoCache(); cacheScope = scope; }
   const key = `${noteId}:${fileId}:${size}`;
@@ -397,8 +398,8 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
     if (!(await rt.session.ensure())) throw new Error('session');
     const token = rt.session.read()?.access_token;
     if (!token) throw new Error('session');
-    const query = new URLSearchParams({action:'photo', note_id:noteId, file_id:fileId, size});
-    const response = await fetcher(`${rt.config.url}/functions/v1/basket-files?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}});
+    const query = new URLSearchParams({...(via ? {action:'picture', which:via} : {action:'photo'}), note_id:noteId, file_id:fileId, size});
+    const response = await fetcher(`${rt.config.url}/functions/v1/${via ? 'wardrobe-sheet' : 'basket-files'}?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}});
     const type = response.headers.get('content-type') || '';
     if (!response.ok || !/^image\//.test(type)) throw new Error('photo');
     return URL.createObjectURL(await response.blob());
@@ -410,7 +411,7 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
 // One photo element (shared img-slot.js rule, PHOTO-못받은사진): light gray while loading, the reduced image once drawn, and a small ↻
 // when the photo view cannot answer (tap = that photo again). The day's large view (link:true) also keeps the "Drive에서 열기" link.
 // retry:false: 더 큰 누르기 칸의 바탕(달력 날짜 칸·하루 미리보기·목록 줄)이라 ↻는 표시만(img-slot.js passive).
-export function photoElement(row, file, size, {label = '', rt = window.KPTURuntime, link = true, retry = true} = {}) {
+export function photoElement(row, file, size, {label = '', rt = window.KPTURuntime, link = true, retry = true, via = ''} = {}) {
   const box = document.createElement('span');
   box.className = 'diary-photo'; box.dataset.diaryPhoto = file.drive_file_id;
   const img = document.createElement('img');
@@ -422,7 +423,7 @@ export function photoElement(row, file, size, {label = '', rt = window.KPTURunti
   if (big) { slotTiming(box); slotPreview(box, readyDiaryPhotoUrl(row.id, file.drive_file_id, 'small')); }
   // 'shown' only after the browser really drew the image (load). An error (revoked URL, undecodable file) forgets the
   // cached copy and reads once more; a second failure shows the same ↻ as a failed photo view.
-  const attempt = tries => diaryPhotoUrl(row.id, file.drive_file_id, size, {rt}).then(url => {
+  const attempt = tries => diaryPhotoUrl(row.id, file.drive_file_id, size, {rt, via}).then(url => {
     if (big) slotTiming(box, 'url');
     img.onload = () => { img.onload = img.onerror = null; holdPhotoMaker(box, () => localImageBlob(url)); box.dataset.state = 'shown'; slotShown(box); };
     img.onerror = () => {

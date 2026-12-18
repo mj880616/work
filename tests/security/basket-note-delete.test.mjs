@@ -234,3 +234,12 @@ test('a note with far more than 20 attachments is deleted: each file is trashed 
   const r=await run({notes:[{id:NOTE,workspace_id:WS,updated_at:T1,attachments:ids.map(attachment)}]});
   assert.equal(r.status,200);assert.equal(r.body.attachments_total,130);assert.equal(r.body.trashed+r.body.failed+r.body.unknown,130);assert.equal(r.body.note_deleted,true);
 });
+
+// 옷장 시트(요청 #4756): 시트 그림·사진은 사용자가 가진 드라이브 원본이고 옷 노트에는 번호만 적는다. 옷을 지워도 첨부 말고는 건드리지 않는다.
+test('wardrobe sheet pictures named in the note metadata are never read, moved or trashed',async()=>{
+  const PIC='picFileAAAAAAAAAAAAAAAA',SHOT='shotFileAAAAAAAAAAAAAAAA';
+  const r=await run({notes:[{id:NOTE,workspace_id:WS,updated_at:T1,attachments:[attachment('a1')],metadata:{wardrobe:{sheet:{code:'K-01',pic:PIC,photo:SHOT}}}}],files:[file('a1'),file(PIC),file(SHOT)]});
+  assert.equal(r.status,200);assert.equal(r.body.trashed,1);
+  assert.equal(r.calls.drive.some(c=>(c.path+c.search+(c.body??'')).includes(PIC)||(c.path+c.search+(c.body??'')).includes(SHOT)),false);
+  assert.deepEqual([r.state.files.get(PIC).trashed,r.state.files.get(SHOT).trashed],[false,false]);
+});

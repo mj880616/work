@@ -129,6 +129,8 @@ export function wardrobeLookView(folder, look) {
   const {look:_, ...rest} = folder?.table_view?.wardrobe || {};
   return patchTableView(folder?.table_view, {wardrobe:{...rest, on:true, ...(look === 'detail' ? {look} : {})}});
 }
+// 시트 연결(요청 4756, wardrobe-sheet-model.mjs sourceValue): 보기 설정 한 칸만 바꾼다.
+export const wardrobeSourceView = (folder, source) => patchTableView(folder?.table_view, {wardrobe:{...(folder?.table_view?.wardrobe || {}), on:true, source}});
 export const CONDITION = '옷 상태', FAVORITE = '애착템', CONDITIONS = Object.freeze(['좋음', '보통', '수선 필요']);
 export const DETAIL_PROPS = Object.freeze([CONDITION, FAVORITE, '특이사항', '실측']);
 // 예전에 만든 옷장에 없는 [자세히] 칸을 더한 칸 세트. 사람이 지운 칸은 되살리지 않는다. 더할 것이 없으면 null.

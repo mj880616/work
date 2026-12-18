@@ -316,7 +316,8 @@ export function noteTitleFromText(text) {
 // NOTE-주소로 가져오기 2단계: source(optional, 원문 정보 객체 — note-import-model.mjs makeSource가 만든 모양) = 주소로 가져온 노트(metadata.source). 다른 값은 보내지 않는다.
 // HAB-보기 [노트로](요청 4184): day(optional, 'YYYY-MM-DD') = 노트 날짜(occurred_at, saveNoteDay와 같은 서울 그날 정오). 날짜가 아니면 보내지 않는다(만든 때).
 // LIFE-L2(요청 4634): props(optional, 노트 속성 값 객체) = 새 옷처럼 칸 값까지 한 번에 넣는 새 노트(saveNoteProps와 같은 모양 검사).
-export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id, summary, day, props}, rt = window.KPTURuntime) {
+// 옷장 시트(요청 4756): id(optional, uuid)·wardrobe_sheet(optional, 시트 이음 객체 — metadata.wardrobe.sheet) = 시트에서 만든 새 옷. 같은 id가 이미 있으면 서버가 409로 거절한다(두 벌 막기).
+export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id, summary, day, props, id, wardrobe_sheet}, rt = window.KPTURuntime) {
   const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null;
   const newsId = uuid(news_item_id), postId = newsId ? null : uuid(outside_post_id);
   const folderId = uuid(folder?.id), folderName = folderId ? String(folder.name || '').trim() : '';
@@ -328,8 +329,9 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
     // NOTE-블록모드찾기: 새 노트 큰 창의 [블록 모드] 값을 그 노트에 기억(setNoteBlockEdit과 같은 metadata.block_edit, 새 칸·DB 변경 없음).
     ...(typeof block_edit === 'boolean' ? {block_edit} : {}),
     // SUMMARY-자료요약노트 ①: 자료 요약 표시(metadata.summary = {doc?, by, name?, sig?}). 고정 모양으로만 만들어 쓴다(summary-note-model.mjs), 새 칸·DB 변경 없음.
-    ...(buildSummaryMeta(summary) ? {summary:buildSummaryMeta(summary)} : {})};
-  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {}), ...(noteDayValue(day) ? {occurred_at:noteDayValue(day)} : {}), ...(props ? {props:validateProps(props)} : {})};
+    ...(buildSummaryMeta(summary) ? {summary:buildSummaryMeta(summary)} : {}),
+    ...(plainObject(wardrobe_sheet) ? {wardrobe:{sheet:wardrobe_sheet}} : {})};
+  const body = {...(uuid(id) ? {id:uuid(id)} : {}), kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {}), ...(noteDayValue(day) ? {occurred_at:noteDayValue(day)} : {}), ...(props ? {props:validateProps(props)} : {})};
   const workspace_id = rt.context.read()?.workspace?.id;
   workspace(rt);
   return savedRow(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, ...body}}));
@@ -520,6 +522,27 @@ export function setNoteWorn(note, change, rt = window.KPTURuntime) {
     if (Object.keys(wardrobe).length) metadata.wardrobe = wardrobe; else delete metadata.wardrobe;
     return metadata;
   }, rt);
+}
+// 옷장 시트(요청 4756, 설계 docs/design/wardrobe-sheet.md): 옷 노트를 막 읽고 build(읽은 노트) → {title, props, folder(옮길 폴더 {id,name} 또는 null), sheet} 또는 null(쓸 것 없음).
+// 이름·칸·종류·이음을 PATCH 하나로 쓴다. metadata는 읽은 것 위에 wardrobe.sheet와 폴더만 바꾸고(입은 날·그림 등은 그대로), 읽은 판(updated_at)과
+// metadata 작성자들이 지키는 칸이 그대로일 때만 적용된다. 입은 날은 updated_at을 옮기지 않으므로 따로 지킨다. 그사이 바뀌었으면 한 번 더 읽고 다시 한다.
+const wornGuard = old => {
+  const worn = plainObject(old.wardrobe) && Array.isArray(old.wardrobe.worn) ? old.wardrobe.worn : null, at = 'metadata->wardrobe->worn->>';
+  if (!worn?.length) return `&${at}0=is.null`;
+  return [0, Math.floor(worn.length / 2), worn.length - 1].map(i => `&${at}${i}=eq.${encodeURIComponent(worn[i])}`).join('') + `&${at}${worn.length}=is.null`;
+};
+export async function saveNoteSheet(id, build, rt = window.KPTURuntime) {
+  const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note`;
+  for (let tries = 0; tries < 2; tries++) {
+    const fresh = await readNoteDoc(id, rt); if (!fresh) return null;
+    const next = build(fresh); if (!next) return fresh;
+    const old = plainObject(fresh.metadata) ? fresh.metadata : {};
+    const metadata = {...old, wardrobe:{...(plainObject(old.wardrobe) ? old.wardrobe : {}), sheet:next.sheet}, ...(next.folder ? {folder_id:next.folder.id, folder:String(next.folder.name || '').trim()} : {})};
+    const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${metaGuardValue('pinned_at', old.pinned_at)}${metaGuardValue('folder', old.folder)}${metaGuardValue('folder_id', old.folder_id)}${requestsGuard(old)}${journalGuard(old)}${taskGuard(firstTaskId(old))}${wornGuard(old)}`;
+    const saved = await rt.api(`${base}&${guard}&select=${noteFields()}`, {method:'PATCH', prefer:'return=representation', body:{title:validateNoteTitle(next.title), props:validateProps(next.props), metadata, updated_at:new Date().toISOString()}});
+    if (Array.isArray(saved) && saved.length === 1) return saved[0];
+  }
+  throw Object.assign(new Error('옷이 그사이 바뀌었어요. 다시 읽어 주세요.'), {code:'note_changed'});
 }
 // NOTE-링크원문: 링크 노트 위 '원문을 가져올까요?'에서 [괜찮아요] — 그 노트에서는 다시 묻지 않는다(metadata.link_import='no', 새 칸·DB 변경 없음,
 // 고치기가 아니라 updated_at은 그대로).

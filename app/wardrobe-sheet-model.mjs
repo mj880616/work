@@ -1,0 +1,220 @@
+// 옷장 시트(요청 4756번, 설계 docs/design/wardrobe-sheet.md) — 화면·네트워크 없는 계산 한 곳.
+// 시트 줄(글자 칸) → 옷 값, 줄과 옷 잇기, 사람이 수정한 칸 지키기. 시트 글은 자료일 뿐이다(여기서 뜻을 실행하지 않고, 화면은 글자로만 그린다).
+// 이음은 코드로 한다: 옷 노트 metadata.wardrobe.sheet = {code, last:{칸 이름: 마지막으로 가져온 값}, at: 그때 종류 폴더, pic, photo}. pic·photo는 사용자 드라이브 원본의 파일 id(가리키기만).
+import {optionOf, setValue, TEXT_MAX} from './note-props-model.mjs';
+import {FIT, FITS, SEASONS, colorCss, measureNames, parseMeasure, parsePrice, propNamed, shapeOf} from './note-wardrobe-model.mjs';
+
+export const ROWS_MAX = 500, GONE_MAX = 300, TITLE_MAX = 200;
+export const NAME = '이름', KIND = '종류', SEASON = '계절', COLOR_NOTE = '색 자세히';
+const MEASURES = Object.freeze([...new Set([...measureNames('상의'), ...measureNames('하의')])]);
+// 종류 폴더마다 칸이 따로인 것(종류가 바뀌면 칸 id가 달라진다).
+const PER_KIND = new Set([FIT, ...MEASURES]);
+const TEXTS = Object.freeze(['브랜드', '사이즈', '재질', '특이사항', COLOR_NOTE]);
+// 시트가 채우는 칸 가운데 옷장 폴더에 두는 것(핏·실측은 종류 폴더마다 따로 — note-wardrobe-model.mjs withMeasureProps).
+export const ROOT_PROPS = Object.freeze(['브랜드', '사이즈', '가격', '산 날', '색', '재질', ...SEASONS, '두께', '특이사항', COLOR_NOTE]);
+// 시트 제목 → 옷 칸 이름. 사진·그림·코드는 따로 읽는다.
+const HEADS = new Map([['카테고리', KIND], ['제품명', NAME], ...['브랜드', '색', COLOR_NOTE, '사이즈', FIT, SEASON, '재질', '두께', '가격', '산 날', ...MEASURES, '특이사항', '코드', '사진', '그림'].map(n => [n, n])]
+  .map(([k, v]) => [k.replace(/\s/g, ''), v]));
+const DRIVE_ID = /^[A-Za-z0-9_-]{10,128}$/, CODE = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,39}$/u;
+export const isFileId = v => typeof v === 'string' && DRIVE_ID.test(v);
+const clean = v => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+const cut = (v, n) => [...v].slice(0, n).join('').trim();
+export const codeKey = v => clean(v).toUpperCase();
+
+// ---------- 칸 글자 → 값(못 읽으면 undefined = 그 칸은 건드리지 않음) ----------
+export function parseSeasons(raw) {
+  const t = clean(raw).replace(/\s/g, '');
+  if (/사계절|사철|전계절/.test(t)) return SEASONS.join('·');
+  return SEASONS.filter(s => t.includes(s)).join('·') || undefined;
+}
+// 2026-03-05 · 2026.3.5 · 2026/3/5 · 2026년 3월 5일 · 시트 날짜 숫자(1899-12-30부터 센 날). 없는 날(2월 30일)은 버린다.
+export function parseDay(raw) {
+  const t = clean(raw), m = t.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*[일.]?$/);
+  let d = null;
+  if (m) { d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); if (d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return undefined; }
+  else if (/^\d{5}(\.\d+)?$/.test(t) && +t >= 20000 && +t < 80000) d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 864e5);
+  return d && d.getUTCFullYear() >= 1950 && d.getUTCFullYear() <= 2100 ? d.toISOString().slice(0, 10) : undefined;
+}
+// 엑셀이 55.5를 55.50000000000001로 적는 일이 있어 둘째 자리로 맞춘다.
+const decimal = raw => { const t = clean(raw).replace(/cm|㎝|\s/gi, ''); return /^\d+(\.\d+)?$/.test(t) ? String(Math.round(+t * 100) / 100) : t; };
+function parseCell(name, raw) {
+  const t = clean(raw); if (!t) return undefined;
+  if (name === SEASON) return parseSeasons(t);
+  if (name === '산 날') return parseDay(t);
+  if (name === '가격') return parsePrice(t.replace(/[₩￦]/g, '').replace(/\.0+$/, '')) ?? undefined;
+  if (MEASURES.includes(name)) return parseMeasure(decimal(t)) ?? undefined;
+  if (name === FIT) return FITS.includes(t) ? t : undefined;
+  if (name === KIND || name === '색' || name === '두께') return cut(t, 20);
+  return cut(t, name === NAME ? TITLE_MAX : TEXT_MAX);
+}
+// 사진·그림 칸: 드라이브 링크나 파일 id면 {id}, 파일 이름이면 {name}. 다른 주소는 읽지 않는다.
+export function parseFile(raw) {
+  const t = clean(raw); if (!t) return null;
+  if (/^https?:/i.test(t)) {
+    let u; try { u = new URL(t); } catch { return null; }
+    const id = /^(drive|docs)\.google\.com$/.test(u.hostname) ? u.pathname.match(/\/d\/([^/]+)/)?.[1] || u.searchParams.get('id') : null;
+    return isFileId(id) ? {id} : null;
+  }
+  return /\.[a-z0-9]{2,5}$/i.test(t) ? {name: t} : isFileId(t) && t.length >= 25 ? {id: t} : {name: t};
+}
+const bare = name => codeKey(String(name ?? '').replace(/\.[a-z0-9]{2,5}$/i, ''));
+
+// 시트 글자 줄들(첫 줄 = 제목) → {items:[{code, key, values, pic, photo}], noCode, twice, ready}. 제목은 이름으로만 찾는다(차례·빠진 열·모르는 열 상관없음).
+// pics = 그림 폴더 파일 [{id,name}]. 같은 코드 두 줄이면 먼저 나온 줄만 쓴다. ready = 코드 열이 있나.
+export function readItems(rows = [], pics = []) {
+  const cols = new Map();
+  (rows[0] || []).forEach((h, i) => { const name = HEADS.get(clean(h).replace(/[([（].*$/, '').replace(/\s/g, '')); if (name && !cols.has(name)) cols.set(name, i); });
+  const out = {items: [], noCode: 0, twice: 0, ready: cols.has('코드')};
+  if (!out.ready) return out;
+  const files = new Map(); for (const f of pics || []) if (isFileId(f?.id)) for (const k of [codeKey(f.name), bare(f.name)]) if (k && !files.has(k)) files.set(k, f.id);
+  const fileOf = ref => ref?.id || (ref?.name && (files.get(codeKey(ref.name)) || files.get(bare(ref.name)))) || null;
+  const seen = new Set();
+  for (const row of rows.slice(1, ROWS_MAX + 1)) {
+    const at = name => (cols.has(name) ? row?.[cols.get(name)] : ''), code = clean(at('코드')), key = codeKey(code);
+    if (!CODE.test(code)) { if ((row || []).some(v => clean(v))) out.noCode++; continue; }
+    if (seen.has(key)) { out.twice++; continue; }
+    seen.add(key);
+    const values = {};
+    for (const name of cols.keys()) { if (name === '코드' || name === '사진' || name === '그림') continue; const v = parseCell(name, at(name)); if (v !== undefined && v !== '') values[name] = v; }
+    out.items.push({code, key, values, pic: fileOf(parseFile(at('그림'))) || files.get(key) || null, photo: fileOf(parseFile(at('사진')))});
+  }
+  return out;
+}
+
+// ---------- 옷 노트에 적힌 이음 ----------
+export function sheetOf(note) {
+  const s = note?.metadata?.wardrobe?.sheet;
+  return s && typeof s === 'object' && !Array.isArray(s) && typeof s.code === 'string' && s.code ? s : null;
+}
+export const sheetFile = (note, which) => { const id = sheetOf(note)?.[which]; return isFileId(id) ? id : null; };
+
+// 시트 종류 낱말 → 종류 고르기 하나(kindChoices 값). 같은 이름 → 같은 모양(니트 = 상의) → 없으면 null.
+export function kindFor(word, choices = []) {
+  const t = clean(word); if (!t) return null;
+  const same = choices.find(c => c.name === t); if (same) return same;
+  const shape = shapeOf(t); if (shape === 'hanger') return null;
+  return choices.find(c => shapeOf(c.name) === shape) || null;
+}
+// 시트 색 낱말 → 그 옷장 색 칸의 항목 이름. 같은 이름 → 같은 색 계열(네이비 = 남색) → 없으면 undefined.
+export function colorName(prop, word) {
+  const options = prop?.options || [], t = clean(word), same = options.find(o => o.name === t); if (same) return same.name;
+  const css = colorCss(t); return css ? options.find(o => colorCss(o.name) === css)?.name : undefined;
+}
+const tight = v => String(v ?? '').replace(/\s/g, '');
+// 옷의 지금 값(칸 이름으로, 빈 값은 null). cloth = {title, props}, defs = 그 옷 폴더의 칸, kind = 종류 이름.
+function nowOf(name, {title, props}, defs, kind) {
+  if (name === NAME) return clean(title) || null;
+  if (name === KIND) return kind || null;
+  if (name === SEASON) return SEASONS.filter(s => props?.[propNamed(defs, s, 'check')?.id] === true).join('·') || null;
+  const p = propNamed(defs, name), v = p && props?.[p.id];
+  return v == null || v === '' ? null : p.type === 'select' ? optionOf(p, v)?.name ?? null : v;
+}
+// 시트 값을 그 옷장이 받는 값으로. 칸이 없거나 받지 못하는 낱말이면 undefined.
+function wantOf(name, v, defs) {
+  if (v === undefined || name === NAME || name === KIND) return v;
+  if (name === SEASON) { const got = v.split('·').filter(s => propNamed(defs, s, 'check')).join('·'); return got || undefined; }
+  const p = propNamed(defs, name); if (!p) return undefined;
+  if (p.type === 'select') return name === '색' ? colorName(p, v) : (p.options || []).find(o => tight(o.name) === tight(v))?.name;
+  const type = {number: 'number', text: 'string', date: 'string'}[p.type];
+  return typeof v === type ? v : undefined;
+}
+function put(props, name, value, defs) {
+  if (name === SEASON) return SEASONS.reduce((out, s) => { const p = propNamed(defs, s, 'check'); return p ? setValue(out, p.id, value && value.split('·').includes(s) ? true : null) : out; }, props);
+  const p = propNamed(defs, name); if (!p) return props;
+  return setValue(props, p.id, p.type === 'select' ? (p.options || []).find(o => o.name === value)?.id ?? null : value);
+}
+// 옷 한 벌에 시트 줄을 반영한 결과. note = 서버에서 막 읽은 옷(새 옷이면 null), from = {id, name, defs} 지금 종류 폴더, to = 시트 종류의 폴더(모르면 from).
+// 돌려줌 {title, props, kind(옮길 종류 폴더 또는 null), sheet, changed(눈에 보이는 바뀜이 있나), same(쓸 것이 하나도 없나)}.
+// 규칙: 빈 시트 칸·못 읽는 칸은 건드리지 않음 / 처음 잇는 칸은 비어 있을 때만 채움 / 그 뒤로는 지금 값이 마지막으로 가져온 값과 같을 때만 바꿈(다르면 사람이 수정한 것).
+export function mergeItem(note, item, from, to = null) {
+  const old = sheetOf(note), last = {...(old && codeKey(old.code) === item.key ? old.last : null)};
+  const base = {title: note?.title || '', props: note?.props || null}, word = note && from ? from.name : null;
+  const take = (name, want, now, moved = false) => {
+    if (want === undefined) return now;
+    const first = !Object.hasOwn(last, name) || (moved && now === null), free = first ? now === null : now === last[name];
+    last[name] = want;
+    return free ? want : now;
+  };
+  const kindNow = word || null, kindNext = to ? take(KIND, to.name, kindNow) : kindNow;
+  const place = to && kindNext === to.name && kindNext !== kindNow ? to : from || to, moving = !!note && place !== from;
+  const defs = place?.defs || [], oldDefs = from?.defs || defs;
+  // 사람이 앱에서 종류를 옮기면 핏·실측 칸이 새로 비어 있다 — 사람이 지운 것이 아니므로 다시 채운다.
+  const movedByHand = !!old && !!from && typeof old.at === 'string' && old.at !== from.id;
+  const title = take(NAME, item.values[NAME], nowOf(NAME, base, defs, null)) || (note ? base.title : cut([item.values['브랜드'], item.values[KIND]].filter(Boolean).join(' '), TITLE_MAX) || item.code);
+  let props = base.props;
+  for (const name of [SEASON, '색', '두께', '가격', '산 날', ...TEXTS, ...PER_KIND]) {
+    const now = nowOf(name, base, oldDefs, null), next = take(name, wantOf(name, item.values[name], defs), now, movedByHand && PER_KIND.has(name));
+    if (next !== now || (moving && next !== null && PER_KIND.has(name))) props = put(props, name, next, defs);
+  }
+  const keep = key => item[key] || (isFileId(old?.[key]) && old[key]) || null; // 그림이 잠깐 안 보여도 이음은 남는다
+  const pic = keep('pic'), photo = keep('photo');
+  const sheet = {code: item.code, last, ...(place?.id ? {at: place.id} : {}), ...(pic ? {pic} : {}), ...(photo ? {photo} : {})};
+  const changed = !note || title !== base.title || moving || !alike(props, base.props) || pic !== sheetFile(note, 'pic') || photo !== sheetFile(note, 'photo');
+  return {title, props, kind: moving ? place : null, sheet, changed, same: !changed && alike(sheet, old)};
+}
+// 열쇠 차례와 상관없이 같은 값인가(서버 jsonb는 열쇠 차례를 바꾼다).
+function alike(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return (a ?? null) === (b ?? null);
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every(k => Object.hasOwn(b, k) && alike(a[k], b[k]));
+}
+
+// ---------- 줄과 옷 잇기 ----------
+const plain = v => clean(v).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const nameKey = (name, brand) => { const n = plain(name), b = plain(brand); return b && n.startsWith(b) && n.length > b.length ? n.slice(b.length) : n; };
+function compare(item, cloth) {
+  const a = item.values, b = cloth.now, brand = [plain(a['브랜드']), plain(b['브랜드'])], size = [plain(a['사이즈']), plain(b['사이즈'])];
+  const color = [a['색'] && (colorCss(a['색']) || plain(a['색'])), b['색'] && (colorCss(b['색']) || plain(b['색']))];
+  const names = [nameKey(a[NAME], a['브랜드'] || b['브랜드']), nameKey(b[NAME], a['브랜드'] || b['브랜드'])];
+  const eq = ([x, y]) => !!x && x === y, clash = ([x, y]) => !!x && !!y && x !== y;
+  const words = v => new Set(clean(v).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1)), mine = words(a[NAME]);
+  const near = eq(names) || (names[0] && names[1] && (names[0].includes(names[1]) || names[1].includes(names[0]))) || [...words(b[NAME])].some(w => mine.has(w));
+  const shape = [a[KIND] ? shapeOf(a[KIND]) : 'hanger', b[KIND] ? shapeOf(b[KIND]) : 'hanger'], other = !shape.includes('hanger') && shape[0] !== shape[1];
+  const equal = [brand, size, color].filter(eq).length, clashes = [brand, size, color].filter(clash).length;
+  return {
+    sure: !other && eq(names) && !clashes && equal > 0,
+    maybe: !other && (near || (!clash(brand) && !clash(size) && (!clash(color) || eq(brand)))),
+    score: (eq(names) ? 8 : near ? 4 : 0) + equal * 2 - clashes,
+  };
+}
+// items = readItems().items, clothes = [{id, code(이어진 코드 또는 null), now:{이름·종류·브랜드·색·사이즈 글자}}], gone = 앱에서 삭제한 옷의 코드.
+// → {linked:[{item,id}] 코드로 이미 이어진 줄(처음 확실히 맞은 줄 포함), fresh:[item] 새 옷, ask:[{item, ids}] 사람이 고를 줄(맞을 것 같은 차례)}.
+// 확실히 = 이름이 같고, 브랜드·색·사이즈가 어긋나지 않으면서 하나 이상 같고, 양쪽 모두 상대가 하나뿐. 비슷한 옷이 하나라도 있으면 새로 만들지 않고 묻는다(같은 옷 두 벌 막기).
+export function planItems(items = [], clothes = [], gone = []) {
+  const byCode = new Map(); for (const c of clothes) if (c.code && !byCode.has(codeKey(c.code))) byCode.set(codeKey(c.code), c.id);
+  const dropped = new Set((gone || []).map(codeKey)), out = {linked: [], fresh: [], ask: []}, open = [];
+  for (const item of items) { if (byCode.has(item.key)) out.linked.push({item, id: byCode.get(item.key)}); else if (!dropped.has(item.key)) open.push(item); }
+  const free = clothes.filter(c => !c.code), hits = open.map(item => free.map(c => ({id: c.id, ...compare(item, c)})));
+  const times = new Map(); for (const row of hits) for (const h of row) if (h.sure) times.set(h.id, (times.get(h.id) || 0) + 1);
+  const taken = new Set(), left = [];
+  open.forEach((item, i) => {
+    const sure = hits[i].filter(h => h.sure);
+    if (sure.length === 1 && times.get(sure[0].id) === 1) { taken.add(sure[0].id); out.linked.push({item, id: sure[0].id}); } else left.push(i);
+  });
+  for (const i of left) {
+    const ids = hits[i].filter(h => h.maybe && !taken.has(h.id)).sort((a, b) => b.score - a.score).map(h => h.id);
+    if (ids.length) out.ask.push({item: open[i], ids}); else out.fresh.push(open[i]);
+  }
+  return out;
+}
+// 잇기에 쓰는 옷의 지금 값.
+export const clothNow = (note, defs, kind) => Object.fromEntries([NAME, KIND, '브랜드', '색', '사이즈'].map(n => [n, nowOf(n, note, defs, kind) ?? '']));
+
+// ---------- 연결 설정(옷장 폴더 보기 설정 table_view.wardrobe.source) ----------
+// {sheet, folder?, stamp?, gone?}. stamp = 마지막으로 끝까지 반영한 판, gone = 앱에서 삭제한 옷의 코드(시트에 줄이 남아 있어도 다시 만들지 않음).
+export function sourceOf(folder) {
+  const s = folder?.table_view?.wardrobe?.source;
+  if (!s || typeof s !== 'object' || !isFileId(s.sheet)) return null;
+  return {sheet: s.sheet, folder: isFileId(s.folder) ? s.folder : null, stamp: typeof s.stamp === 'string' ? s.stamp : '', gone: Array.isArray(s.gone) ? s.gone.filter(c => typeof c === 'string').slice(-GONE_MAX) : []};
+}
+export function sourceValue({sheet, folder = null, stamp = '', gone = []}) {
+  return {sheet, ...(folder ? {folder} : {}), ...(stamp ? {stamp} : {}), ...(gone.length ? {gone: [...new Set(gone.map(codeKey))].slice(-GONE_MAX)} : {})};
+}
+// 같은 옷장의 같은 코드는 늘 같은 노트 id — 두 기기가 함께 새 옷을 만들어도 하나만 남는다(둘째는 서버가 거절).
+export async function clothId(workspaceId, rootId, code) {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`wardrobe-sheet:${workspaceId}:${rootId}:${codeKey(code)}`)))].slice(0, 16);
+  h[6] = h[6] & 15 | 128; h[8] = h[8] & 63 | 128;
+  const x = h.map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
