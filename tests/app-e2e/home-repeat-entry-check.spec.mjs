@@ -224,3 +224,24 @@ test('1280: 창은 그대로인데 칸 폭만 바뀌어도 입력 칸이 이름 
   await expect.poll(async () => { const p = await place(page, 'w'); return p.mid >= p.l - 1 && p.mid <= p.r + 1; }).toBe(true);
   expect(f.errors).toEqual([]);
 });
+
+// HOME-오늘한장: '그날 일정' 칸을 다시 그려도(일정·할 일 값이 늦게 와서) 습관 줄은 떼었다 붙이지 않는다 — 떼면 넘친 칩 줄의 옆 밀림이 0으로 돌아가
+// 입력 칸만 예전 자리에 남는다(CI 글꼴처럼 칩 줄이 많이 넘칠 때 1280 끝 칩에서 칸이 이름 왼쪽에 남던 원인).
+test('1280: 일정 칸을 다시 그려도 습관 줄 밀림·입력 칸 자리 그대로', async ({ page }) => {
+  const f = await boot(page, 1280, 900, { tracks: ROW });
+  const host = page.locator('#journalRoot [data-journal-repeat]');
+  await host.evaluate(el => { el.style.maxWidth = '300px'; });
+  await chip(page, 'w').click();
+  await expect(line(page).locator('[data-repeat-field="w"]')).toBeVisible();
+  const before = await line(page).locator('[data-repeat-chips]').evaluate(el => el.scrollLeft);
+  expect(before).toBeGreaterThan(0);
+  const same = await host.evaluate(el => { window.__repeatHost = el; return true; });
+  expect(same).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('kptu:calendar-changed')));
+  await page.waitForLoadState('networkidle');
+  expect(await host.evaluate(el => el === window.__repeatHost && el.isConnected)).toBe(true);
+  expect(await line(page).locator('[data-repeat-chips]').evaluate(el => el.scrollLeft)).toBe(before);
+  const p = await place(page, 'w');
+  expect(p.mid).toBeGreaterThanOrEqual(p.l - 1); expect(p.mid).toBeLessThanOrEqual(p.r + 1);
+  expect(f.errors).toEqual([]);
+});
