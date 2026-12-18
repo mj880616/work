@@ -548,6 +548,33 @@ class WidgetSession(
         photoStatus(r.status) ?: PhotoWordsRules.Sent.Ok
     }
 
+    // ── DBSIZE125 PR-B: 숫자 묶음 드라이브 조각(Edge photo-looks-drive — 서버가 작업공간·드라이브 연결을 정함, 요청에 작업공간 id 없음) ──
+
+    /** 드라이브 조각 목록(같은 판). 결과와 답 글(받았을 때만). 드라이브 연결 없음은 Failed("http_409"). */
+    fun listPhotoLookParts(ver: String): Pair<PhotoWordsRules.Sent, String?> = photoGet(PhotoLooksRules.driveListUrl(ver))
+
+    /** 드라이브 조각 하나 받기. 없음은 Failed("http_404"), 사람이 고쳐 깨진 조각은 Failed("http_422"). */
+    fun getPhotoLookPart(ver: String, b: Long): Pair<PhotoWordsRules.Sent, String?> = photoGet(PhotoLooksRules.driveGetUrl(ver, b))
+
+    /** 드라이브 조각 하나 넣기(있으면 바꿔 쓰기). */
+    fun putPhotoLookPart(ver: String, b: Long, part: PhotoLooksRules.Store): PhotoWordsRules.Sent = photoCall { _, h ->
+        val r = send(WidgetRequest("POST", PhotoLooksRules.DRIVE_PUT_URL, HashMap(h).apply { put("Content-Type", "application/json") }, PhotoLooksRules.drivePutBody(ver, b, part)))
+        photoStatus(r.status) ?: PhotoWordsRules.Sent.Ok
+    }
+
+    private fun photoGet(url: String): Pair<PhotoWordsRules.Sent, String?> {
+        var out: String? = null
+        val sent = photoCall { _, h ->
+            val r = send(WidgetRequest("GET", url, h))
+            when (r.status) {
+                401 -> null
+                200 -> { out = r.body; PhotoWordsRules.Sent.Ok }
+                else -> PhotoWordsRules.Sent.Failed("http_" + r.status)
+            }
+        }
+        return sent to out
+    }
+
     private fun json(headers: Map<String, String>, prefer: String): Map<String, String> =
         HashMap(headers).apply {
             put("Content-Type", "application/json")
