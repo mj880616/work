@@ -208,7 +208,7 @@ export const PROP_TEMPLATES = [
     {name:'상태', type:'status', options:[['좋음', 3, 'doing'], ['보통', 8, 'doing'], ['나쁨', 2, 'doing'], ['쉼', 5, 'todo'], ['떠나보냄', 7, 'done']]},
     {name:'문제', type:'text'},
   ]},
-  // X1-2a 옷장 틀(설계 docs/design/wardrobe.md 2-1·4-4(4) 결정 28): 칸 15개. 실측 숫자 칸(결정 15)은 핏 셈과 함께 [내 몸] PR(X1-2c)이 더한다.
+  // 옷장 틀(설계 docs/design/wardrobe.md 2-1·4-4(4) 결정 28): 칸 15개. 실측 숫자 칸(결정 15)은 핏 셈과 함께 [내 몸] PR(X1-2c)이 더한다.
   {key:'wardrobe', name:'옷장', props:[
     {name:'브랜드', type:'text'},
     {name:'사이즈', type:'text'},
@@ -303,8 +303,8 @@ function tableWidthsRaw(view) { return Object.fromEntries(Object.entries(tableWi
 export function patchTableView(view, patch) {
   const base = view && typeof view === 'object' && !Array.isArray(view) ? view : {};
   const out = {};
-  // X1-2a: wardrobe = 옷장 보기 설정(note-wardrobe-model.mjs) — 표 설정을 고쳐도 지우지 않는다.
-  for (const k of ['cols', 'sort', 'filters', 'widths', 'cal_key', 'wardrobe']) if (k in base) out[k] = base[k];
+  // wardrobe = 옷장 설정(note-wardrobe-model.mjs), life = 생활에서 관리하는 폴더 표시(life-folders.mjs) — 표 설정을 고쳐도 지우지 않는다.
+  for (const k of ['cols', 'sort', 'filters', 'widths', 'cal_key', 'wardrobe', 'life']) if (k in base) out[k] = base[k];
   for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete out[k]; else out[k] = v; }
   return Object.keys(out).length ? out : null;
 }
