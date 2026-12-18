@@ -492,5 +492,22 @@ for(const width of [412,1280])test(`위임장 칸: 지부(가상지부)는 위�
  await expect(win.locator('[data-bg-mand-kind]')).toHaveCount(2);
  await openGroup(win,'files');
  await expect(win.locator('[data-bg-fk]')).toHaveCount(7);
+// DANGER125 · RC1-06: 교섭 건 ⋯ 메뉴 [삭제]는 경고색, 위 구분선은 직각 모서리 가는 선(공용 메뉴와 같은 모양). 밝은·어두운 모드, 폰·PC.
+for(const width of [412,1280])for(const scheme of ['light','dark'])test(`교섭 건 ⋯ 메뉴 [삭제]는 경고색이고 구분선은 직각이다 ${width}px ${scheme}`,async({page})=>{
+ await page.emulateMedia({colorScheme:scheme});
+ const {errors}=await fixture(page,{width});
+ await openOrg(page,'oa');
+ await page.locator('#wdBargain [data-bg-case="c1"] [data-bg-menu]').click();
+ await expect(page.locator('#bgRowMenu')).toBeVisible();
+ const r=await page.locator('#bgRowMenu').evaluate(box=>{
+  const probe=document.createElement('span');probe.style.color='var(--kptu-danger)';box.appendChild(probe);const danger=getComputedStyle(probe).color;probe.remove();
+  const b=box.querySelector('[data-bg-act="trash"]'),s=getComputedStyle(b),o=getComputedStyle(box.querySelector('[data-bg-act="open"]'));
+  return {danger,color:s.color,openColor:o.color,top:parseFloat(s.borderTopWidth),tl:s.borderTopLeftRadius,tr:s.borderTopRightRadius,shadow:s.boxShadow};
+ });
+ expect(r.color,'[삭제] 글자색 = 경고색').toBe(r.danger);
+ expect(r.openColor,'[열기]는 일반 글자색').not.toBe(r.danger);
+ expect(r.top,'위 구분선은 테두리 한 줄').toBeGreaterThan(0);
+ expect([r.tl,r.tr],'구분선 위 모서리는 직각').toEqual(['0px','0px']);
+ expect(r.shadow,'구분선을 안쪽 그림자로 그리지 않는다').toBe('none');
  expect(errors).toEqual([]);
 });
