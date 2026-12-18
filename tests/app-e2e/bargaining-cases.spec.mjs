@@ -492,6 +492,8 @@ for(const width of [412,1280])test(`위임장 칸: 지부(가상지부)는 위�
  await expect(win.locator('[data-bg-mand-kind]')).toHaveCount(2);
  await openGroup(win,'files');
  await expect(win.locator('[data-bg-fk]')).toHaveCount(7);
+ expect(errors).toEqual([]);
+});
 // DANGER125 · RC1-06: 교섭 건 ⋯ 메뉴 [삭제]는 경고색, 위 구분선은 직각 모서리 가는 선(공용 메뉴와 같은 모양). 밝은·어두운 모드, 폰·PC.
 for(const width of [412,1280])for(const scheme of ['light','dark'])test(`교섭 건 ⋯ 메뉴 [삭제]는 경고색이고 구분선은 직각이다 ${width}px ${scheme}`,async({page})=>{
  await page.emulateMedia({colorScheme:scheme});
