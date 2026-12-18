@@ -4,10 +4,12 @@ import {clickView} from './helpers/shell-navigation.mjs';
 // BARGAIN ②(요청 #4399): 조직 상세 '교섭' 칸(기록 바로 아래, 기능 bargaining 켠 작업공간만)과 교섭 건 한 건 창.
 // 서버는 가짜(저장 흐름만 확인). 이름은 모두 가짜(가상지부·가상공사·가상연맹). 시계는 2026-10-06 고정.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z',owner='home-test';
-const orgs=[{id:'oa',workspace_id:'w',name:'가상 가 지부',active:true,created_by:owner,updated_at:stamp},{id:'ob',workspace_id:'w',name:'가상 나 지부',active:true,created_by:owner,updated_at:stamp}];
+const orgs=[{id:'oa',workspace_id:'w',name:'가상 가 지부',active:true,created_by:owner,updated_at:stamp},{id:'ob',workspace_id:'w',name:'가상 나 지부',active:true,created_by:owner,updated_at:stamp},{id:'oc',workspace_id:'w',name:'A노조',active:true,created_by:owner,updated_at:stamp}];
 const LONG='임금 정액 인상과 직무급 도입 반대, 성과급 지급 기준 공개, 인력 충원, 휴게 공간 개선, 교대제 개편 협의체 구성, 안전 인력 확보와 외주화 중단, 복지 포인트 확대와 자녀 학자금 지원 기준 정비를 요구한다.'.repeat(3);
 function seedCases(){
  return [
+  {id:'cu',workspace_id:'w',organization_id:'oc',year:2026,kind:'wage',title:'2026 임금교섭',counterpart:'가상공사',status:'concluded',demand_sent_on:null,first_session_on:null,broke_off_on:null,strike_right_on:null,tentative_on:null,signed_on:'2026-01-05',valid_from:null,valid_to:null,demand_summary:null,employer_summary:null,agreed_summary:null,folder_id:null,deleted_at:null,created_at:'2026-01-01T00:00:00Z',
+   app_bargaining_mandates:[{id:'mu',case_id:'cu',kind:'conclude',serial:'2026-09',issued_on:'2026-09-01',recipient:'가상연맹',scope:'wage_only',scope_note:null,sort_order:0,created_at:'2026-09-01T00:00:00Z'}],app_bargaining_ratifications:[]},
   {id:'c1',workspace_id:'w',organization_id:'oa',year:2026,kind:'wage',title:'2026 임금교섭',counterpart:'가상공사',status:'bargaining',demand_sent_on:'2026-03-12',first_session_on:'2026-04-02',
    broke_off_on:null,strike_right_on:null,tentative_on:null,signed_on:null,valid_from:null,valid_to:null,demand_summary:LONG,employer_summary:'동결',agreed_summary:null,folder_id:null,deleted_at:null,created_at:'2026-03-01T00:00:00Z',
    app_bargaining_mandates:[{id:'m1',case_id:'c1',kind:'negotiate',serial:'2026-03',issued_on:'2026-03-02',recipient:'가상연맹',scope:'wage_collective',scope_note:null,sort_order:0,created_at:'2026-03-02T00:00:00Z'}],
@@ -453,5 +455,42 @@ for(const width of [412,1280])test(`교섭 건 ⋯ 메뉴 글자·줄 높이가 
  look=await menuLook(page,'#bgRowMenu');
  expect(look.got).toHaveLength(2);
  for(const g of look.got){expect(g.f).toBe(look.want.f);expect(g.h).toBe(Math.round(look.want.h))}
+ expect(errors).toEqual([]);
+});
+
+// 위임장: 노조(본조)는 칸 자체가 없고(안내문도 없음) 지부는 그대로. 저장된 위임장·그 날짜 경고는 노조 화면에서 안 보일 뿐 자료는 남는다.
+for(const width of [412,1280])test(`위임장 칸: 노조(A노조)는 없고 지부(가상지부)는 있다 ${width}px`,async({page})=>{
+ const {db,errors}=await fixture(page,{width});
+ await openOrg(page,'oc');
+ const sec=page.locator('#wdBargain');
+ await expect(sec.locator('[data-bg-case]')).toHaveCount(1);
+ await expect(sec.locator('.bg-row-warn')).toHaveCount(0);
+ await sec.locator('[data-bg-case]').click();
+ const win=page.locator('#bgModal');
+ await expect(win).toBeVisible();
+ await expect(win.locator('[data-bg-group="rounds"]')).toHaveCount(1);
+ await expect(win.locator('[data-bg-group="mandates"]')).toHaveCount(0);
+ await expect(win.locator('[data-bg-mand-kind]')).toHaveCount(0);
+ await expect(win.locator('[data-bg-warn]')).toHaveCount(0);
+ await openGroup(win,'files');
+ await expect(win.locator('[data-bg-fk]')).toHaveCount(5);
+ await expect(win.locator('[data-bg-fk="negotiate_mandate"],[data-bg-fk="conclude_mandate"]')).toHaveCount(0);
+ await expect(win).not.toContainText('위임장');
+ await noOverflow(page);
+ expect(db.cases.find(c=>c.id==='cu').app_bargaining_mandates).toHaveLength(1);
+ expect(db.deletes).toEqual([]);
+ expect(errors).toEqual([]);
+});
+for(const width of [412,1280])test(`위임장 칸: 지부(가상지부)는 위임장 칸·파일 줄 7개가 그대로 있다 ${width}px`,async({page})=>{
+ const {errors}=await fixture(page,{width});
+ await openOrg(page,'oa');
+ await page.locator('#wdBargain [data-bg-case]').first().click();
+ const win=page.locator('#bgModal');
+ await expect(win).toBeVisible();
+ await expect(win.locator('[data-bg-group="mandates"]')).toHaveCount(1);
+ await openGroup(win,'mandates');
+ await expect(win.locator('[data-bg-mand-kind]')).toHaveCount(2);
+ await openGroup(win,'files');
+ await expect(win.locator('[data-bg-fk]')).toHaveCount(7);
  expect(errors).toEqual([]);
 });

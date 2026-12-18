@@ -9,7 +9,7 @@ import {seoulParts, seoulDateKey} from './meeting-time.js';
 import {word} from './brand/brand.mjs';
 import {emptyHtml} from './wait-state.js';
 import {chevHtml, moreLabel} from './fold-chevron.mjs';
-import {KINDS, STATUSES, METHODS, RESULTS, MANDATE_KINDS, SCOPES, DATE_FIELDS, SUMMARY_FIELDS, TITLE_LIMIT, COUNTERPART_LIMIT, SUMMARY_LIMIT, SERIAL_LIMIT, RECIPIENT_LIMIT, SCOPE_NOTE_LIMIT,
+import {KINDS, STATUSES, METHODS, RESULTS, MANDATE_KINDS, needsMandate, visibleFiles, SCOPES, DATE_FIELDS, SUMMARY_FIELDS, TITLE_LIMIT, COUNTERPART_LIMIT, SUMMARY_LIMIT, SERIAL_LIMIT, RECIPIENT_LIMIT, SCOPE_NOTE_LIMIT,
   statusName, defaultTitle, sortCases, sortRounds, sortMandates, nextRoundNo, approvalRate, turnout, warnings, misorderedDates,
   basicGist, datesGist, roundsGist, mandatesGist, validGist, filesGist, expiryOf, expiriesByOrg, fieldProblem, periodProblem, countsProblem, ROUND_LIMIT} from './bargaining-model.mjs';
 import {FILE_SELECT, shapeFiles, filesInnerHtml, bindFileDrops, uploadFiles, pickFromLibrary, unlinkFile} from './bargaining-files.js';
@@ -55,10 +55,10 @@ const shortMd = d => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
 export const expiryText = e => (!e ? '' : e.kind === 'soon' ? word`단협 만료 ${shortMd(e.day)}` : word('단협 만료됨'));
 
 // ───────────── ① 조직 상세 '교섭' 칸 ─────────────
-let sec = null; // {host, orgId, workspaceId, canEdit, rt, state, retry}
-export function paintBargainSection({host, orgId, workspaceId, canEdit, rt, state, retry}) {
+let sec = null; // {host, orgId, orgName, workspaceId, canEdit, rt, state, retry}
+export function paintBargainSection({host, orgId, orgName, workspaceId, canEdit, rt, state, retry}) {
   if (!host) return;
-  sec = {host, orgId, workspaceId, canEdit, rt, state: state || {enabled: false, cases: []}, retry};
+  sec = {host, orgId, orgName: orgName || '', workspaceId, canEdit, rt, state: state || {enabled: false, cases: []}, retry};
   bindSection(host);
   paintSection();
 }
@@ -78,7 +78,7 @@ function paintSection() {
     + `<div class="bg-list" data-bg-list>${rows}</div>`;
 }
 function caseRowHtml(c, canEdit) {
-  const warn = warnings(c, c.mandates).length;
+  const warn = warnings(c, mandatesOf(c)).length;
   return `<div class="bg-row" data-bg-case="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.title)} 열기">`
     + `<span class="bg-row-t">${esc(c.title)}</span><span class="bg-row-m">${esc(c.counterpart || '')}</span><span class="bg-row-s">${esc(statusName(c.status))}</span>`
     + (warn ? '<span class="bg-row-warn" title="확인할 것이 있어요" aria-label="경고">!</span>' : '')
@@ -117,6 +117,9 @@ function rowMenu() {
     }});
   return menu;
 }
+// 노조 본조는 위임장이 해당 없음 — 화면·경고 계산에서 빼고(저장된 자료는 그대로), 지부·종류 모름은 그대로 쓴다.
+const mandateOn = () => needsMandate(sec?.orgName);
+const mandatesOf = c => mandateOn() ? c.mandates : [];
 const findCase = id => sec?.state.cases.find(c => c.id === id) || null;
 // structural: 줄이 늘거나 줄거나 고르기 단추가 바뀌면 창을 다시 그린다. 칸 글자만 바뀌면 칸은 그대로 두고 딸린 표시(요지·경고·찬성률·목록 줄)만 고친다 —
 // 다음 칸을 누르는 중에 창을 다시 그려 누른 칸이 사라지지 않게.
@@ -215,7 +218,7 @@ function paintWindow() {
   const title = document.querySelector('#bgTitle');
   if (title && document.activeElement !== title) title.value = c.title;
   if (title) title.readOnly = !can;
-  const warns = warnings(c, c.mandates), bad = misorderedDates(c);
+  const warns = warnings(c, mandatesOf(c)), bad = misorderedDates(c);
   const sums = SUMMARY_FIELDS.map(([k, n]) => `${lab(n, '', 'bg_' + k)}<div class="bg-sumc"><textarea id="bg_${k}" rows="1" data-bg-f="${k}" data-bg-sum maxlength="${SUMMARY_LIMIT}" placeholder="한 줄 요약"${dis}>${val(c[k])}</textarea>`
     + `<button type="button" class="row-act bg-more" data-bg-sum-more hidden>${moreLabel()}</button></div>`).join('');
   const dates = DATE_FIELDS.map(([k, n, sub]) => `${lab(n, sub, 'bg_' + k)}<input id="bg_${k}" type="date" data-bg-f="${k}" value="${val(c[k])}"${bad.has(k) ? ' class="bg-bad" aria-invalid="true"' : ''}${dis}>`).join('');
@@ -234,10 +237,10 @@ function paintWindow() {
       + `${lab('교섭 상대', '', 'bg_counterpart')}<input id="bg_counterpart" data-bg-f="counterpart" maxlength="${COUNTERPART_LIMIT}" value="${val(c.counterpart)}" placeholder="예) 가상공사"${dis}></div>`)
     + group('dates', '날짜', datesGist(c), `<div class="bg-fields">${dates}</div>`)
     + group('rounds', '인준투표', roundsGist(c.rounds), `<div class="bg-rounds">${rounds || emptyHtml()}${can && c.rounds.length < ROUND_LIMIT ? `<button type="button" class="row-act bg-link-btn" data-bg-round-add>+ ${nextRoundNo(c.rounds)}차 더하기</button>` : ''}</div>`)
-    + group('mandates', '위임장', mandatesGist(c.mandates), `<div class="bg-mands">${mands}</div>`)
+    + (mandateOn() ? group('mandates', '위임장', mandatesGist(c.mandates), `<div class="bg-mands">${mands}</div>`) : '')
     + group('valid', '유효기간', validGist(c), `<div class="bg-fields">${lab('시작일', '', 'bg_valid_from')}<input id="bg_valid_from" type="date" data-bg-f="valid_from" value="${val(c.valid_from)}"${dis}>`
       + `${lab('만료일', '', 'bg_valid_to')}<input id="bg_valid_to" type="date" data-bg-f="valid_to" value="${val(c.valid_to)}"${dis}></div>`)
-    + group('files', '파일', filesGist(c.files), filesInnerHtml(c, can, win.busy));
+    + group('files', '파일', filesGist(visibleFiles(c.files, sec?.orgName)), filesInnerHtml(c, can, win.busy, sec?.orgName));
   bindFileDrops(body, {canDrop: () => !!sec?.canEdit && !!win, onFiles: (kind, files) => { const x = win && findCase(win.id); if (x) void uploadFiles(fileCtx(x), x, kind, files); }});
   if (focusId) document.getElementById(focusId)?.focus({preventScroll: true});
   body.scrollTop = scroll;
@@ -247,9 +250,9 @@ function refreshWindow() {
   if (!win) return;
   const c = findCase(win.id), body = document.querySelector('#bgBody');
   if (!c || !body) return;
-  const gist = {basic: basicGist(c), dates: datesGist(c), rounds: roundsGist(c.rounds), mandates: mandatesGist(c.mandates), valid: validGist(c), files: filesGist(c.files)};
+  const gist = {basic: basicGist(c), dates: datesGist(c), rounds: roundsGist(c.rounds), mandates: mandatesGist(c.mandates), valid: validGist(c), files: filesGist(visibleFiles(c.files, sec?.orgName))};
   body.querySelectorAll('[data-bg-group]').forEach(d => { const g = d.querySelector('.bg-gist'); if (g) g.textContent = gist[d.dataset.bgGroup] ?? ''; });
-  const warns = warnings(c, c.mandates), box = body.querySelector('[data-bg-warn]');
+  const warns = warnings(c, mandatesOf(c)), box = body.querySelector('[data-bg-warn]');
   if (warns.length) {
     const html = warns.map(w => `<div>! ${esc(w.text)}</div>`).join('');
     if (box) box.innerHTML = html; else body.querySelector('[data-bg-msg]')?.insertAdjacentHTML('afterend', `<div class="bg-warn" role="status" data-bg-warn>${html}</div>`);

@@ -84,6 +84,7 @@ import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, 
   cleanTagName, sameTag, albumCards, albumForSources, folderPlaceLabels, odFolderPlace, phoneFolderPlace,
   validAlbumView, stepAlbumView, albumPeriod, ALBUM_VIEW_TEXT, gdriveFolderTree, folderCountText, GDRIVE_TOP} from './photos-model.mjs';
 import {notify, askConfirm, askChoice} from './small-notice.js';
+import {quickAct, freshRead} from './quick-act.js';
 import {viewPrefs, validValue} from './view-prefs.js';
 import {registerScreenFind, toolsBox, finderOf, screenFind, refreshScreenFind} from './screen-find.js';
 import {readDeviceSources, deviceSourcesPref} from './photo-sources-device.js';
@@ -3361,23 +3362,26 @@ async function renameFolder(id) {
   const name = cleanPhotoFolderName(raw);
   if (!name) return notify('폴더 이름을 확인해 주세요(1~200자, " * : < > ? / \\ | 없이).', {error:true});
   if (name === f.name) return;
-  busy = true;
-  try { await odFolderRename(rt, id, name); await loadTree(true); notify('이름을 바꿨어요'); }
-  catch (error) { folderFail(error, '이름을 바꾸지 못했어요'); }
-  finally { busy = false; if (tab === 'folders') renderFolders(); }
+  // 요청 3885번(바로 반영): 이름·위치는 화면부터 바꾸고 서버 저장은 뒤에서(공용 quick-act). 실패하면 원래대로 + '저장하지 못했어요 [다시 시도]'.
+  const was = f.name, node = () => photoFolderById(tree, id), paint = () => { if (tab === 'folders') renderFolders(); };
+  notify('이름을 바꿨어요');
+  const job = quickAct({key:`photo:folder:${id}:name`, apply:() => { const n = node(); if (n) n.name = name; paint(); }, revert:() => { const n = node(); if (n) n.name = was; paint(); },
+    send:() => odFolderRename(rt, id, name)});
+  // 서버에 들어간 뒤 나무를 다시 읽는다(줄 안에서 기다리면 같은 줄의 다음 뜻을 기다리게 되어 멈춘다).
+  void job.then(r => { if (r.ok && !r.superseded) void freshRead(() => loadTree(true)).then(paint); });
 }
 async function moveFolder(id, parentId) {
   const f = photoFolderById(tree, id); if (busy || !f || f.parent_id === parentId) return;
-  const from = f.parent_id;
-  busy = true;
-  try {
-    await odFolderMove(rt, id, parentId); await loadTree(true); openSet.add(parentId);
-    notify(`'${f.name}' 폴더를 옮겼어요`, {ms:UNDO_MS, label:`폴더 옮기기 '${f.name}'`, undo:async () => {
-      try { await odFolderMove(rt, id, from); await loadTree(true); if (tab === 'folders') renderFolders(); return {status:'restored'}; }
-      catch (error) { return {status:'failed', message:folderErrorText(error?.message) || `되돌리지 못했어요: ${odErrorText(error)}`}; }
-    }});
-  } catch (error) { folderFail(error, '폴더를 옮기지 못했어요'); }
-  finally { busy = false; if (tab === 'folders') renderFolders(); }
+  const from = f.parent_id, name = f.name, paint = () => { if (tab === 'folders') renderFolders(); };
+  const go = (to, undoing) => quickAct({key:`photo:folder:${id}:move`,
+    apply:() => { const n = photoFolderById(tree, id); if (n) n.parent_id = to; openSet.add(to); paint(); },
+    revert:() => { const n = photoFolderById(tree, id); if (n) n.parent_id = undoing ? parentId : from; paint(); },
+    send:() => odFolderMove(rt, id, to)}).then(r => { if (r.ok && !r.superseded) void freshRead(() => loadTree(true)).then(paint); return r; });
+  void go(parentId, false);
+  notify(`'${name}' 폴더를 옮겼어요`, {ms:UNDO_MS, label:`폴더 옮기기 '${name}'`, undo:async () => {
+    const r = await go(from, true);
+    return r.ok ? {status:'restored'} : {status:'failed', message:`되돌리지 못했어요: ${odErrorText(r.error)}`};
+  }});
 }
 async function deleteFolder(anchor, id) {
   const f = photoFolderById(tree, id); if (busy || !f || id === tree.top.id) return;
