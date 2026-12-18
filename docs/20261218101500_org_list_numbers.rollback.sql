@@ -1,5 +1,5 @@
 begin;
--- 20261217150000_org_list_numbers의 짝 되돌리기. SQL Editor 경로 전용(확장 규칙 migration이라 workflow rollback 모드 밖).
+-- 20261218101500_org_list_numbers의 짝 되돌리기. SQL Editor 경로 전용(확장 규칙 migration이라 workflow rollback 모드 밖).
 -- 하는 일: 조직 노트 거울 함수를 20261211030000 원문으로 되돌리고, 번호가 붙은 조직 노트 제목을 거울로 다시 맞춘 뒤(번호 없는 조직 이름),
 --   번호 맞추기 함수·도움 함수 둘·번호 칸·검사·기록 1행을 지운다.
 -- 그대로 두는 것: 이미 번호가 붙은 업무 자료 폴더 이름(드라이브 폴더 이름과 같게 유지 — 필요하면 사람이 고친다)·폴더 순서·노트 순서 값(metadata.order)·
@@ -10,7 +10,7 @@ lock table public.app_suborganizations, public.app_library_folders, public.app_n
 
 do $$
 begin
-  if (select count(*) from supabase_migrations.schema_migrations where version = '20261217150000' and name = 'org_list_numbers') <> 1 then
+  if (select count(*) from supabase_migrations.schema_migrations where version = '20261218101500' and name = 'org_list_numbers') <> 1 then
     raise exception 'ORG_LIST_NUMBERS_ROLLBACK_BLOCKED: migration record differs';
   end if;
 end
@@ -210,5 +210,5 @@ alter table public.app_suborganizations drop constraint app_suborganizations_lis
 alter table public.app_suborganizations drop column list_no;
 
 delete from supabase_migrations.schema_migrations
-  where version = '20261217150000' and name = 'org_list_numbers';
+  where version = '20261218101500' and name = 'org_list_numbers';
 commit;

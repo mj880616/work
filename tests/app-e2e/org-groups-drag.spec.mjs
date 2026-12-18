@@ -1,7 +1,7 @@
 import { appOrigin } from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
-// MULTI-다른담당자맞춤 ②(시안 PR 2522, 명진 11/13 'ㅇ'·'ㅇㅋ'): 조직 보고 화면에서 묶음 만들기(화면 ⋯)·손잡이 ⋮⋮ 끌기·묶음 ⋯ [이름 바꾸기][묶음 풀기].
-// 값은 화면 기억 org_order 하나(window.__orgOrderPrefs 대역). 두 계정: 막 가입한 다른 담당자(?orgs=none)와 명진(?orgs=order). 이름은 합성 값.
+// MULTI-다른담당자맞춤 ②(시안 PR 2522, 사용자 11/13 'ㅇ'·'ㅇㅋ'): 조직 보고 화면에서 묶음 만들기(화면 ⋯)·손잡이 ⋮⋮ 끌기·묶음 ⋯ [이름 바꾸기][묶음 풀기].
+// 값은 화면 기억 org_order 하나(window.__orgOrderPrefs 대역). 두 계정: 막 가입한 다른 담당자(?orgs=none)와 사용자(?orgs=order). 이름은 합성 값.
 const base=`${appOrigin}/tests/app-e2e/suborganization-filters-canonical-fixture.html`;
 const SHOTS=process.env.S61_39_SHOTS;
 const rowOf=(page,name)=>page.locator('#soOrganizationList .so-row').filter({has:page.locator('.kptu-list-name',{hasText:new RegExp(`^${name}$`)})});

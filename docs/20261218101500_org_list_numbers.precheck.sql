@@ -10,7 +10,7 @@
 -- expect: library folders paired with organizations = 기록
 -- expect: org notes = 기록
 -- expect: four tables grants policies triggers hash = 기록
-select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217150000') then '예' else '아니오' end as value
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261218101500') then '예' else '아니오' end as value
 union all select 'previous steps applied',case when (select count(*) from supabase_migrations.schema_migrations where (version='20261211030000' and name='record_notes_top_blank') or (version='20261211000000' and name='note_folder_note_sort') or (version='20261124160000' and name='library_org_folder'))=3 then '예' else '아니오' end
 union all select 'list_no column and new functions absent',case when not exists(select 1 from pg_attribute where attrelid=to_regclass('public.app_suborganizations') and attname='list_no' and not attisdropped) and to_regprocedure('public.app_org_numbers_apply(uuid,uuid[],jsonb)') is null and to_regprocedure('private.app_org_number_strip(text)') is null and to_regprocedure('private.app_org_numbered_name(integer,text,integer)') is null then '예' else '아니오' end
 union all select 'owner check and note sync functions present',case when exists(select 1 from pg_proc where oid=to_regprocedure('private.app_is_workspace_owner(uuid)') and prosecdef) and exists(select 1 from pg_proc where oid=to_regprocedure('private.app_record_note_sync(text,uuid)') and prosecdef) then '예' else '아니오' end

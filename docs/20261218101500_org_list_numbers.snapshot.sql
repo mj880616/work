@@ -11,5 +11,5 @@ union all select 'policy',p.polrelid::regclass::text||'.'||p.polname::text,p.pol
   from pg_policy p where p.polrelid in (to_regclass('public.app_suborganizations'),to_regclass('public.app_library_folders'),to_regclass('public.app_notes'),to_regclass('public.app_note_folders'))
 union all select 'trigger',t.tgrelid::regclass::text||'.'||t.tgname::text,t.tgenabled::text||':'||t.tgfoid::regproc::text
   from pg_trigger t where t.tgrelid in (to_regclass('public.app_suborganizations'),to_regclass('public.app_library_folders'),to_regclass('public.app_notes'),to_regclass('public.app_note_folders')) and not t.tgisinternal
-union all select 'history',version,name from supabase_migrations.schema_migrations where version in('20261211030000','20261211000000','20261124160000','20261217150000')
+union all select 'history',version,name from supabase_migrations.schema_migrations where version in('20261211030000','20261211000000','20261124160000','20261218101500')
 order by 1,2;

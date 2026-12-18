@@ -30,14 +30,14 @@ begin;
 -- 안 하는 것: 정책·표 권한·RLS·트리거 변경, anon·PUBLIC 권한, 다른 작업공간 행, rtw_* 객체, 기존 행 내용 변경(적용 자체는 아무 이름도 바꾸지 않는다 —
 --   첫 번호는 주인이 앱을 열 때 화면이 이 함수를 불러 붙인다).
 -- 앞 단계: 20261211030000_record_notes_top_blank(조직 노트 함수 원문 해시 확인), 20261211000000_note_folder_note_sort, 20261124160000_library_org_folder.
--- 짝: docs/20261217150000_org_list_numbers.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261218101500_org_list_numbers.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '120s';
 lock table public.app_suborganizations, public.app_library_folders, public.app_notes, public.app_note_folders in share row exclusive mode;
 
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217150000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261218101500')
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261211030000' and name = 'record_notes_top_blank') <> 1
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261211000000' and name = 'note_folder_note_sort') <> 1
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261124160000' and name = 'library_org_folder') <> 1
@@ -412,5 +412,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261217150000', 'org_list_numbers', array['ORN1: app_suborganizations adds nullable integer list_no (check 1-999); private helpers app_org_number_strip(text) and app_org_numbered_name(integer,text,integer) (no execute for API roles); private.app_record_note_org_apply(uuid) recreated from 20261211030000 with the org note title prefixed by the list number; SECURITY DEFINER function app_org_numbers_apply(uuid,uuid[],jsonb) (empty search_path, authenticated execute only, owner of that workspace only, numbers live organizations of that workspace in the given order, renames only the number part of folders paired by organization_id and their sibling order, resyncs org notes through app_record_note_sync, sets org note metadata.order and an unset org_root note_sort to manual; returns counts only); no policy, table grant, trigger or RLS change; no existing row changed']);
+values ('20261218101500', 'org_list_numbers', array['ORN1: app_suborganizations adds nullable integer list_no (check 1-999); private helpers app_org_number_strip(text) and app_org_numbered_name(integer,text,integer) (no execute for API roles); private.app_record_note_org_apply(uuid) recreated from 20261211030000 with the org note title prefixed by the list number; SECURITY DEFINER function app_org_numbers_apply(uuid,uuid[],jsonb) (empty search_path, authenticated execute only, owner of that workspace only, numbers live organizations of that workspace in the given order, renames only the number part of folders paired by organization_id and their sibling order, resyncs org notes through app_record_note_sync, sets org note metadata.order and an unset org_root note_sort to manual; returns counts only); no policy, table grant, trigger or RLS change; no existing row changed']);
 commit;

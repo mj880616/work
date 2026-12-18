@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase, Google or production credentials. All data synthetic('A 조직'·'가상 폴더').
-// ORN1: 20261217150000_org_list_numbers — 조직 관리 순서대로 조직 폴더(자료실 폴더 중 담당조직 짝)·조직 노트 이름 앞 '01. ' 번호,
+// ORN1: 20261218101500_org_list_numbers — 조직 관리 순서대로 조직 폴더(자료실 폴더 중 담당조직 짝)·조직 노트 이름 앞 '01. ' 번호,
 //   순서를 바꾸거나 조직을 더하거나 지우거나 이름을 바꾸면 따라간다. 사람이 고친 폴더 이름은 번호만 맞춘다. 짝 없는 폴더는 그대로·맨 뒤.
 //   다른 작업공간은 건드리지 않는다. 첫 시험은 고치기 전(함수 없음·번호 없음)을 본다.
 import test from 'node:test';
@@ -14,7 +14,7 @@ import pg from 'pg';
 import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B,ORG_A,ORG_B,PROJECT_A,PROJECT_A2} from './basket4-fixture.mjs';
 import {prepareMigration,checkSQL} from '../../scripts/ops/db-migration-plan.mjs';
-const MIG={version:'20261217150000',name:'org_list_numbers'};
+const MIG={version:'20261218101500',name:'org_list_numbers'};
 const stemOf=m=>m.version+'_'+m.name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
