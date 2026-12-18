@@ -663,7 +663,9 @@ export function parseLedgerAuto(text: string | null, packed: PackedAuto[], prior
 // 노트·업데이트에는 바깥 글을 붙여 넣기도 하므로 근거 문장에 상대와 우리가 함께 나올 때만 받는다. 기한이 이미 지난 것은 보내지 않는다.
 function parseOurTasks(list: unknown[], byRef: Map<string, PackedAuto>, today: string, known: OurKnown[], tally: (k: string) => void): OurTask[] {
   const out: OurTask[] = [];
-  const have = new Set(known.map((t) => normalizeTitle(t.title)));
+  // 이미 보낸 같은 이름의 일은 또 보내지 않는다. 둘 다 기한이 있고 서로 다르면 새 회차일 수 있어 보낸다(열린 할 일이 있으면 앱이 잇기만 한다).
+  const sentDue = new Map<string, (string | null)[]>(), have = new Set<string>();
+  for (const t of known) { const k = normalizeTitle(t.title); sentDue.set(k, [...(sentDue.get(k) ?? []), t.due_on]); }
   for (const entry of list) {
     const e = entry as Record<string, unknown> | null;
     const shape = e && typeof e === "object" && !Array.isArray(e) && Object.keys(e).sort().join(",") === "counterparty,due_on,quote,source,title" && Object.values(e).every((v) => typeof v === "string");
@@ -675,7 +677,7 @@ function parseOurTasks(list: unknown[], byRef: Map<string, PackedAuto>, today: s
       || (["note", "basket"].includes(source.kind) && !quoteHasBoth(quote, party))) { tally("tasks_refused"); continue; }
     if (due && due < today) { tally("tasks_past"); continue; }
     const k = normalizeTitle(title);
-    if (!k || have.has(k)) { tally("tasks_known"); continue; }
+    if (!k || have.has(k) || (sentDue.get(k) ?? []).some((d) => !d || !due || d === due)) { tally("tasks_known"); continue; }
     have.add(k);
     out.push({ title, counterparty: party, due_on: due, quote, source });
   }

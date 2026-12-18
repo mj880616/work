@@ -169,6 +169,7 @@ test('우리 쪽 약속: 원장이 아니라 할 일로. 통화·바깥 글·상
   assert.deepEqual(tasks('work',text,[t({due_on:'2026-12-01'})]),[],'지난 기한');
   assert.deepEqual(tasks('work',text,[t({counterparty:''})]),[]);
   assert.deepEqual(tasks('meeting',text,[t()],{},{our:[{title:'가상회사에 의견서 보내기!',counterparty:null,due_on:null}]}),[],'업무일지에서 이미 보낸 것을 회의 보고에서 또 만들지 않음');
+  assert.equal(tasks('work',text,[t()],{},{our:[{title:'가상회사에 의견서 보내기',counterparty:null,due_on:'2026-11-22'}]}).length,1,'기한이 다르면 새 회차');
 });
 
 test('옛 답 모양·옛 DB 함수와도 돈다: 새 칸은 빠지고 고치기는 근거 추가로 낮아진다',()=>{
