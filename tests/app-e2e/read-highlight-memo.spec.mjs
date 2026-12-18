@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 // V89-HL2 읽기 형광펜·메모 ①(사용자 결정 2026-12-08, 결정 G, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가).
 // 실제 앱 CSS로 띄운 읽을 거리 글에서:
 //  ① 폰 412(손가락 기기): 글을 고르면 뜨는 줄 = 한 줄 [형광펜 여덟 색][메모][⋯], 폭 380px 안. [밑줄 저장]·✕·'선택한 글' 글자는 없다.
@@ -75,7 +75,7 @@ async function openArticle(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside');
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click();
+  } else await clickView(page, 'outside');
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await root(page).locator(`[data-os-list] [data-nw-key="outside:${KO}"] .now-open`).click();

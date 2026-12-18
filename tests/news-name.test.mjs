@@ -35,12 +35,13 @@ test("화면 글자에 'Now'가 남지 않았다(업데이트 기록 폴더 제�
 // S68-34(11/23 명진 'News -> 읽을 거리 / 읽을 거리 -> 저장한 글'): 메뉴·제목·찾기 칸 등 화면 글자의 이름이 '읽을 거리'. id·주소(?view=news)·기능 키 outside는 그대로.
 test("화면 이름은 '읽을 거리'(라우터 outside·기능 키 outside 그대로) · 옛 읽을 거리 화면(reading)은 '저장한 글' — 둘 다 [읽기] 칸 안 하위 줄", () => {
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 메뉴 칸은 [읽기] 하나(id read), 그 아래 하위 줄 [읽을 거리][저장한 글][아스날].
-  const read = MENU_ITEMS.find(m => m.id === 'read');
-  assert.equal(read?.label, '읽기');
+  // MENU125(2026-12-17 사용자 결정 "읽기는 노트 안으로"): 옛 [읽기] 칸은 [노트] 칸(id note) 안으로 들어왔다 — 하위 줄·화면 이름은 그대로.
+  const read = MENU_ITEMS.find(m => m.id === 'note');
+  assert.equal(read?.label, '노트');
   assert.deepEqual(read.sub.map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   const html = readFileSync(join(APP, 'index.html'), 'utf8');
   // RLN1(2026-12-10 사용자 결정, 요청 4014): 왼쪽 하위 줄은 아래 막대와 같은 [읽을 거리 · 저장한 글 · 밑줄 · 메모](추천·아스날은 '읽을 거리' 줄이 맡는 화면).
-  assert.match(html, /data-read-bar-item="feed" data-nav-views="outside recs arsenal" data-nav-entry="outside" href="\.\/\?view=outside">읽을 거리</);
+  assert.match(html, /data-read-bar-item="feed" data-nav-views="outside recs arsenal" href="\.\/\?view=outside">읽을 거리</);
   assert.match(html, /data-read-bar-item="saved" data-nav-views="reading" href="\.\/\?view=reading">저장한 글</);
   const top = readFileSync(join(APP, 'topbar-actions.js'), 'utf8');
   assert.equal((top.match(/outside:'읽을 거리'/g) || []).length, 2, '폰 머리줄·위쪽 줄 화면 이름');

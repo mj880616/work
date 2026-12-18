@@ -91,6 +91,7 @@ export const SCREEN_SPECS = [
   [/^app\/photos?[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']],
   [/^app\/brief-[^/]+\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 브리핑 룸
   [/^app\/reading[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 저장한 글
+  [/^app\/life[^/]*\.(m?js|css)$/, ['life-tab.spec.mjs']], // LIFE-L1: [생활] 화면 틀·습관 칸
   [/^app\/(outside-statements|news-clipping)[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 읽을 거리
   [/^app\/recs[^/]*\.(m?js|css)$/, ['reading-recommend.spec.mjs']], // 읽기 › 추천(READ-추천 ③)
   [/^app\/google-tasks[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 할 일
@@ -109,6 +110,7 @@ export const SPEC_WEIGHT = new Map([['width-layout.spec.mjs', 48]]);
 // 고쳐도 기준표 시험을 돌린다(모양 파일은 화면 파일이 import로 부르지 않아 위 표·부르는 관계로는 찾지 못한다).
 export const SCREEN_VIEWS = new Map([
   ['standard-interactions.spec.mjs', ['basket', 'library', 'files', 'photos', 'brief', 'reading', 'outside', 'tasks']],
+  ['life-tab.spec.mjs', ['habits', 'wardrobe', 'plants']],
 ]);
 // app/view-loader.js의 routeStyles 표에서 화면 이름 → 그 화면 모양 파일들.
 export function routeStylesOf(text = '') {
