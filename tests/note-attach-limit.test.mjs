@@ -2,7 +2,7 @@
 // DB 검사의 실제 동작(21·80개 허용, 1000 넘으면 거절, 되돌리기 막이)은 tests/auth-handoff/note-attach-limit-db.test.mjs가 PostgreSQL에서 지킨다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {NOTE_PHOTOS_MAX} from '../app/note-doc.mjs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const stem = '20261206010000_note_attach_limit_high';
@@ -64,4 +64,15 @@ test('Claude 연결 첨부(mcp_claude_attach)의 20개 검사는 이번 범위 �
   const sql = read('supabase/migrations/20261128120000_mcp_claude_attach.sql');
   assert.equal((sql.match(/jsonb_array_length\(v_note\.attachments\) >= 20/g) || []).length, 2);
   assert.match(read('supabase/functions/mcp-read/core.mjs'), /20개까지/);
+});
+
+test('서버가 첨부 한 줄에 넣는 칸은 모두 최신 DB 검사가 아는 칸이다(요청 #4724 — 모르는 칸이면 사진 저장 전체가 거절된다)', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const last = readdirSync(dir).filter(f => f.endsWith('.sql')).sort().filter(f => /add constraint app_notes_attachments_check check/.test(readFileSync(new URL(f, dir), 'utf8'))).at(-1);
+  const check = code(read('supabase/migrations/' + last)), keys = check.match(/'\$\[\*\]\.keyvalue\(\) \? \(([\s\S]*?)\)'\)/)[1];
+  const known = new Set([...keys.matchAll(/@\.key != "(\w+)"/g)].map(m => m[1]));
+  const pushed = read('supabase/functions/basket-files/handler.ts').match(/attachments\.push\(\{([\s\S]*?)\n\s*\}\);/)[1];
+  const sent = [...pushed.matchAll(/(?:^|[\s{,])([a-z_]+):/g)].map(m => m[1]);
+  assert.ok(sent.includes('drive_file_id') && sent.includes('taken_at'), sent.join());
+  for (const key of sent) assert.ok(known.has(key), `${key} 칸을 DB 검사가 모름(${last})`);
 });
