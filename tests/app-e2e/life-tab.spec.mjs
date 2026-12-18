@@ -30,7 +30,7 @@ async function swipe(page, dx) {
 test('폰 412: 하단바 9칸([생활]은 일정 뒤), 글자 안 잘림·가로 넘침 없음, 생활 칸이 눌린 칸', async ({ page }) => {
   const { errors } = await open(page, 412, 860);
   const bar = page.locator('#appView .mobile-tabs');
-  await expect(bar.locator('button span')).toHaveText(['홈', '노트', '일정', '생활', '파일', '사진', '읽기', '조직·사업', '메뉴']);
+  await expect(bar.locator('button span')).toHaveText(['홈', '노트', '일정', '생활', '파일', '조직·사업', '메뉴']);
   const m = await bar.evaluate(el => ({ clipped: [...el.querySelectorAll('button span')].filter(s => s.scrollWidth > s.clientWidth).map(s => s.textContent), over: document.documentElement.scrollWidth - innerWidth, w: [...el.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().width)) }));
   expect(m.clipped).toEqual([]); expect(m.over).toBeLessThanOrEqual(0);
   await expect(bar.locator('button[data-menu-id="life"]')).toHaveAttribute('aria-current', /page|true/);
@@ -45,6 +45,8 @@ test('폰 412: 생활 칸 열기 → [습관|옷장|식물] 하위 탭이 하단
   await expect(tabs.locator('button')).toHaveText(['습관', '옷장', '식물']);
   const geo = await page.evaluate(() => { const s = document.querySelector('#habitsView > [data-menu-sub-tabs]').getBoundingClientRect(), b = document.querySelector('#appView .mobile-tabs').getBoundingClientRect(); return { gap: b.top - s.bottom, over: document.documentElement.scrollWidth - innerWidth }; });
   expect(geo.gap).toBeGreaterThanOrEqual(-1); expect(geo.gap).toBeLessThan(40); expect(geo.over).toBeLessThanOrEqual(0);
+  // 이 줄 몫(--kptu-switch-dock)을 화면 아래에 고정된 다른 것(알림·올리기 줄 등)이 비워 둔다 — [파일] 칸과 같은 규칙.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--kptu-switch-dock').trim())).toBe('44px');
   // 홈 시트와 같은 카드 renderer: 카드 둘, 같은 머리 글자
   const cards = page.locator('#habitsView [data-repeat-card-item]');
   await expect(cards).toHaveCount(2);

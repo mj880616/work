@@ -5,6 +5,7 @@ import {openHome,OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 // [메뉴] 창에는 메뉴 줄·구분선이 없다(계정 줄 내 프로필·설정·업데이트·잠금만 — MENU-폰막대②, 로그아웃 없음). 옛 FBB1(펼친 폴드만 +2칸)·FBB2(빈 묶음)를 대신한다.
 // 화면을 열 때 한 번에 최종 칸 수이고, 접기·펼치기(폭 바꾸기)에도 칸이 바뀌지 않는다. 761px~는 PC 틀이라 하단바가 없다.
 const USER={bar:['home','note','calendar','team','photos'],rest:['read','files','bottom']};
+// MENU125(2026-12-17 사용자 결정): 메뉴는 6칸 — 저장값의 옛 사진 칸은 [파일], 옛 읽기 칸은 [노트]로 읽는다(위 USER도 그 옛 모양 그대로 둔다).
 const barIds=page=>page.locator('#appView .mobile-tabs > button').evaluateAll(list=>list.map(el=>el.id==='mobileMenuTab'?'menu':el.dataset.menuId||el.dataset.basketKindNav||el.dataset.view));
 // 앱 화면이 공개된(kptu-shell-ready) 뒤 하단바가 보이는 동안 본 칸 수를 모두 적는다(처음 보일 때부터 — 나중에 칸 수가 바뀌는 깜박임이 있으면 둘 이상).
 const watchCounts=page=>page.addInitScript(()=>{
@@ -29,15 +30,15 @@ async function closeSheet(page){await page.goBack();await expect(page.locator('#
 const labelsFit=page=>page.locator('#appView .mobile-tabs > button > span').evaluateAll(list=>list.map(s=>{const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.3;return {t:s.textContent,ok:s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().height<=lh*1.5};}).filter(x=>!x.ok).map(x=>x.t));
 
 for(const width of [412,700,760]){
-  test(`MENU-폰막대 ${width}px: 하단바 = 모든 메뉴(사용자 순서) + 메뉴 9칸, 처음부터 9칸, 이름 한 줄, [메뉴] 창은 계정 줄 넷(로그아웃 없음)`,async({page})=>{
+  test(`MENU-폰막대 ${width}px: 하단바 = 모든 메뉴(사용자 순서) + 메뉴 7칸, 처음부터 7칸, 이름 한 줄, [메뉴] 창은 계정 줄 넷(로그아웃 없음)`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:width<600?844:820});
     await watchCounts(page);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:USER});
-    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','photos','read','files','life','menu']); // LIFE-L1: 저장값에 없던 [생활]은 위 메뉴 끝
-    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([9]);
-    expect(await page.locator('#appView .mobile-tabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(9);
+    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','files','life','menu']); // LIFE-L1: 저장값에 없던 [생활]은 위 메뉴 끝
+    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([7]);
+    expect(await page.locator('#appView .mobile-tabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(7);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect(await labelsFit(page)).toEqual([]);
     await openSheet(page);
@@ -51,13 +52,15 @@ for(const width of [412,700,760]){
 }
 
 for(const width of [412,700]){
-  test(`MENU-폰막대 ${width}px · 저장값 없는 기본 구성: 처음 모양 그대로 9칸(읽기·조직·사업 포함), 칸 수 안 바뀜`,async({page})=>{
+  test(`MENU-폰막대 ${width}px · 저장값 없는 기본 구성: 처음 모양 그대로 7칸(6칸 + 메뉴), 칸 수 안 바뀜`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:820});
     await watchCounts(page);
     await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:null});
-    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','life','files','photos','read','team','menu']);
-    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([9]);
+    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','life','files','team','menu']);
+    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([7]);
+    // 처음 모양(index.html)은 다시 그리지 않으므로 CSS 기본 칸 수가 단추 수와 같아야 한다 — 다르면 [메뉴]가 둘째 줄로 밀리거나 오른쪽이 빈다.
+    expect(await page.locator('#appView .mobile-tabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(7);
     expect(await labelsFit(page)).toEqual([]);
   });
 }
@@ -65,8 +68,8 @@ for(const width of [412,700]){
 test('MENU-폰막대 412px: 숨긴 메뉴는 하단바에 없고, 아래 붙는 메뉴는 하단바 끝',async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width:412,height:844});
-  await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:{bar:['home','note','calendar','files'],rest:['read','bottom','team','hidden','photos']}});
-  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','files','read','life','team','menu']);
+  await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:{bar:['home','note','calendar','files'],rest:['bottom','team','hidden','life']}});
+  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','files','team','menu']);
   await openSheet(page);
   expect(await sheetShape(page)).toEqual({nav:false,sep:false,rows:['내 프로필','설정','업데이트','잠금'],logout:0});
   await closeSheet(page);
@@ -76,16 +79,16 @@ test('MENU-폰막대 접기·펼치기(412 → 700 → 412): 칸이 바뀌지 �
   test.setTimeout(90000);
   await page.setViewportSize({width:412,height:844});
   await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:USER});
-  const all=['home','note','calendar','team','photos','read','files','life','menu'];
+  const all=['home','note','calendar','team','files','life','menu'];
   await expect.poll(()=>barIds(page)).toEqual(all);
-  await page.locator('#appView .mobile-tabs [data-menu-id="read"]').click();
-  await expect(page.locator('#appView .mobile-tabs [data-menu-id="read"]')).toHaveAttribute('aria-current','page');
+  await page.locator('#appView .mobile-tabs [data-menu-id="files"]').click();
+  await expect(page.locator('#appView .mobile-tabs [data-menu-id="files"]')).toHaveAttribute('aria-current','page');
   await page.setViewportSize({width:700,height:820});
   await expect.poll(()=>barIds(page)).toEqual(all);
   await page.setViewportSize({width:412,height:844});
   await expect.poll(()=>barIds(page)).toEqual(all);
-  await expect(page.locator('#appView .mobile-tabs [data-menu-id="read"]')).toHaveAttribute('aria-current','page');
-  expect(await page.evaluate(()=>window.KPTUMenuLayout.current().bar)).toEqual(['home','note','calendar','team','photos']);
+  await expect(page.locator('#appView .mobile-tabs [data-menu-id="files"]')).toHaveAttribute('aria-current','page');
+  expect(await page.evaluate(()=>window.KPTUMenuLayout.current().bar)).toEqual(['home','note','calendar','team','files']); // 옛 사진 자리 = [파일]
 });
 
 for(const width of [412,700]){

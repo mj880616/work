@@ -188,6 +188,7 @@ async function openInfoMany(page) {
   await expect(cell).toBeVisible();
   const off = page.locator('#photosRoot [data-photos-sel-off]');
   if (await off.isVisible()) await off.click();
+  await cell.evaluate(el => el.scrollIntoView({ block: 'center' })); // MENU125: 폰은 하단바 위에 [파일] 하위 탭 줄이 있어 맨 아래 칸은 굴려 올린 뒤 누른다
   const b = await cell.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
   await expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText('1개 선택됨');

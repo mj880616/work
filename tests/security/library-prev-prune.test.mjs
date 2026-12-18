@@ -276,7 +276,7 @@ function keepHarness({ doc: d, role = 'owner', readError = null, updateError = n
   const rows = [structuredClone(d)], updates = [];
   const documents = () => {
     const b = { _f: [], _patch: null, select() { return b; }, eq(k, v) { b._f.push([k, v]); return b; }, is(k, v) { b._f.push([k, v === null ? null : v]); return b; }, update(p) { b._patch = p; return b; },
-      maybeSingle: async () => readError ? { data: null, error: readError } : { data: structuredClone(rows.find(r => b._f.every(([k, v]) => r[k] === v)) || null), error: null },
+      maybeSingle: async () => readError ? { data: null, error: readError } : { data: structuredClone(rows.find(r => b._f.every(([k, v]) => v === null ? r[k] == null : r[k] === v)) || null), error: null },
       then(res, rej) { return Promise.resolve((() => {
         if (updateError) return { data: null, error: updateError };
         if (race) rows[0].updated_at = 'changed';

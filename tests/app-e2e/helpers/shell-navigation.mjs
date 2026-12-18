@@ -28,6 +28,24 @@ export async function openSettings(page){
 }
 /** 설정 화면을 열고 그 줄(선택자)을 누른다. */
 export async function clickSettingsRow(page,selector){const view=await openSettings(page);const row=view.locator(selector);await row.click();return row}
+// MENU125: 폰에서 하단바 [노트] 칸을 누르고 그 안 읽기 화면으로 가는 길(읽기 화면에 있다가 눌러도 노트를 거쳐 새로 들어간다).
+async function openReadFromNote(page,view){
+  // 이미 노트 화면이면 다시 누르지 않는다 — 같은 칸을 또 누르면 그 이동이 끝났는지 화면만 보고는 알 수 없어, 바로 다음 이동을 늦게 덮을 수 있다.
+  const onNote=()=>page.evaluate(()=>window.KPTURouter?.current==='basket'&&document.querySelector('#basketView:not(.hidden)')?.dataset.kind==='note');
+  if(!await onNote()){
+    const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
+    if(await noteCell.count())await noteCell.click();
+    else{
+      await accountButton(page).click();
+      await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
+      await page.locator('#mobileMenu').waitFor({state:'hidden'});
+    }
+    await page.waitForFunction(()=>window.KPTURouter?.current==='basket'&&document.querySelector('#basketView:not(.hidden)')?.dataset.kind==='note');
+  }
+  // MENU125b: 노트 화면 아래에도 노트 안 6칸 막대가 선다 — 사람처럼 그 막대 칸으로 간다(막대가 없으면 여기서 멈춰 시험이 잡는다).
+  await page.locator('[data-read-bar-item]:visible').first().waitFor();
+  return openReadPlace(page,view);
+}
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).
   if(view==='journal')view='home';
@@ -95,17 +113,8 @@ export async function clickView(page,view){
     // MENU125b: 읽을 거리·저장한 글은 [노트] 칸 안 칸이다 — 폰은 [노트] 칸을 누른 뒤 아래 막대·제목 고르기(openReadPlace).
     if(SUB_GROUP[view]==='note'){
       const inNote=await page.evaluate(()=>['basket','outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
-      if(!(inNote&&await page.locator('[data-read-bar-item]:visible').count())){
-        const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
-        if(await noteCell.count())await noteCell.click();
-        else{
-          await accountButton(page).click();
-          await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
-          await page.locator('#mobileMenu').waitFor({state:'hidden'});
-        }
-        await page.locator('[data-read-bar-item]:visible').first().waitFor();
-      }
-      await openReadPlace(page,view);
+      if(inNote&&await page.locator('[data-read-bar-item]:visible').count())await openReadPlace(page,view);
+      else await openReadFromNote(page,view);
       await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
       return;
     }
@@ -180,6 +189,12 @@ export async function openHwpFromNote(page){
 // 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
 export async function clickSheetSub(page,view){
   const group={library:'files',files:'files',photos:'files',outside:'note',recs:'note',reading:'note',arsenal:'note'}[view];
+  if(group==='note'){ // MENU125: 읽기 화면은 [노트] 칸 안 — 창을 닫고 [노트] 칸부터 누른다
+    if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
+    await openReadFromNote(page,view);
+    await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
+    return;
+  }
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
   // MENU-폰막대(요청 4123번, 2026-12-11): 폰 메뉴 칸은 모두 하단바라 [메뉴] 창에 칸이 없다. 창이 열려 있으면 사람처럼 닫고 하단바 칸을 누른다
