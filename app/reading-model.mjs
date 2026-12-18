@@ -9,7 +9,7 @@ export const TITLE_MAX = 500, SITE_MAX = 120, BODY_MAX = 200000, URL_MAX = 2000,
 export const LIST_COLS = 'id,url,title,site,saved_at,read_at,body_state,body_at,business_area_id,updated_at,origin,news_article_id,outside_article_id';
 // lead(본문을 못 찾아 소개 글만)·login(로그인 화면이 옴)은 S70-40a READ-실패까닭에서 더함(DB 20261125170000_reading_body_state_login_lead).
 export const BODY_STATES = Object.freeze(['pending', 'ok', 'paywall', 'lead', 'bot_check', 'robots', 'too_big', 'blocked', 'login', 'failed']);
-// 거르기 칩: [전체] [안 읽음 n]. 처음은 전체(S70-24 READ-저장한글기본전체, 명진 11/25 "전체를 기본으로").
+// 거르기 칩: [전체] [안 읽음 n]. 처음은 전체(S70-24 READ-저장한글기본전체, 사용자 11/25 "전체를 기본으로").
 // S68-29(명진 11/23 02:23 "news 란을 만들라는 게 아니라 뉴스에서 보관하면 그냥 여기로 오는 개념"): News에서 보낸 글을 따로 거르는 칩은 없다 — 평범한 읽을 거리 줄.
 // MENU125b(2026-12-17 사용자 결정, 안 A): [밑줄]·[메모]는 노트 안 [밑줄·메모] 칸 한 곳이라 이 화면 거르기는 둘뿐이다(옛 ?tab=marks·memos는 모르는 값 → [전체], 라우터가 옛 주소를 그 칸으로 보낸다).
 export const FILTERS = Object.freeze(['all', 'unread']);

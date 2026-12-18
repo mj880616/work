@@ -70,7 +70,7 @@ test('한 목록(S68-27·S68-29): 읽을 거리 표 하나 — News에서 보낸
   assert.deepEqual(all.map(e => e.key), [R3, R2, R1]);
   assert.deepEqual(all.map(e => e.link), [{type: 'outside', id: N2}, null, {type: 'news', id: N1}]);
   assert.equal(linkOf({news_article_id: 'nope'}), null);
-  // S68-29(명진 11/23 02:23): News에서 보낸 줄을 따로 거르는 칩은 없다(MENU125b부터 칩은 [전체][안 읽음]).
+  // S68-29(사용자 11/23 02:23): News에서 보낸 줄을 따로 거르는 칩은 없다(MENU125b부터 칩은 [전체][안 읽음]).
   assert.deepEqual(filterOptions(all).map(o => o.label), ['전체', '안 읽음 2']);
   assert.deepEqual(filterEntries(all, 'news').map(e => e.key), filterEntries(all, 'all').map(e => e.key), '옛 칩 값은 처음 칩(전체)으로 — S70-24');
   assert.deepEqual(filterEntries(all, 'unread').map(e => e.key), [R3, R1], '안 읽음은 줄의 읽음 칸 하나로');
