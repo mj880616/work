@@ -78,6 +78,6 @@ test('server and screen use the same linked-original marks', () => {
   const m = src.match(/const LINKED_NOTES = \[([^\]]*)\]/);
   assert.ok(m);
   assert.deepEqual(m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')), [...LINKED_NOTES]);
-  assert.match(src, /const DELETE_MANY_MAX = 50\b/);
+  assert.match(readFileSync(new URL('../supabase/functions/document-actions/index.ts', import.meta.url), 'utf8'), /const DOCUMENTS_MAX = 50\b/);
   assert.ok(DELETE_CHUNK <= 50);
 });
