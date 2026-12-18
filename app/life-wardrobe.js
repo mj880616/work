@@ -372,11 +372,11 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       if (!noteOf(row.id)) { S.notes = [row, ...S.notes]; continue; }
       const meta = row.metadata || {};
       S.notes = S.notes.map(n => n.id !== row.id ? n : {...mergeSaved(n, row, dirty.get(n.id)), title: n.title === titles.get(n.id) ? row.title : n.title,
-        metadata: {...(n.metadata || {}), ...(moved ? {folder_id: meta.folder_id, folder: meta.folder} : {}), wardrobe: {...(n.metadata?.wardrobe || {}), sheet: meta.wardrobe?.sheet}}});
+        metadata: {...(n.metadata || {}), ...(moved && !wantKind.has(n.id) ? {folder_id: meta.folder_id, folder: meta.folder} : {}), wardrobe: {...(n.metadata?.wardrobe || {}), sheet: meta.wardrobe?.sheet}}});
     }
     if (here() && rows.some(r => r.changed)) draw();
   }
-  const sheet = createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsOf, hidden, inLine, onRows: takeRows});
+  const sheet = createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsOf, hidden, inLine, takeFolders, onRows: takeRows});
 
   // ---------- 사진 ----------
   let photoFor = null;

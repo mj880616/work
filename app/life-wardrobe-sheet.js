@@ -15,8 +15,8 @@ const TEXT = {DRIVE_NOT_CONNECTED: '구글 드라이브가 연결되어 있지 �
   SHEET_TAB_MISSING: "시트에 '전체목록' 탭이 없어요", SHEET_TOO_LARGE: '시트가 너무 커서 읽지 못했어요', NO_CODE: "시트에서 '코드' 칸을 찾지 못했어요"};
 const say = (text, opts = {}) => notify(text, {record: false, ...opts});
 
-// {rt, S(life-wardrobe.js 상태), root, folderOf, kindFolderOf, propsOf, hidden, inLine, onRows(결과)}
-export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsOf, hidden, inLine, onRows}) {
+// {rt, S(life-wardrobe.js 상태), root, folderOf, kindFolderOf, propsOf, hidden, inLine, takeFolders, onRows(결과)}
+export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsOf, hidden, inLine, takeFolders, onRows}) {
   let busy = null, seen = null, asks = [], told = '';
   const source = () => sourceOf(root());
   const clothes = () => { const r = root(); return r ? wardrobeItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf, title: noteLineTitle}).map(x => x.note) : []; };
@@ -37,12 +37,7 @@ export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsO
     const before = S.folders, titles = new Map(S.notes.map(n => [n.id, n.title]));
     const out = await applySheet(before, jobs, {line: inLine, isCurrent: () => scope === ownerScope(rt)}, rt);
     if (scope !== ownerScope(rt)) return null;
-    // 그사이 바뀐 폴더 설정은 그대로 두고, 이 일이 더한 폴더와 칸만 합친다.
-    const old = new Map(before.map(f => [f.id, f]));
-    for (const f of out.folders) {
-      if (old.get(f.id) === f) continue;
-      S.folders = S.folders.some(x => x.id === f.id) ? S.folders.map(x => x.id === f.id ? {...x, props_def: f.props_def} : x) : [...S.folders, f];
-    }
+    const old = new Set(before); takeFolders(out.folders.filter(f => !old.has(f))); // 이 일이 더한 폴더와 칸만
     onRows(out.rows, titles);
     return out;
   }
