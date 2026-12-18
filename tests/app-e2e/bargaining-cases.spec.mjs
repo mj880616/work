@@ -112,7 +112,7 @@ for(const width of [412,884,1280])test(`기록 바로 아래 교섭 칸: 줄·�
  // 진행상황 바꾸기 → 저장 + 목록 줄
  await win.locator('[data-bg-seg="status"][data-v="tentative"]').click();
  await expect(win.locator('[data-bg-seg="status"][aria-pressed="true"]')).toHaveText('잠정합의');
- expect(db.patches.at(-1)).toMatchObject({table:'cases',id:'c1',status:'tentative'});
+ await expect.poll(()=>db.patches.at(-1)).toMatchObject({table:'cases',id:'c1',status:'tentative'});
  await expect(sec.locator('[data-bg-case="c1"] .bg-row-s')).toHaveText('잠정합의');
  // 기본 묶음: 교섭 상대
  await openGroup(win,'basic');
@@ -124,7 +124,7 @@ for(const width of [412,884,1280])test(`기록 바로 아래 교섭 칸: 줄·�
  await openGroup(win,'rounds');
  await win.locator('[data-bg-round-add]').click();
  await expect(win.locator('[data-bg-round]')).toHaveCount(1);
- expect(db.posts.at(-1)).toMatchObject({table:'rounds',case_id:'c1',round:1,workspace_id:'w'});
+ await expect.poll(()=>db.posts.at(-1)).toMatchObject({table:'rounds',case_id:'c1',round:1,workspace_id:'w'});
  const r1=win.locator('[data-bg-round]').first();
  for(const [k,v] of [['eligible','120'],['voted','92'],['yes','70']]){await r1.locator(`[data-bg-r="${k}"]`).fill(v);await r1.locator(`[data-bg-r="${k}"]`).press('Tab')}
  await expect(r1.locator('[data-bg-calc]')).toContainText('76.1%');
@@ -133,7 +133,7 @@ for(const width of [412,884,1280])test(`기록 바로 아래 교섭 칸: 줄·�
  await expect(win.locator('[data-bg-group="rounds"] .bg-gist')).toHaveText('1차 · 찬성 76.1% · 가결');
  await win.locator('[data-bg-round-add]').click();
  await expect(win.locator('[data-bg-round]')).toHaveCount(2);
- expect(db.posts.at(-1)).toMatchObject({table:'rounds',round:2});
+ await expect.poll(()=>db.posts.at(-1)).toMatchObject({table:'rounds',round:2});
  // 찬성수 > 투표수는 저장하지 않음
  await r1.locator('[data-bg-r="yes"]').fill('99');await r1.locator('[data-bg-r="yes"]').press('Tab');
  await expect(win.locator('[data-bg-msg]')).toHaveText('찬성수가 투표수보다 많아요.');
@@ -144,7 +144,7 @@ for(const width of [412,884,1280])test(`기록 바로 아래 교섭 칸: 줄·�
  await expect(win.locator('[data-bg-mand-kind="conclude"] [data-bg-mand]')).toHaveCount(1);
  await win.locator('[data-bg-mand-add="conclude"]').click();
  await expect(win.locator('[data-bg-mand-kind="conclude"] [data-bg-mand]')).toHaveCount(2);
- expect(db.posts.filter(p=>p.table==='mandates').map(p=>p.sort_order)).toEqual([0,1]);
+ await expect.poll(()=>db.posts.filter(p=>p.table==='mandates').map(p=>p.sort_order)).toEqual([0,1]);
  const m1=win.locator('[data-bg-mand-kind="conclude"] [data-bg-mand]').first();
  await m1.locator('[data-bg-m="issued_on"]').fill('2026-10-05');
  await m1.locator('[data-bg-m="serial"]').click();
@@ -179,12 +179,12 @@ test('새 교섭 건: [+] → 올해 임금교섭 제목으로 만들고 바로 
  await sec.locator('[data-bg-add]').click();
  await expect(page.locator('#bgModal')).toBeVisible();
  await expect(page.locator('#bgTitle')).toHaveValue('2026 임금교섭');
- expect(db.posts.at(-1)).toMatchObject({table:'cases',workspace_id:'w',organization_id:'oa',year:2026,kind:'wage',title:'2026 임금교섭',status:'preparing'});
+ await expect.poll(()=>db.posts.at(-1)).toMatchObject({table:'cases',workspace_id:'w',organization_id:'oa',year:2026,kind:'wage',title:'2026 임금교섭',status:'preparing'});
  await page.locator('#bgTitle').fill('2026 원하청 공동교섭');await page.locator('#bgTitle').press('Enter');
  await expect.poll(()=>db.patches.at(-1)).toMatchObject({title:'2026 원하청 공동교섭'});
  await openGroup(page.locator('#bgModal'),'basic');
  await page.locator('#bgModal [data-bg-seg="kind"][data-v="subcontract"]').click();
- expect(db.patches.at(-1)).toMatchObject({kind:'subcontract'});
+ await expect.poll(()=>db.patches.at(-1)).toMatchObject({kind:'subcontract'});
  await expect(sec.locator('[data-bg-case]')).toHaveCount(3);
  await page.locator('#bgModal [data-bg-close]').click();
  // ⋯ = 우클릭 같은 메뉴 → 휴지통으로
@@ -197,7 +197,7 @@ test('새 교섭 건: [+] → 올해 임금교섭 제목으로 만들고 바로 
  await page.getByRole('button',{name:'삭제',exact:true}).last().click();
  await expect(page.getByText('휴지통으로 옮겼어요.')).toBeVisible();
  await expect(sec.locator('[data-bg-case]')).toHaveCount(2);
- expect(db.patches.at(-1).deleted_at).toBeTruthy();
+ await expect.poll(()=>db.patches.at(-1)?.deleted_at).toBeTruthy();
  expect(errors).toEqual([]);
 });
 
@@ -273,7 +273,7 @@ for(const width of [412,1280])test(`교섭 건 파일 칸: 종류 7줄·기기�
  expect(db.uploads).toHaveLength(1);
  expect(db.docPatches).toEqual([expect.objectContaining({id:'dn1',organization_id:'oa'})]); // 조직 자료로도 붙음 → 조직 [자료]에 그대로 보임
  expect(db.folderPosts).toEqual([expect.objectContaining({parent_id:'forg',name:'2026 임금교섭',workspace_id:'w'})]); // 조직 폴더 › 교섭 건 하위 폴더
- expect(db.patches).toContainEqual(expect.objectContaining({table:'cases',id:'c1',folder_id:'fcase1'}));
+ await expect.poll(()=>db.patches).toContainEqual(expect.objectContaining({table:'cases',id:'c1',folder_id:'fcase1'}));
  expect(db.itemPosts).toEqual([expect.objectContaining({document_id:'dn1',folder_id:'fcase1'})]);
  expect(db.filePosts).toEqual([expect.objectContaining({case_id:'c1',document_id:'dn1',file_kind:'demand',workspace_id:'w'})]);
  // 두 번째 파일(합의서)은 이미 이은 하위 폴더를 다시 쓴다(폴더를 또 만들지 않음).
