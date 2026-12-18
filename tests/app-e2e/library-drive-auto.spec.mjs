@@ -36,6 +36,7 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 async function openLibrary(page,width,drive){
   await page.clock.install();
   const calls=[];
+  const first=page.waitForResponse(r=>r.url()===`${SB}/functions/v1/library-files`&&/^\{"action":"drive-auto"\}$/.test(r.request().postData()||''));
   const booted=await bootLibrary(page,width,{group:'폴더',docs:[libDoc('a-1',null)],items:[],
     folders:[libFolder(TOP,null,{name:'가상 정책'}),libFolder(MID,null,{name:'가상 제도',parent_id:TOP}),libFolder(LOW,null,{name:'가상 세부',parent_id:MID})],
     init:{viewPrefs:{library_two:false}},
@@ -45,6 +46,9 @@ async function openLibrary(page,width,drive){
       return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,added:0,followed:0,more:false,...(step?step(s):{})}});
     })});
   await expect.poll(()=>calls.length).toBe(1);
+  // 앱이 첫 답을 받아 '마지막 확인 시각'을 적은 뒤에 시계를 넘긴다(답이 오기 전에 넘기면 5분 뒤가 마지막 확인이 되어 다음 부름이 간격에 걸림).
+  await (await first).finished();
+  for(let i=0;i<5;i++)await page.evaluate(()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=done;c.port2.postMessage(0)}));
   return {...booted,calls};
 }
 const put=(s,n)=>{for(let i=0;i<n;i++){const id=`in-${i}`;s.docs.push(libDoc(id,null,{title:`가상 새 자료 ${i}`,file_name:`${id}.${i%2?'pdf':'hwp'}`}));s.items.push({workspace_id:'workspace-1',document_id:id,folder_id:NEW})}return {added:n}};
