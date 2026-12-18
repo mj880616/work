@@ -811,7 +811,7 @@ for(const width of [390,884,1440])test(`[전체 표] 줄 순서 [⋯]: 최신 �
   const vw=window.innerWidth,box=document.querySelector('#soOverview .oa-bar .wl-tools summary').getBoundingClientRect(),m=document.querySelector('#soOverview .oa-bar .row-more-menu').getBoundingClientRect();
   return {summaryIn:box.left>=0&&box.right<=vw&&box.width>0,menuIn:m.left>=0&&m.right<=vw,items:[...document.querySelectorAll('#soOverview .oa-bar .row-more-menu button')].map(b=>b.textContent),noOverflow:document.documentElement.scrollWidth<=vw+1};
  });
- expect(placed).toEqual({summaryIn:true,menuIn:true,items:['✓ 오래된 것 위로','최신 위로'],noOverflow:true});
+ expect(placed).toEqual({summaryIn:true,menuIn:true,items:['✓ 오래된 것 위로','최신 위로','모두 원문으로'],noOverflow:true});
  await page.locator('#soOverview .oa-bar .row-more-menu').getByText('최신 위로',{exact:true}).click();
  // 바로 바뀜: 칸 안·펼친 지난 기록·뺀 줄 모두 최신 위로(펼친 상태 그대로 유지).
  await expect.poll(async()=>sortedBy((await read()).shown,-1)).toBe(true);

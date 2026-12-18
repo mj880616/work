@@ -1001,8 +1001,8 @@ function paintWindow(host, model) {
   const workspaceId = rt.context.read()?.workspace?.id;
   if (!weekWin || weekWin.workspaceId !== workspaceId) {
     const openSource = ({org, record}, trigger) => void openOriginal({type:'org', org, record:record || null}, trigger);
-    weekWin = RW.view.createRecordWindow({rt, workspaceId, week:start, openSource, repaint:() => { if (oldMissing()) { redrawFlow(); return; } drawWindow(); redrawOrgText(); }, say:winSay(winMsg, winSlot)});
-    siteWin = RW.view.createRecordWindow({rt, workspaceId, week:start, section:'site', openSource, repaint:() => paintSites(), say:text => { siteMsg = {text, error:false}; status.textContent = text; }}); // 3. 2) 칸은 표가 아니라 상태 한 줄을 화면 맨 위 상태 줄로
+    weekWin = RW.view.createRecordWindow({rt, workspaceId, week:start, openSource, onDraft:orgTextSaved, repaint:() => { if (oldMissing()) { redrawFlow(); return; } drawWindow(); redrawOrgText(); }, say:winSay(winMsg, winSlot)});
+    siteWin = RW.view.createRecordWindow({rt, workspaceId, week:start, section:'site', openSource, onDraft:orgTextSaved, repaint:() => paintSites(), say:text => { siteMsg = {text, error:false}; status.textContent = text; }}); // 3. 2) 칸은 표가 아니라 상태 한 줄을 화면 맨 위 상태 줄로
   }
   syncWin(weekWin); syncWin(siteWin);
   if (oldMissing()) return false; // 옛 주인데 옛 표가 없으면(404) 예전처럼 그 주 임시저장 칸 줄
@@ -1057,7 +1057,7 @@ function paintBizWeekly(host) {
 // 둘 다 그 주를 다 읽었을 때만(일정 포함) 준다 — 아니면 null(한글 상자가 '읽는 중' 안내 후 만들지 않음).
 function fileWindow() {
   if (!isRecordWeek(start) || !RW || !weekWin || !siteWin || weekWin.week !== start || siteWin.week !== start || !weekWin.fileReady() || !siteWin.fileReady()) return null;
-  const lines = (c, id) => c.fileLines(id).map(RW.view.lineText);
+  const lines = (c, id) => c.fileLines(id).flatMap(RW.view.lineTexts);
   return {orgs:new Map(winOrgs.map(o => [o.id, lines(weekWin, o.id)])), sites:new Map(winOrgs.map(o => [o.id, lines(siteWin, o.id)])), snapshot:() => [...weekWin.snapshotRows(), ...siteWin.snapshotRows()]};
 }
 // BIZ-기록하나로 B-4 ①: 한글 파일 2. 1) = 이 화면 2. 1) 사업요약 창(지금 상황 + 담당)이 그 주에 그린 그대로. 상자가 아직 없으면 '읽는 중'.
@@ -1071,6 +1071,8 @@ function draftSaved(week) { return row => { if (week !== start) return; material
 // 주간 정리 전체를 새로 끼우지 않고(끼우면 쓰던 칸이 문서에서 잠깐 빠져 초점·커서·한글 조합이 끊기고 화면이 튐) 그 자리만 새 판으로 맞춘다(바뀐 칸만).
 // 표 줄이 쓰이는 곳(한글 파일·사진)은 materials.weekDraft 를 그때 읽고(bizDetailFile), 한글 파일 상자는 같은 판으로 맞춘다(sync).
 function detailSaved(week) { return row => { if (week !== start) return; materials.weekDraft = {status:'ok', items:{missing:false, row}}; paintDetailSlot(); hwpx?.sync(week, row); }; }
+// 조직 보고 [요약|원문]을 고른 뒤(요청 4728): 글은 창이 이미 다시 그렸으니 이 화면이 들고 있는 그 주 판과 한글 파일 상자만 맞춘다.
+function orgTextSaved(week, row) { if (week !== start) return; materials.weekDraft = {status:'ok', items:{missing:false, row}}; hwpx?.sync(week, row); }
 function paintDetailSlot(host = $('[data-journal-weekly]'), weekModel = null) {
   const slot = host?.querySelector('[data-journal-weekly-detail-slot]');
   if (mode !== 'week' || !W || !slot || !isRecordWeek(start)) return; // 그 자리가 지금 없으면 그릴 것도 없다(다음 그리기가 새 판으로)

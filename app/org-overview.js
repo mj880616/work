@@ -153,7 +153,7 @@ function paint() {
   if (!st.orgs.length) { put(emptyHtml()); return; }
   if (wl.status === 'ready') loadNames(wl.week);
   const dis = wl.disabled();
-  const bar = `<div class="oa-bar btn-row">${weekPickHtml(wl.week, {disabled: dis})}<button type="button" class="wd-st-btn" data-oa-copy>복사</button><span class="wl-tools">${wl.orderMenuHtml()}</span></div>`;
+  const bar = `<div class="oa-bar btn-row">${weekPickHtml(wl.week, {disabled: dis})}<button type="button" class="wd-st-btn" data-oa-copy>복사</button><span class="wl-tools">${wl.orderMenuHtml({text: true})}</span></div>`;
   const table = windowTableHtml(wl, orderedOrgs(), {
     msg: st.msg.text, error: st.msg.error, tableClass: 'oa-table', orderMenu: false, headRows: word`${wl.week === thisWeek() ? '이번 주' : '그 주'} 조직보고`,
     headOrg: word`조직${gripHtml('org', word('조직'), 1)}`,

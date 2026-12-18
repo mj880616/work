@@ -15,6 +15,8 @@
 //   [날짜 수정]·[원문 보기] 메뉴는 없다. 원문은 줄 글을 누르면 그 자리에서 펼친다(rw-expand).
 //   조직 기록 줄 ⋯ 맨 아래 [기록 삭제](빨강) = 조직 창과 같은 서버 길(org-row-delete.js) — 휴지통으로 옮기고 되돌리기 알림(묻지 않음), 표·조직 창 둘 다에서 사라진다. 일정 줄은 삭제 없이 [일정 열기].
 //   PC 우클릭은 공용 context-menu.js가 그 줄의 ⋯를 연다(줄마다 ⋯가 하나라 따로 붙일 것 없음).
+// - [요약 | 원문](요청 4728): 표 위 오른쪽 전환 = 그 주 전체, 조직 기록 줄 ⋯ [원문으로]·[요약으로] = 그 줄만. 그 주 임시저장 org_text 에 표시만 저장(글은 복사해 두지 않음 — 기록을 고치면 따라감,
+//   그 주부터 이어짐). 어느 글로 보일지는 record-window-model.mjs 한 곳이라 화면·복사·한글 파일·확정 사진·3. 투쟁 사업장이 같은 글. 직접 쓴 보고용 글은 그대로.
 // - 다른 화면과는 같은 탭 이벤트 kptu:record-window-changed, 다른 기기와는 화면이 다시 보일 때 다시 읽는다.
 import {missingTable} from './feed-model.mjs';
 import {seoulDateKey} from './meeting-time.js';
@@ -47,13 +49,14 @@ const enc = encodeURIComponent;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const dayIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();
 export const TEXT = {
-  failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
+  failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', tooLong: `보고용 글은 ${M.BODY_MAX}자까지예요.`, badDay: '날짜를 다시 선택해 주세요.',
   badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', noChange: '바뀐 것이 없어요.', gone: '그 줄을 찾지 못했어요. 다시 열어 주세요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
+  whole: '원문으로 바꿨어요.', short: '요약으로 바꿨어요.',
   filled: word('저장하고 조직 기록에도 남겼어요.'), fillFailed: word('저장했어요. 조직 기록에는 남기지 못했어요.'),
   placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
 };
 export const thisWeek = () => M.mondayOf(seoulDateKey(Date.now()));
-export {lineText} from './record-window-model.mjs';
+export {lineText, lineTexts} from './record-window-model.mjs';
 
 // ---- 일정 읽기(기존 google-calendar 로그인 사용자 길, 읽기만). 같은 범위는 5분 동안 다시 쓴다. ----
 const evCache = new Map();
@@ -82,10 +85,10 @@ let seq = 0;
 // host = 칸들이 들어 있는 상자(클릭·키를 여기서 받음), repaint = 그 화면 다시 그리기, say(text, error) = 상태 한 줄.
 // openSource({org, record}, trigger) = [기록 열기](그 조직 상세를 열고 그 기록을 밝힘 — 화면 쪽).
 // section = 'org'(4. 1) 조직보고, 기본) | 'site'(3. 2) 투쟁 사업장 칸 — 같은 조직 기록, 표시는 section 'site'로 따로, 3~7줄, 일정 줄은 M.SITE_EVENTS일 때만).
-export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint: paintHost = () => {}, say = () => {}, openSource = null, withEvents = true, section = 'org', getOrder = () => viewPrefs.getOrgRowOrder()} = {}) {
+export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint: paintHost = () => {}, say = () => {}, openSource = null, withEvents = true, section = 'org', getOrder = () => viewPrefs.getOrgRowOrder(), onDraft = null} = {}) {
   if (section !== 'org') { section = 'site'; withEvents = withEvents && M.SITE_EVENTS; }
   const ctl = {
-    id: `rw${++seq}`, rt, workspaceId, week, openSource, section, status: 'idle', orgs: [], orgIds: [], records: [], marks: [], marksOn: true, snaps: new Map(), legacy: new Map(),
+    id: `rw${++seq}`, rt, workspaceId, week, openSource, section, status: 'idle', orgs: [], orgIds: [], records: [], marks: [], marksOn: true, orgText: null, textOn: false, snaps: new Map(), legacy: new Map(),
     ev: {status: 'idle', items: [], partial: false, run: 0}, foldOpen: new Set(), outOpen: new Set(), expanded: new Set(), editing: null, draft: null, invalid: '', busy: false, run: 0, host: null, focus: '', cols: {},
   };
   // WEEKLY-줄눌러고치기: 줄을 눌러 바로 고치는 중에는 일정이 늦게 오는 등 어떤 이유로 칸이 다시 그려져도 쓰던 글 칸의 초점·커서를 그대로 둔다
@@ -124,6 +127,9 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
       return {rows: Array.isArray(rows) ? rows : [], on: true};
     } catch (e) { if (missingTable(e)) return {rows: [], on: false}; throw e; }
   }
+  const draftStore = () => import('./weekly-draft-store.js');
+  // [요약|원문] 고르기: 그 주에 없으면 앞 주에서 이어 쓴 값. 표·칸이 아직 없으면 전환을 두지 않는다(지금처럼 요약).
+  const readText = async () => (await draftStore()).readOrgTextFor(ctl.week, ctl.rt);
   async function readSnaps() {
     const weeks = [ctl.week, M.shiftWeek(ctl.week, -1)].filter(w => !M.isOldWeek(w));
     if (!weeks.length) return new Map();
@@ -151,9 +157,9 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
         if (run !== ctl.run) return;
         ctl.legacy = legacy; ctl.status = 'ready'; repaint(); return;
       }
-      const [records, marks, snaps] = await Promise.all([ctl.orgIds.length ? readRecords(ctl.orgIds, M.readRange(ctl.week)) : [], readMarks(), readSnaps()]);
+      const [records, marks, snaps, text] = await Promise.all([ctl.orgIds.length ? readRecords(ctl.orgIds, M.readRange(ctl.week)) : [], readMarks(), readSnaps(), readText()]);
       if (run !== ctl.run) return;
-      ctl.records = records; ctl.marks = marks.rows; ctl.marksOn = marks.on; ctl.snaps = snaps; ctl.status = 'ready';
+      ctl.records = records; ctl.marks = marks.rows; ctl.marksOn = marks.on; ctl.orgText = text.orgText; ctl.textOn = !text.missing; ctl.snaps = snaps; ctl.status = 'ready';
     } catch (e) { if (run !== ctl.run) return; console.warn('record window read failed', e?.message || e); ctl.status = 'error'; }
     repaint();
     if (ctl.status === 'ready' && withEvents) void loadEvents(run);
@@ -185,7 +191,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
   ctl.order = () => M.rowOrderOf(getOrder());
   ctl.cell = (orgId, order = ctl.order()) => {
     if (old()) return {mode: 'old', lines: M.orderLines(ctl.legacy.get(orgId) || [], order)};
-    const base = {org: orgId, week: ctl.week, records: ctl.records, events: events(), marks: ctl.marks, order};
+    const base = {org: orgId, week: ctl.week, records: ctl.records, events: events(), marks: ctl.marks, order, orgText: ctl.orgText};
     const s = snap();
     if (s) { const v = M.snapshotView({...base, snapshot: s, section: ctl.section}); return {mode: 'snapshot', lines: v.lines, after: v.after, out: v.out}; }
     if (ctl.section === 'site') return {mode: 'window', ...M.siteCell(base)};
@@ -195,7 +201,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
   };
   // 보고 줄 글('- 11.2. 글') — 복사·한글 파일. 사진 주는 사진 줄, 옛 주는 옛 넣은 줄.
   // 복사·한글 글은 고른 순서와 상관없이 늘 날짜 오름차순(주간보고 원칙).
-  ctl.lineTexts = orgId => { const x = ctl.cell(orgId, 'asc'); return (x.mode === 'window' ? x.shown : x.lines).map(M.lineText); };
+  ctl.lineTexts = orgId => { const x = ctl.cell(orgId, 'asc'); return (x.mode === 'window' ? x.shown : x.lines).flatMap(M.lineTexts); };
   // ORG-기록하나로 O-6(설계 2-8): 한글 파일·확정 사진 줄 = 화면에 보이는 그대로(날짜 오름차순). 일정은 다 읽은 뒤에만 '준비됨'(읽는 중이면 파일에 일정 줄이 빠지므로).
   ctl.fileReady = () => ctl.status === 'ready' && (old() || !withEvents || (['ready', 'error', 'off'].includes(ctl.ev.status) && ctl.ev.week === ctl.week));
   ctl.fileLines = orgId => M.fileLines(ctl.cell(orgId, 'asc'));
@@ -206,40 +212,51 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
   const moreSlot = spec => `<span class="wl-more-slot" data-wl-more="${esc(JSON.stringify(spec))}"></span>`;
   const tags = l => `${l.kind === 'event' ? '<span class="rw-tag">일정</span>' : ''}${l.last ? '<span class="rw-last">지난주</span>' : ''}`;
   // 표 [⋯](ORG-줄순서): 맨 위 '줄 순서'. 누르면 바로 바뀌고 서버 화면 설정에 남는다(폰·PC 같음).
-  ctl.orderMenuHtml = () => {
+  // text = 이 메뉴에 [원문으로]·[요약으로](그 주 전체)도 둔다 — 전환 단추를 따로 두지 않는 담당조직 [전체 표].
+  ctl.orderMenuHtml = ({text = false} = {}) => {
     const cur = ctl.order();
     return moreSlot({label: '표 메뉴', data: {rwTable: '1'}, items: [
       {text: `${cur === 'asc' ? '✓ ' : ''}오래된 것 위로`, data: {rwOrder: 'asc'}, aria: `줄 순서 오래된 것 위로${cur === 'asc' ? ', 선택됨' : ''}`},
-      {text: `${cur === 'desc' ? '✓ ' : ''}최신 위로`, data: {rwOrder: 'desc'}, aria: `줄 순서 최신 위로${cur === 'desc' ? ', 선택됨' : ''}`}]});
+      {text: `${cur === 'desc' ? '✓ ' : ''}최신 위로`, data: {rwOrder: 'desc'}, aria: `줄 순서 최신 위로${cur === 'desc' ? ', 선택됨' : ''}`},
+      ...(text && canText() ? [ctl.orgText?.all ? {text: '모두 요약으로', data: {rwText: 'short'}} : {text: '모두 원문으로', data: {rwText: 'full'}}] : [])]});
+  };
+  const canText = () => ctl.textOn && ctl.status === 'ready' && !old();
+  // [요약 | 원문](그 주 전체) — 공용 ⑤ 보기 바꾸기. 줄마다 다르게 고른 것이 있어도 누르면 모든 줄이 그쪽으로.
+  ctl.textSegHtml = () => {
+    if (!canText()) return '';
+    const all = ctl.orgText?.all === true, dis = ctl.disabled() ? ' disabled' : '';
+    return `<span class="ds-seg rw-text-seg" role="group" aria-label="${word('조직 보고 글')}">${[['short', '요약', !all], ['full', '원문', all]].map(([v, t, on]) => `<button type="button" class="ds-seg-btn" data-rw-text="${v}" aria-pressed="${on}"${dis}>${t}</button>`).join('')}</span>`;
   };
   // where: 'shown'(보이는 줄) | 'folded'(지난 기록, 맨 위 [넣기]) | 'out'(뺀 줄, 맨 위 [되돌리기]). 그 아래 항목은 셋 다 같다(이미 보고에 없는 줄에는 [보고에서 빼기]만 없다).
+  const nameOf = l => (l.whole ? String(l.text).split('\n')[0] : l.text); // 읽는 이름은 원문 줄이면 첫 줄만
   const lineMore = (l, where = 'shown') => {
     const items = [];
-    if (where === 'folded') items.push({text: '넣기', data: {rwIn: l.id}, aria: `보고에 넣기: ${l.text}`});
-    if (where === 'out') items.push({text: '되돌리기', data: {rwBack: l.id}, aria: `보고에 되돌리기: ${l.text}`});
+    if (where === 'folded') items.push({text: '넣기', data: {rwIn: l.id}, aria: `보고에 넣기: ${nameOf(l)}`});
+    if (where === 'out') items.push({text: '되돌리기', data: {rwBack: l.id}, aria: `보고에 되돌리기: ${nameOf(l)}`});
     // RECORD-수정한상자: [수정] = 날짜(조직 기록 줄)와 보고용 글 한 상자. [원래 글로]는 상자 안, [날짜 수정]·[원문 보기]는 없음(원문은 줄 글 펼침).
     if (ctl.marksOn || l.kind === 'org_update') items.push({text: '수정', data: {rwEdit: l.id}, aria: `수정: ${l.text}`});
-    if (ctl.marksOn && where === 'shown') items.push({text: '빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${l.text}`});
+    if (l.canWhole && canText()) items.push(l.whole ? {text: '요약으로', data: {rwShort: l.id}, aria: `요약으로: ${nameOf(l)}`} : {text: '원문으로', data: {rwWhole: l.id}, aria: `원문으로: ${nameOf(l)}`});
+    if (ctl.marksOn && where === 'shown') items.push({text: '빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${nameOf(l)}`});
     if (l.kind === 'event') { items.push({text: '기록으로 남기기', data: {rwKeep: l.id}}); items.push({text: '일정 열기', data: {rwEvent: l.id}}); } // 일정 줄 = 삭제 없음(원래 주인은 달력)
     else {
       if (typeof ctl.openSource === 'function') items.push({text: '기록 열기', data: {rwOpen: l.id}});
-      if (l.kind === 'org_update') items.push({text: '기록 삭제', data: {rwDel: l.id}, danger: true, aria: `기록 삭제: ${l.text}`}); // 조직 창 [삭제]와 같은 서버 길 + 한 번 묻기
+      if (l.kind === 'org_update') items.push({text: '기록 삭제', data: {rwDel: l.id}, danger: true, aria: `기록 삭제: ${nameOf(l)}`}); // 조직 창 [삭제]와 같은 서버 길 + 한 번 묻기
     }
-    return items.length ? moreSlot({label: `줄 메뉴: ${l.text}`, data: {rwMore: l.id}, items}) : '';
+    return items.length ? moreSlot({label: `줄 메뉴: ${nameOf(l)}`, data: {rwMore: l.id}, items}) : '';
   };
   // S67-30 B → RECORD-수정한상자: 줄 글이 원문과 다르면(한 줄로 줄인 '…'·AI 한 줄·보고용 글) 글을 누르면 그 자리에서 원문 전체로 펼친다(다시 누르면 접음, 화면 세션 메모리만).
   // [원문 보기] 메뉴가 없으므로 원문에 닿는 길은 이것 하나 — 원문 줄은 자르지 않고 줄바꿈 그대로(표시 기호만 걷음).
   const fullLines = l => M.plainLines(l.full);
   const cut = l => {
-    if (!l.full) return false;
+    if (!l.full || l.whole) return false;
     const joined = fullLines(l).join(' '), text = String(l.text);
     return !!joined && joined !== text && M.dropLineDay(joined, l) !== text;
   };
   // WEEKLY-줄눌러고치기(이슈 3818): 고칠 수 있는 줄은 글을 누르면 그 자리에서 바로 고친다(줄 ⋯ [수정]과 같은 상자·같은 저장 길). 한 줄로 줄인 '…' 줄·AI 한 줄(원문이 따로 있고 아직 고치지 않은 줄)은 글 누르기 = 원문 펼침 그대로(S67-30 B) — 그 줄은 날짜를 누르거나 ⋯ [수정]으로 고치고, 한 번 고친 줄부터는 글 누르기 = 고치기.
   const editable = l => !(ctl.readOnly() || ctl.disabled()) && (ctl.marksOn || l.kind === 'org_update');
   const textHtml = l => {
-    if (editable(l) && (!cut(l) || l.edited)) return `<button type="button" class="row-act wl-text rw-text-edit" data-rw-edit="${esc(l.id)}" aria-label="${esc(`수정: ${l.text}`)}">${esc(l.text)}</button>`;
-    if (!cut(l)) return `<span class="wl-text">${esc(l.text)}</span>`;
+    if (editable(l) && (!cut(l) || l.edited)) return `<button type="button" class="row-act wl-text rw-text-edit${l.whole ? ' is-whole' : ''}" data-rw-edit="${esc(l.id)}" aria-label="${esc(`수정: ${l.text}`)}">${esc(l.text)}</button>`;
+    if (!cut(l)) return `<span class="wl-text${l.whole ? ' is-whole' : ''}">${esc(l.text)}</span>`;
     const open = ctl.expanded.has(l.id);
     return `<button type="button" class="row-act wl-text rw-expand${open ? ' is-open' : ''}" data-rw-expand="${esc(l.id)}" aria-expanded="${open}" aria-label="${esc(`${open ? '접기' : '원문 펼쳐 보기'}: ${l.text}`)}">${esc(open ? fullLines(l).join('\n') : l.text)}</button>`;
   };
@@ -348,6 +365,13 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
   window.addEventListener('kptu:view-prefs-rejected', e => { if ((e.detail?.paths || []).includes('org_row_order')) orderRedraw(); });
 
   // ---- 쓰기 ----
+  // [요약|원문] 바꾸기 — 화면은 서버가 받은 값으로. onDraft(주, 행) = 이 화면이 들고 있는 그 주 임시저장을 새 판으로.
+  const setText = (change, done) => work(async () => {
+    const week = ctl.week, r = await (await draftStore()).changeOrgText({start: week, carried: ctl.orgText, change}, ctl.rt);
+    if (r.missing) throw new Error('org text');
+    if (week === ctl.week) ctl.orgText = r.orgText;
+    onDraft?.(week, r.row);
+  }, done);
   const work = async (fn, done, failed = TEXT.saveFailed) => {
     if (ctl.busy) return false;
     ctl.busy = true; say('저장하는 중…'); repaint();
@@ -414,7 +438,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
     let body = {changed: false, value: null};
     if (ctl.marksOn) {
       const v = M.reportChange(draft.fromOrig ? {...l, report: null, edited: false} : l, draft.body);
-      if (!v.ok) { ctl.invalid = 'body'; say(TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
+      if (!v.ok) { ctl.invalid = 'body'; say([...String(draft.body ?? '').trim()].length > M.BODY_MAX ? TEXT.tooLong : TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
       body = {changed: (v.value ?? null) !== (l.report ?? null), value: v.value};
     }
     if (!day && !body.changed) { ctl.cancel(leave); say(leave ? '' : TEXT.noChange); return; } // 바뀐 것이 없으면 닫고 한 줄로 알린다(저장된 줄로 오해하지 않게)
@@ -513,6 +537,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
       const b = e.target.closest?.('button'); if (!b || b.disabled || !host.contains(b)) return;
       const d = b.dataset;
       if (d.rwOrder) { ctl.setOrder(d.rwOrder); return; }
+      if (d.rwText) { if (!ctl.disabled()) { const all = d.rwText === 'full', seg = !!b.closest('.rw-text-seg'); if (seg) ctl.focus = `[data-rw-text="${d.rwText}"]`; void setText({all}, all ? TEXT.whole : TEXT.short); } return; }
       if (d.rwExpand) { const id = d.rwExpand; if (ctl.expanded.has(id)) ctl.expanded.delete(id); else ctl.expanded.add(id); ctl.focus = `[data-rw-expand="${CSS.escape(id)}"]`; redraw(); return; }
       if (d.rwAdd) { if (!ctl.disabled() && !ctl.readOnly()) openAdd(d.rwAdd); return; }
       if ('rwCancel' in d) { ctl.cancel(); return; }
@@ -524,7 +549,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
       // [원래 글로](상자 안): 글 칸을 원래 글로 채운다 — 저장은 [저장] 한 번(날짜와 함께), 보고용 글 표시를 지운다.
       if (d.rwOrig && ctl.editing?.id === d.rwOrig) { const hit = findLine(d.rwOrig); if (!hit) return; ctl.draft = {...(ctl.draft || editDraft(hit.line)), body: M.editBase({...hit.line, report: null}), fromOrig: true}; ctl.invalid = ''; ctl.focus = `[data-rw-form="${CSS.escape(d.rwOrig)}"] [data-rw-field="body"]`; redraw(); return; }
       if (d.rwFold) { const set = d.rwFold === 'out' ? ctl.outOpen : ctl.foldOpen, org = d.rwOrg; if (set.has(org)) set.delete(org); else set.add(org); ctl.focus = `[data-rw-fold="${d.rwFold}"][data-rw-org="${CSS.escape(org)}"]`; redraw(); return; }
-      const id = d.rwEdit || d.rwOut || d.rwIn || d.rwBack || d.rwOpen || d.rwKeep || d.rwEvent || d.rwDay || d.rwDel;
+      const id = d.rwEdit || d.rwOut || d.rwIn || d.rwBack || d.rwOpen || d.rwKeep || d.rwEvent || d.rwDay || d.rwDel || d.rwWhole || d.rwShort;
       if (!id || ctl.disabled()) return;
       const hit = findLine(id); if (!hit) return;
       const l = hit.line;
@@ -535,6 +560,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
       if (d.rwEvent) { void import('./event-open.js').then(m => m.openGoogleEvent(l.key, l.cal)).catch(() => say('일정을 열지 못했어요.', true)); return; }
       if (ctl.readOnly()) return;
       if (d.rwDel) { if (l.kind === 'org_update') void deleteLine(hit, box?.querySelector('summary') || b); return; }
+      if (d.rwWhole || d.rwShort) { void setText({key: l.key, whole: !!d.rwWhole}, d.rwWhole ? TEXT.whole : TEXT.short); return; }
       if (d.rwKeep) { openAdd(hit.org, {mode: l.end_day ? 'range' : 'day', day: l.day, end_day: l.end_day || '', body: l.full || l.orig || l.text}); return; }
       if (d.rwDay) { if (dated(l)) openEdit(hit.org, l, 'day'); return; }
       if (d.rwEdit) { openEdit(hit.org, l); return; }
@@ -562,7 +588,7 @@ export function windowTableHtml(ctl, orgs, {msg = '', error = false, orgHtml = n
   if (ctl.status !== 'ready') return waitHtml({rows: 2});
   if (!orgs.length) return emptyHtml(word('담당조직 없음'));
   const rows = orgs.map(o => { const stage = stageOf ? stageOf(o) : ''; return `<tr data-wl-org-row="${esc(o.id)}"><th scope="row" class="wl-c-org"><div class="wl-org-line">${orgHtml ? orgHtml(o) : `<span class="wl-org" title="${esc(o.name)}">${esc(o.name)}</span>`}</div>${stage ? `<span class="wl-stage">${esc(stage)}</span>` : ''}</th><td class="wl-c-rows">${(cellHtml && cellHtml(o)) || ctl.cellHtml(o.id)}</td></tr>`; }).join('');
-  const tools = orderMenu ? `<div class="wl-tools">${ctl.orderMenuHtml()}</div>` : '';
+  const tools = orderMenu ? `<div class="wl-tools">${ctl.textSegHtml()}${ctl.orderMenuHtml()}</div>` : '';
   return `${tools}${ctl.noteHtml()}<table class="wl-table${tableClass ? ` ${tableClass}` : ''}" data-wl-table data-rw-table><thead><tr><th scope="col" class="wl-c-org">${headOrg}</th><th scope="col">${esc(headRows)}</th></tr></thead><tbody>${rows}</tbody></table>`
     + `<p class="wl-status${error ? ' is-error' : ''}" role="status" aria-live="polite" data-wl-status>${esc(msg)}</p>`;
 }
