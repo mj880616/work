@@ -12,6 +12,8 @@
 #appView [data-sf-tools="photos"] .photos-head-ic{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; flex:none; width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); min-height:0; margin:0; padding:0; border:0; border-radius:var(--kptu-radius-md); background:transparent; box-shadow:none; color:var(--kptu-muted); font-size:var(--ds-compact-text,13px); line-height:1; }
 #appView [data-sf-tools="photos"] .photos-head-ic:is(:hover,[aria-expanded="true"]){ background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
 #appView [data-sf-tools="photos"] .photos-head-ic::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+/* 요청 4203번: [연속 사진 묶어 보기] 켜짐(aria-pressed)은 아이콘 색만 강조색 글자색 — 바탕은 다른 아이콘 단추와 같이 투명(톤다운). */
+#appView [data-sf-tools="photos"] .photos-burst[aria-pressed="true"]{ color:var(--kptu-primary-ink); }
 #appView [data-sf-tools="photos"] .photos-head-ic:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:1px; }
 /* 가져올 곳: 켠 곳 아이콘(여럿이면 나란히, 폭은 아이콘만큼). 연결 안 됨은 엷게, 구글 드라이브 권한·원드라이브 오류는 작은 빨간 점. */
 #appView [data-sf-tools="photos"] .photos-src-pick{ width:auto; padding:0 6px; color:var(--kptu-ink); }
@@ -20,7 +22,7 @@
 #appView [data-sf-tools="photos"] .photos-src-now-ic[data-src="phone"]{ color:var(--ds-project-yellow); }
 #appView [data-sf-tools="photos"] .photos-src-now-ic[data-src="phone"] .photos-src-ic path{ fill:currentColor; fill-opacity:.35; }
 #appView [data-sf-tools="photos"] .photos-src-now-ic:is([data-state="off"],[data-state="none"]) svg{ filter:grayscale(1); opacity:.45; }
-#appView [data-sf-tools="photos"] .photos-src-pick[data-problem]::before{ content:""; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--kptu-danger); box-shadow:0 0 0 1.5px var(--kptu-surface); }
+#appView [data-sf-tools="photos"] .photos-head-ic[data-problem]::before{ content:""; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--kptu-danger); box-shadow:0 0 0 1.5px var(--kptu-surface); }
 /* 폰·폴드(~760px) 앱 머리 줄 차례: 아이콘 · 이름 · [사진 ▾][전체 ▾] …… [순서][가져올 곳] · 찾기(돋보기) · ⋯.
    단추 자리와 상자는 자리만 내주고(display:contents) 단추가 머리 줄에 바로 선다 — 찾기를 가져올 곳과 ⋯ 사이에 세우려고. 줄은 넘어가지 않는다. */
 @media(max-width:760px){
@@ -32,6 +34,15 @@
   #appView > .mobile-shell-header > .screen-tools-slot > [data-sf-tools="photos"] > .photos-head-more{ order:3; }
   #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > .mobile-shell-find{ order:2; flex:none; }
   #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > [data-mobile-view-name]{ flex:0 1 auto; }
+}
+/* 접은 폴드·좁은 폰(~380px, photos.js TIGHT와 같은 값): [순서]·[가져올 곳]은 ⋯ 안(photos.js) — 이름과 고르기 상자 글자가 다 읽히게 남은 폭을 쓴다. */
+@media(max-width:380px){
+  #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])){ gap:var(--ds-seg-inset); }
+  #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > [data-mobile-view-name]{ flex:none; }
+  /* 빈 칸과 아이콘 단추(32px 칸 안 18px 그림)는 사이를 두지 않는다 — 달로 건너뛴 동안의 [최신으로]가 더 서도 글자가 잘리지 않게. */
+  #appView > .mobile-shell-header > .screen-tools-slot > [data-sf-tools="photos"] > :is(.photos-sp,.photos-head-ic){ margin-left:calc(-1 * var(--ds-seg-inset)); }
+  #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > .mobile-shell-find{ margin-left:calc(-2 * var(--ds-seg-inset)); } /* 36px 칸이라 다른 아이콘 단추보다 4px 넓다 */
+  #appView > .mobile-shell-header > .screen-tools-slot > [data-sf-tools="photos"] > :is(.photos-view-select,.photos-filter){ padding:0 var(--ds-seg-pad-x); }
 }
 /* 폴드 펼침(600~760px): 찾기 칸이 늘 펼쳐져 있으니 남은 폭은 찾기 칸이 쓴다. */
 @media(min-width:600px) and (max-width:760px){
@@ -363,3 +374,5 @@
 #appView #photosView .has-src .photos-burst-mark{ right:20px; }
 #appView #photosView .diary-grid-item[data-photos-burst]{ box-shadow:2px 2px 0 -1px var(--ds-photo-scrim); }
 .photos-head-menu .photos-sort-ck{ display:inline-block; width:1.2em; color:var(--ds-kind-other-ink,currentColor); }
+/* 요청 4203: 달·날로 건너뛰면(jumpTo의 scrollIntoView) 그 날 머리 글자가 위에 붙은 머리 줄 아래에 오게 — 머리 줄은 건너뛰어도 보인 채라([최신으로]) 가리지 않게. */
+#appView #photosView [data-photos-day]{ scroll-margin-top:calc(var(--kptu-stick-top,0px) + var(--rh-head-h,0px)); }
