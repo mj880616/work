@@ -88,3 +88,20 @@ test('[자세히]: 보기 모양은 폴더 설정 한 칸(다른 설정 그대�
   assert.deepEqual(m.detailLine({props:{[id('브랜드')]:'가상상회', [id('색')]:opt.id, [id('봄')]:true, [id('가을')]:true}}, full), ['가상상회', opt.name, '봄·가을']);
   assert.deepEqual(m.detailLine({props:null}, full), []);
 });
+
+test('핏·실측 칸: 종류에 맞는 칸만, 지운 칸은 안 되살림, 숫자 읽기, 한 줄', async () => {
+  const M = await import('../app/note-wardrobe-model.mjs');
+  assert.deepEqual(M.measureNames('니트'), ['어깨', '가슴 단면', '총장', '소매']); assert.deepEqual(M.measureNames('팬츠'), M.measureNames('하의')); assert.deepEqual(M.measureNames('신발'), []);
+  const top = {id: 'f1', name: '셔츠', parent_id: null, props_def: null}, def = M.withMeasureProps(top, [top]);
+  assert.deepEqual(def.map(p => p.name), ['핏', '어깨', '가슴 단면', '총장', '소매']); assert.deepEqual(def[0].options.map(o => o.name), ['끼임', '딱', '적당', '큼']);
+  const cut = {...top, props_def: def.map(p => p.name === '소매' ? {...p, removed: true} : p)}; assert.equal(M.withMeasureProps(cut, [cut]), null);
+  assert.equal(M.withMeasureProps({id: 'x', name: '소품', props_def: null}, []), null);
+  assert.deepEqual(['47.5', ' 66 cm', '', '길다', '1000', '47~48'].map(M.parseMeasure), [47.5, 66, null, undefined, undefined, undefined]);
+  assert.equal(M.measureText({props: {[def[1].id]: 47.5, [def[3].id]: 66}}, def, '셔츠'), '어깨 47.5 · 총장 66cm'); assert.equal(M.measureText({props: {}}, def, '셔츠'), '');
+});
+test('저장 답 합치기: 다른 기기가 적은 칸을 받고, 아직 안 보낸 칸은 남긴다', async () => {
+  const {mergeSaved} = await import('../app/life-folders.mjs');
+  const note = {updated_at: '1', props: {a: 1, b: 2, c: 3}};
+  assert.deepEqual(mergeSaved(note, {updated_at: '2', props: {a: 9, d: 4}}, new Set(['b'])), {updated_at: '2', props: {a: 9, d: 4, b: 2}});
+  assert.deepEqual(mergeSaved(note, {updated_at: '2'}).props, note.props); assert.equal(mergeSaved(note, null), note);
+});

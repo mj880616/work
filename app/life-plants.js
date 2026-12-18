@@ -10,6 +10,7 @@ import {listNoteTimeline, addNoteTimeline, editNoteTimeline, trashNoteTimeline, 
 import {groupByDay, dayHead, entryBody, entryLine, markOf, notePhotoFiles, seoulDay} from './note-timeline-model.mjs';
 import {markIconHtml} from './note-timeline-icons.mjs';
 import {effectiveProps, setValue, TEXT_MAX} from './note-props-model.mjs';
+import {mergeSaved} from './life-folders.mjs';
 import {firstPhoto} from './note-wardrobe-model.mjs';
 import {noteFolderId, noteLineTitle} from './note-tree.mjs';
 import {saveNoteProps, renameNoteTitle, readNoteDoc} from './basket-data.js';
@@ -41,6 +42,7 @@ const numText = (n, unit = '') => (typeof n === 'number' ? `${n.toLocaleString('
 export function mountPlants(el, rt = window.KPTURuntime) {
   const S = {phase: 'idle', folders: [], notes: [], place: null, open: null, fresh: [], seq: 0, scope: '', water: new Map(), size: new Map(), logs: new Map(), tl: 'ok', picked: null, boot: false};
   const previews = new Map(), photos = new Map(); // 식물 id → 방금 고른 사진(이번 접속 미리보기) / 'id:파일:크기' → 이미 만든 사진 요소
+  const dirty = new Map();                        // 식물 id → 서버에 아직 안 간 칸 열쇠
   const lines = new Map();                        // 식물 하나의 서버 쓰기 줄(판 확인이 서로 부딪히지 않게 한 번에 하나)
   el.innerHTML = '<div class="lw lp"><div class="lw-list" data-lw-list></div><div class="lw-detail" data-lw-detail hidden></div></div><input type="file" accept="image/*" hidden data-lw-file>';
   const list = el.querySelector('[data-lw-list]'), detail = el.querySelector('[data-lw-detail]'), filePick = el.querySelector('[data-lw-file]'), frame = el.querySelector('.lw');
@@ -92,7 +94,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
   function reset(scope = '') {
     S.scope = scope; S.phase = 'idle'; S.folders = []; S.notes = []; S.place = null; S.open = null; S.fresh = []; S.water = new Map(); S.size = new Map(); S.logs = new Map(); S.tl = 'ok';
     pick.stop(); for (const url of previews.values()) URL.revokeObjectURL(url);
-    previews.clear(); photos.clear(); lines.clear();
+    previews.clear(); photos.clear(); dirty.clear(); lines.clear();
   }
 
   // ---------- 그리기: 목록 ----------
@@ -310,22 +312,25 @@ export function mountPlants(el, rt = window.KPTURuntime) {
   // ---------- 고치기(화면부터, 서버는 뒤에서) ----------
   const patchNote = (id, fn) => { S.notes = S.notes.map(n => n.id === id ? fn(n) : n); if (here()) draw(); };
   function inLine(id, job) { const run = (lines.get(id) || Promise.resolve()).then(job); lines.set(id, run.catch(() => {})); return run; }
-  const merge = (id, row) => { if (row) S.notes = S.notes.map(n => n.id === id ? {...n, updated_at: row.updated_at || n.updated_at, ...(row.attachments ? {attachments: row.attachments} : {})} : n); };
+  const merge = (id, row) => { if (row) S.notes = S.notes.map(n => n.id === id ? mergeSaved(n, row, dirty.get(id)) : n); };
   function setProps(id, patch) {
     const note = noteOf(id); if (!note) return;
     const before = Object.fromEntries(Object.keys(patch).map(k => [k, note.props?.[k] ?? null]));
     const apply = values => patchNote(id, n => ({...n, props: Object.entries(values).reduce((p, [k, v]) => setValue(p, k, v), n.props)}));
-    void quickAct({key: `plant:${id}:props`, apply: () => apply(patch), revert: () => apply(before),
+    const mark = dirty.get(id) || new Set(); dirty.set(id, mark);
+    void quickAct({key: `plant:${id}:props`, apply: () => { for (const k of Object.keys(patch)) mark.add(k); apply(patch); }, revert: () => { for (const k of Object.keys(patch)) mark.delete(k); apply(before); },
       send: () => inLine(id, async () => {
         const now = noteOf(id); if (!now) return null;
+        const sent = [...mark], mine = base => sent.reduce((p, k) => setValue(p, k, now.props?.[k] ?? null), base);
         let row;
-        try { row = await saveNoteProps(id, {props: now.props, version: now.updated_at}, rt); }
+        try { row = await saveNoteProps(id, {props: mine(now.props), version: now.updated_at}, rt); }
         catch (error) {
           if (error?.code !== 'note_changed') throw error;
           const fresh = await readNoteDoc(id, rt); if (!fresh) throw error;
-          row = await saveNoteProps(id, {props: Object.keys(patch).reduce((p, k) => setValue(p, k, now.props?.[k] ?? null), fresh.props), version: fresh.updated_at}, rt);
+          row = await saveNoteProps(id, {props: mine(fresh.props), version: fresh.updated_at}, rt);
         }
-        merge(id, row); return row;
+        merge(id, row); for (const k of sent) if ((noteOf(id)?.props?.[k] ?? null) === (now.props?.[k] ?? null)) mark.delete(k);
+        return row;
       })});
   }
   function setTitle(id, title) {

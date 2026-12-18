@@ -291,3 +291,90 @@ test('[자세히]: 여러 줄 메모는 처음부터 다 보인다', async ({ pa
   const memo = view(page).locator('[data-lw-memo-in]'); await expect(memo).toBeVisible();
   expect(await memo.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });
+
+// 요청 #4749: 핏(끼임·딱·적당·큼)·종류에 맞는 실측 숫자 칸, 다른 기기가 적은 칸을 덮지 않기.
+for (const [label, width, height, touch] of SIZES) test.describe(`핏·실측 ${label}`, () => {
+  test.use({ hasTouch: touch });
+
+  test('한 벌: 핏 고르기·실측 숫자 저장, 숫자 아니면 되돌림, 종류를 바꾸면 그 종류의 칸, 목록 [자세히]에 한 줄', async ({ page }) => {
+    const { errors, s, row } = await open(page, width, height);
+    await openCloth(page, 101);
+    const d = detail(page), size = n => d.getByLabel(`${n}(cm)`, { exact: true }), fit = n => d.locator('.lw-fits').getByRole('button', { name: n, exact: true });
+    const value = name => { const p = s.folders.find(f => f.id === U(2)).props_def.find(x => x.name === name); const v = row(U(101)).props?.[p.id]; return p.type === 'select' ? p.options.find(o => o.id === v)?.name : v; };
+    await expect(d.locator('.lw-fits button')).toHaveText(['끼임', '딱', '적당', '큼']);
+    await expect(d.locator('.lw-size > span:first-child')).toHaveText(['어깨', '가슴 단면', '총장', '소매']);
+    await fit('적당').click(); await expect(fit('적당')).toHaveAttribute('aria-pressed', 'true');
+    await size('어깨').fill('47.5'); await size('가슴 단면').fill('55.5cm'); await page.keyboard.press('Enter');
+    await expect(size('가슴 단면')).toHaveValue('55.5');
+    await expect.poll(() => [value('핏'), value('어깨'), value('가슴 단면')]).toEqual(['적당', 47.5, 55.5]);
+    await size('총장').fill('길다'); await page.keyboard.press('Enter'); await expect(page.locator('.kptu-notice-text')).toContainText('숫자로 써 주세요'); await expect(size('총장')).toHaveValue('');
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-lwm-${width}.png` });
+    expect(await over(page)).toBeLessThanOrEqual(0);
+    await d.locator('[data-lw-kind-set]').selectOption({ label: '하의' });
+    await expect(d.locator('.lw-size > span:first-child')).toHaveText(['허리 단면', '엉덩이 단면', '허벅지 단면', '밑위', '밑단', '총장']);
+    await d.locator('[data-lw-kind-set]').selectOption({ label: '상의' }); await expect(size('어깨')).toHaveValue('47.5');
+    await page.keyboard.press('Escape'); await view(page).locator('[data-lw-look]').click();
+    await expect(view(page).locator(`[data-lw-card="${U(101)}"]`)).toContainText('핏 적당'); await expect(view(page).locator(`[data-lw-card="${U(101)}"]`)).toContainText('어깨 47.5 · 가슴 단면 55.5cm');
+    expect(errors).toEqual([]);
+  });
+
+  test('열어 둔 사이 다른 기기가 적은 칸을 지우지 않는다(이름을 고친 뒤 칸 저장)', async ({ page }) => {
+    const { errors, row } = await open(page, width, height);
+    await openCloth(page, 101);
+    const other = row(U(101)); other.props = { ...other.props, [P.brand.id]: '다른 기기 상표' }; other.updated_at = '2026-10-06T01:00:30.000000+00:00';
+    const d = detail(page);
+    await d.locator('[data-lw-title]').fill('가상 새 이름'); await page.keyboard.press('Enter'); await expect.poll(() => row(U(101)).title).toBe('가상 새 이름');
+    await d.locator(`[data-lw-check="${P.winter.id}"]`).click();
+    await expect.poll(() => row(U(101)).props[P.winter.id]).toBe(true);
+    expect(row(U(101)).props[P.brand.id]).toBe('다른 기기 상표'); await expect(d.locator(`[data-lw-prop="${P.brand.id}"]`)).toHaveValue('다른 기기 상표');
+    expect(errors).toEqual([]);
+  });
+
+  test('새 옷 판: 핏·실측을 함께 저장, 신발은 칸 없음', async ({ page }) => {
+    const { errors, s } = await open(page, width, height);
+    await view(page).locator('[data-lw-new]').click();
+    const sheet = page.locator('#lifeClothSheet'), body = sheet.locator('[data-ls-body]');
+    await sheet.locator('[data-ls-name]').fill('가상 새 셔츠');
+    await sheet.getByRole('button', { name: '신발', exact: true }).click(); await expect(body).toBeHidden();
+    await sheet.getByRole('button', { name: '상의', exact: true }).click(); await body.locator('summary').click();
+    await body.getByRole('button', { name: '큼', exact: true }).click(); await body.getByLabel('총장(cm)', { exact: true }).fill('72');
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-lwn-${width}.png` });
+    await sheet.locator('[data-ls-save]').click(); await expect(sheet).toHaveCount(0);
+    const def = s.folders.find(f => f.id === U(2)).props_def, made = s.notes.find(n => n.title === '가상 새 셔츠');
+    expect(made.props[def.find(p => p.name === '총장').id]).toBe(72); expect(made.props[def.find(p => p.name === '핏').id]).toBe(def.find(p => p.name === '핏').options[3].id);
+    expect(errors).toEqual([]);
+  });
+});
+
+// 사용자 신고(12/19 폰 앱): 입은 날을 뺄 수 없음·달력으로도 보기, 종류 줄이 위아래로도 밀리고 막대가 보임, [자세히]에서 누르면 사진이 글 위로 튐.
+for (const [label, width, height, touch] of SIZES) test.describe(`입은 날·종류 줄 ${label}`, () => {
+  test.use({ hasTouch: touch });
+
+  test('입은 날: [오늘 입음] 다시 누르면 빠짐, 달력에서 지난 날 넣고 빼기, 목록 [빼기], 앞날은 못 누름', async ({ page }) => {
+    const { errors, row } = await open(page, width, height);
+    await openCloth(page, 101);
+    const d = detail(page), wear = d.locator('[data-lw-wear]'), day = k => d.locator(`[data-lw-day="${k}"]`), worn = () => row(U(101)).metadata.wardrobe?.worn || [];
+    await wear.click(); await expect(wear).toHaveAttribute('aria-pressed', 'true'); await expect(day('2026-10-06')).toHaveAttribute('aria-pressed', 'true'); await expect.poll(worn).toEqual(['2026-10-06']);
+    await wear.click(); await expect(wear).toHaveAttribute('aria-pressed', 'false'); await expect.poll(worn).toEqual([]);
+    await expect(day('2026-10-07')).toBeDisabled(); await expect(d.locator('[data-lw-month="1"]')).toBeDisabled();
+    await day('2026-10-03').click(); await d.locator('[data-lw-month="-1"]').click(); await expect(d.locator('.lw-cal-head')).toContainText('2026년 9월');
+    await day('2026-09-30').click(); await expect.poll(worn).toEqual(['2026-10-03', '2026-09-30']);
+    await expect(d.locator('.lw-worn li')).toHaveCount(2);
+    if (process.env.SHOT) { await d.locator('.lw-cal-head').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT}-lwc-${width}.png`, fullPage: true }); }
+    await d.locator('[data-lw-day-off="2026-10-03"]').click(); await expect.poll(worn).toEqual(['2026-09-30']); await expect(d.locator('.lw-worn li')).toHaveCount(1);
+    expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
+  });
+
+  test('종류 줄은 옆으로만 밀리고 막대 없음, [자세히] 줄을 누르는 동안 사진이 글과 겹치지 않음', async ({ page }) => {
+    const { errors } = await open(page, width, height);
+    const chips = view(page).locator('.lw-chips').first();
+    expect(await chips.evaluate(el => [getComputedStyle(el).overflowY, el.offsetHeight - el.clientHeight, el.offsetWidth - el.clientWidth])).toEqual(['hidden', 0, 0]);
+    await view(page).locator('[data-lw-look]').click();
+    const card = view(page).locator(`[data-lw-card="${U(101)}"]`), gap = () => card.evaluate(el => el.querySelector('.lw-name').getBoundingClientRect().left - el.querySelector('.lw-pic').getBoundingClientRect().right);
+    expect(await gap()).toBeGreaterThan(0);
+    const b = await card.locator('.lw-name').boundingBox();
+    await page.mouse.move(b.x + 20, b.y + 6); await page.mouse.down(); await page.waitForTimeout(150);
+    expect(await gap()).toBeGreaterThan(0); await page.mouse.up(); await expect(detail(page).locator('[data-lw-title]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});

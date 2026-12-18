@@ -236,10 +236,13 @@ export const PROP_TEMPLATES = [
 // only = 그 이름의 칸만(옷장 [자세히] 칸 더하기).
 export function templateDef(def, key, rand, only = null) {
   const found = PROP_TEMPLATES.find(x => x.key === key); if (!found) throw new Error('틀을 찾지 못했어요.');
-  const t = only ? {...found, props:found.props.filter(p => only.includes(p.name))} : found;
+  return propsDef(def, only ? found.props.filter(p => only.includes(p.name)) : found.props, rand);
+}
+// 칸 모양 목록(틀의 props와 같은 모양)을 지금 칸 세트 뒤에 더한다. 자리가 모자라면 throw.
+export function propsDef(def, props, rand) {
   let list = Array.isArray(def) ? [...def] : [];
-  if (live(list).length + t.props.length > PROP_LIMIT || list.length + t.props.length > PROP_ALL_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
-  for (const src of t.props) {
+  if (live(list).length + props.length > PROP_LIMIT || list.length + props.length > PROP_ALL_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
+  for (const src of props) {
     const p = {id:newPropId(list, rand), name:src.name, type:src.type};
     if (src.prefix) p.prefix = src.prefix;
     if (src.digits) p.digits = src.digits;

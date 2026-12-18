@@ -8,7 +8,8 @@
 .lw{ display:flex; align-items:flex-start; gap:var(--ds-gap-pane); min-width:0; }
 .lw-list{ flex:1 1 0; min-width:0; }
 .lw-head{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-bar-touch); padding:0 var(--ds-gap-bar); }
-.lw-chips{ flex:1 1 0; display:flex; flex-wrap:nowrap; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
+.lw-chips{ flex:1 1 0; display:flex; flex-wrap:nowrap; min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; }
+.lw-chips::-webkit-scrollbar{ display:none; }
 #appView .lw button.lw-add,#appView .lw .lw-acts button.row-act,#appView .lw-pick button.row-act{ flex:none; color:var(--kptu-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); white-space:nowrap; }
 .lw-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ds-gap-bar); padding:var(--ds-gap-bar); }
 @media (min-width:600px){ .lw-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
@@ -28,8 +29,9 @@
 @media (min-width:600px){ .lw-rows{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (min-width:1100px){ .lw-rows{ grid-template-columns:repeat(3,minmax(0,1fr)); } .lw.has-detail .lw-rows{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .lw-row{ box-sizing:border-box; min-height:calc(var(--lw-side) + var(--ds-gap-bar) * 2); padding:var(--ds-gap-bar) 0 var(--ds-gap-bar) calc(var(--lw-side) + var(--ds-button-gap)); border-bottom:var(--ds-line-width) solid var(--ds-line); }
-#appView .lw .lw-row button.lw-open{ position:static; gap:0; white-space:normal; }
-.lw-row .lw-pic{ position:absolute; left:0; top:var(--ds-gap-bar); width:var(--lw-side); }
+/* 단추가 사진 자리까지 품는다 — 누르는 동안 작아져도(공용 눌림) 사진과 글이 함께 움직이고 겹치지 않는다. */
+#appView .lw .lw-row button.lw-open{ --lw-in:calc(var(--lw-side) + var(--ds-button-gap)); position:relative; gap:0; width:calc(100% + var(--lw-in)); margin-left:calc(var(--lw-in) * -1); padding-left:var(--lw-in); white-space:normal; }
+.lw-row .lw-pic{ position:absolute; left:0; top:0; width:var(--lw-side); }
 .lw-row .lw-name{ padding-right:var(--ds-bar-touch); font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
 .lw-line{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-meta); line-height:1.4; }
 .lw-note{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); line-height:1.4; overflow-wrap:anywhere; }
@@ -68,11 +70,27 @@
 .lw-unit{ display:inline-flex; align-items:baseline; gap:2px; white-space:nowrap; }
 #appView .lw .lw-field .lw-unit input{ flex:none; width:auto; min-width:2ch; max-width:12ch; field-sizing:content; }
 .lw-unit em{ font-style:normal; color:var(--kptu-muted); }
+/* 실측 숫자 칸: 이름 + 숫자 cm를 한 줄에 둘씩, 넘치면 다음 줄 */
+.lw-sizes{ flex:1 1 0; display:grid; grid-template-columns:repeat(auto-fill,minmax(8.5em,1fr)); gap:0 var(--ds-button-gap); min-width:0; }
+#appView .lw-size{ display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:var(--ds-chip-row-gap); min-width:0; min-height:var(--ds-bar-touch); margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); }
+.lw-size > span:first-child{ color:var(--kptu-muted); white-space:nowrap; }
+#appView .lw .lw-size .lw-unit input,.lw-form .lw-field .lw-size input[type="text"]{ flex:none; width:5ch; text-align:right; }
+.lw-fits{ display:inline-flex; flex-wrap:nowrap; flex:none; }
 .lw-more-box > summary{ display:flex; align-items:center; min-height:var(--ds-bar-touch); color:var(--kptu-muted); font-size:var(--ds-text-meta); cursor:pointer; }
 .lw-more-box > summary::before{ content:'›'; margin-right:var(--ds-chip-row-gap); }
 .lw-more-box[open] > summary::before{ transform:rotate(90deg); }
 .lw-sec{ margin:var(--ds-gap-pane) 0 var(--ds-chip-row-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); }
-.lw-worn{ display:flex; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-gap-pane); margin:0; font-size:var(--ds-text-meta); }
+.lw-cal-head{ display:flex; align-items:center; gap:var(--ds-button-gap); font-size:var(--ds-text-row); }
+.lw-cal{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:auto; grid-auto-rows:var(--ds-bar-touch); max-width:24em; }
+.lw-cal-w{ color:var(--kptu-muted); font-size:var(--ds-text-meta); text-align:center; }
+#appView .lw button.lw-cal-d{ display:flex; align-items:center; justify-content:center; width:100%; min-width:0; padding:0; color:var(--kptu-ink); font-size:var(--ds-text-row); }
+#appView .lw button.lw-cal-d:disabled{ color:var(--kptu-faint); }
+.lw-cal-d span{ display:grid; place-items:center; width:2em; height:2em; border-radius:50%; }
+.lw-cal-d.is-today span{ box-shadow:inset 0 0 0 var(--ds-line-width) var(--kptu-ink); }
+.lw-cal-d[aria-pressed="true"] span{ background:var(--kptu-primary); color:var(--kptu-on-primary,var(--kptu-surface)); }
+.lw-worn{ margin:var(--ds-gap-bar) 0 0; padding:0; list-style:none; font-size:var(--ds-text-row); }
+.lw-worn li{ display:flex; align-items:center; justify-content:space-between; max-width:24em; min-height:var(--ds-bar-touch); border-bottom:var(--ds-line-width) solid var(--ds-line); }
+#appView .lw .lw-acts button.row-act[aria-pressed="true"]{ color:var(--kptu-primary-text); }
 /* [＋ 새 옷] 판: 폰·폴드는 공용 아래 판 그대로, PC(1100px~)는 오른쪽 아래 떠 있는 판. */
 @media (min-width:1100px){ #lifeClothSheet.bottom-sheet{ inset:auto 24px 24px auto; border-radius:var(--ds-radius-box); } }
 .lw-form-head{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-bar-touch); }

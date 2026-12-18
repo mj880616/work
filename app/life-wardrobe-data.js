@@ -6,7 +6,7 @@ import {readNoteFolders, createNoteFolder, deleteNoteFolder, setNoteFolderTableV
 import {templateDef, effectiveProps} from './note-props-model.mjs';
 import {noteFolderId} from './note-tree.mjs';
 import {nextSortOrder, folderSiblings} from './library-tree.js';
-import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withDetailProps, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
+import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withDetailProps, withMeasureProps, kindFolders, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
 import {lifeOf} from './life-folders.mjs';
 
 export const WARDROBE_NAME = '옷장';
@@ -30,6 +30,7 @@ export async function readWardrobe(rt = window.KPTURuntime) {
     readFolderNotes(treeIds(root.id, folders), {names: root.parent_id ? [] : [root.name]}, rt),
     lifeOf(root) ? null : adoptFolder(root.id, folders, rt).then(next => { folders = next; }, () => {}),
   ]);
+  folders = await ensureMeasures(root.id, folders, rt);
   const tree = new Set(treeIds(root.id, folders));
   return {folders, root: folders.find(f => f.id === root.id), notes: rows.filter(n => !n.parent_note_id && tree.has(noteFolderId(n, folders)))};
 }
@@ -58,11 +59,20 @@ async function ensureRoot(folders, rt) {
     return {folders: again.folders, root};
   }
 }
+// 종류 폴더에 핏·실측 칸이 없으면 더한다(화면 버튼 없이 저절로, 처음 한 번). 못 더해도 옷은 그대로 보이고 다음에 열 때 다시 한다.
+async function ensureMeasures(rootId, folders, rt) {
+  const made = await Promise.all(kindFolders(rootId, folders).map(async f => {
+    const def = withMeasureProps(f, folders); if (!def) return null;
+    try { return [f.id, await setNoteFolderProps(f.id, def, rt)]; } catch { return null; }
+  }));
+  return made.filter(Boolean).reduce((list, [id, def]) => replace(list, id, {props_def: def}), folders);
+}
 async function ensureKind(root, folders, {id, name}, rt) {
   const has = folders.find(f => f.parent_id === root.id && (id ? f.id === id : f.name === name && f.name !== OUTFIT_FOLDER));
   if (has) return {folders, kind: has};
   const row = await createNoteFolder({name, parent_id: root.id, sort_order: sortOrder(folders, root.id)}, rt);
-  return {folders: [...folders, {props_def: null, table_view: null, ...row}], kind: row};
+  const next = await ensureMeasures(root.id, [...folders, {props_def: null, table_view: null, ...row}], rt);
+  return {folders: next, kind: next.find(f => f.id === row.id)};
 }
 // 종류 폴더까지 갖춘다(새 옷 저장·종류 바꾸기). kind = {id|null, name}.
 export async function ensurePlace(folders, kind, rt = window.KPTURuntime) {
