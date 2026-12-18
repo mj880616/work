@@ -148,7 +148,7 @@ function paintNavSubs(layout){
     const keyOf=r=>navRowKey(r,entry,subLabel(r));
     const want=rows.map(keyOf).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>b.dataset.navKey||'').join();
     if(entry&&head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)} // MENU125: [노트]는 화면 이름(view)이 없는 칸(노트 화면) — 머리 주소는 그대로 둔다
-    head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry))); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
+    head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry||(head.dataset.basketKindNav?'basket':''))));/* MENU125b: [노트] 칸 머리가 여는 화면은 노트 화면(basket)이고 그 줄이 하위 줄에 있다 — 머리에 또 표시하지 않는다(지금 보는 줄 하나) */ // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
     if(want!==have)box.replaceChildren(...rows.map(r=>{
       const a=document.createElement('a');a.className='nav-sub-btn';a.href=r.view==='basket'?`./?view=basket&pane=note${r.tab?`&nv=${NV_OF_TAB[r.tab]||r.tab}`:''}`:`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
       // 보이는 줄 목록이 화면 목록과 다른 칸(rows — [읽기]): 누르기는 아래 막대와 같은 길(read-bar.js data-read-bar-item), 고른 표시는 라우터가 맡는 화면·보기로(data-nav-views·data-nav-tab).

@@ -95,7 +95,11 @@ function setFilter(v) {
   // RTB2: 아래 막대(read-bar.js)·머리 제목(topbar-actions.js)이 지금 보기를 다시 그린다.
   window.dispatchEvent(new CustomEvent('kptu:read-place', {detail: {view: 'reading', tab: state.filter}}));
 }
-// MENU125b: 아래 막대 [저장한 글]은 이 화면으로 오기만 하고(보기는 늘 [전체]), 옛 [밑줄]·[메모] 보기 부탁은 없다 — 그 둘은 노트 안 [밑줄·메모] 칸이다.
+// MENU125b: 아래 막대·왼쪽 메뉴 [저장한 글]을 이 화면에서 다시 누르면(read-bar.js) 늘 [전체]. 옛 [밑줄]·[메모] 보기 부탁은 없다 — 그 둘은 노트 안 [밑줄·메모] 칸이다.
+window.addEventListener('kptu:reading-all', () => {
+  if (window.KPTURouter?.current !== 'reading' || state.filter === DEFAULT_FILTER) return;
+  setFilter(DEFAULT_FILTER); drawList();
+});
 // S70-83 고른 폴더도 보기 탭과 같은 방식(주소 ?folder=에만, 기록 칸 늘리지 않음). 폴더 목록을 읽기 전에는 주소 값을 그대로 들고 있다가 읽은 뒤 맞춘다.
 const folderFromUrl = () => String(window.KPTURouter?.place?.('reading')?.folder || '');
 function setFolder(v) {

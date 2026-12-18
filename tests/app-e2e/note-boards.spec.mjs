@@ -5,6 +5,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { checkSplit } from './helpers/split-check.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
 import { boardListScope, boardRowIn, pickBoard, currentBoardName } from './helpers/note-board-list.mjs';
+import { noteViewOpen } from './helpers/note-view.mjs';
 // S48-28: 보드 이름은 공용 작은 글 입력창(.kptu-ask, app/small-notice.js askText)으로 묻는다. 글을 넣고 [확인]을 누른다.
 async function answerText(page, value) {
   const ask = page.locator('.kptu-ask');
@@ -143,7 +144,7 @@ test('PC: 보드 없음 = [+ 새 보드]와 빈 안내([전체] 없음) → 새 
   await expect(page.locator('[data-nbw-none]')).toBeHidden();
   // 다시 보드: 붙은 칸 자리 그대로(다른 보기 갔다 와도).
   const left = await page.locator('[data-nb-card="n1"]').evaluate(n => n.style.left);
-  await page.locator('.nv-switch [data-note-view="list"]').click(); await page.locator('[data-read-bar-item="board"]:visible').click();
+  await noteViewOpen(page, 'list'); await page.locator('[data-read-bar-item="board"]:visible').click();
   await expectCurrent(page, '국회 대응');
   await expect(page.locator('[data-nb-card="n1"]')).toHaveCSS('left', left);
   expect(errors).toEqual([]);
@@ -473,7 +474,7 @@ for (const width of [1280, 412]) test(`PC 마우스: 빈 판 우클릭 [새 노�
   // ③ 빈 채로 바깥 누름 = 안 만듦
   await open();
   const b = await boardBox.boundingBox();
-  await page.mouse.click(b.x + b.width - 30, b.y + b.height - 30);
+  await page.mouse.click(b.x + 30, b.y + b.height - 30); // 판 왼쪽 아래 빈 곳(폰 오른쪽 아래는 떠 있는 [+ 새 노트] — MENU125b)
   await expect(input).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(posts.length).toBe(1);

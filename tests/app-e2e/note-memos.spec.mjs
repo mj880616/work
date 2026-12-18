@@ -3,7 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
-import { marksTab } from './helpers/note-view.mjs';
+import { marksTab, noteViewOpen, MEMOS_BOX } from './helpers/note-view.mjs';
 
 // S69-94 NOTE-메모통일(명진 11/25 03:14~03:17 "생각 질문 인용 구분은 불필요 / 걍 다 메모로 통일 / 남기는 형식은 댓글인데 부르는 명칭은 메모 남기기 /
 // 메모를 모아두는 화면에서는 메모도 보이지만 그 메모를 남긴 원문 기록으로 연결도 되어야"):
@@ -122,22 +122,20 @@ for (const width of [390, 1280]) {
     await expect(th.locator('[data-cm-count]')).toHaveText('메모 1');
     expect(memos.posts).toEqual([{ workspace_id: 'w', target_type: 'reading', target_id: R1, target_title: '가상 칼럼', body: '칼럼에 남긴 메모' }]);
     await expect(th.locator('[data-cm-text]')).toHaveValue('');
-    // 저장한 글 [메모] 탭: 이 화면 글에 남긴 메모만(지운 글 메모는 링크 꺼짐).
+    // 남긴 메모가 모아 보기에 바로 보인다(지운 글 메모는 링크 꺼짐).
     if (width < 761) await page.locator('#readingView [data-rd-back]').click();
-    // RTB2(2026-12-10): [메모]는 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
-    const memoTab = page.locator('[data-read-bar-item="memos"]:visible');
-    await expect(memoTab).toHaveText('메모');
-    await memoTab.click();
-    await expect(page.locator('#readingView [data-rd-memo-list] [data-memo-line]')).toHaveCount(2);
-    await expect(page.locator('#readingView [data-rd-memo-list] .memo-line-off')).toContainText('원래 기록이 없어요');
+    // MENU125b: [메모]는 [노트] 안 [밑줄·메모] 칸의 전환 하나다(저장한 글 화면에서 바로 간다).
+    await noteViewOpen(page, 'comment');
+    await expect(page.locator(MEMOS_BOX + ' [data-memo-line]')).toHaveCount(5); // 저장한 글 2 + 노트 3 — 모아 보기는 노트 화면 한 곳
+    await expect(page.locator(MEMOS_BOX + ' .memo-line-off').filter({ hasText: '원래 기록이 없어요' })).toHaveCount(2);
     // 같은 메모 줄 부품(memoRowHtml)을 쓰는 다른 화면(저장한 글 [메모] 탭)도 같은 모양 — 상자 없음·왼쪽 정렬·두 줄.
-    await expectMemoLines(page, '#readingView [data-rd-memo-list]');
+    await expectMemoLines(page, MEMOS_BOX);
 
     // 노트 › [메모] 보기(옛 [댓글]): 탭 이름 '메모', 생각·질문·인용 칩 없음, 출처 칩.
     await notes(page);
     await marksTab(page, 'comment'); // MENU125b: [밑줄·메모] 칸을 열면 그 안 [메모] 전환이 보인다
     await expect(view(page)).toHaveText('메모');
-    await expect(page.locator('.nv-switch')).not.toContainText('댓글');
+    await expect(page.locator('.nv-switch:visible')).not.toContainText('댓글');
     await tap(page, view(page), width);
     // NOTE-밑줄탭 ①: 칩마다 개수.
     await expect(page.locator('[data-memo-group]')).toHaveText(['전체 5', '노트 3', '저장한 글 2']);
@@ -198,7 +196,7 @@ for (const width of [390, 1280]) {
     // 노트 머리의 #회의 → [태그] 보기(노트를 닫는다) → [목록] 보기.
     await tap(page, page.locator('[data-note-meta-tags] [data-note-tag="회의"]'), width);
     await expect(page.locator('[data-note-detail]')).toBeHidden();
-    await tap(page, page.locator('.nv-switch [data-note-view="list"]'), width);
+    await noteViewOpen(page, 'list');
     await (await screenFind(page)).fill('고친 질문');
     await expect(page.locator('#noteRows .basket-title-text')).toHaveText(['회의 메모']);
     await (await screenFind(page)).fill('');
@@ -220,7 +218,7 @@ test('[폴더]에는 메모·밑줄 줄이 없고 [메모] 보기 단추로 모�
   await expect(page.locator('[data-memo-group]')).toHaveText(['전체 4', '노트 3', '저장한 글 1']);
   await page.locator('[data-memo-group="note"]').tap();
   await expect(page.locator('#noteRows [data-memo-line]')).toHaveCount(3);
-  await page.locator('.nv-switch [data-note-view="tag"]').tap();
+  await noteViewOpen(page, 'tag'); // [노트] 칸으로 돌아와 [태그]
   await expect(page.locator('[data-nt-tag]')).toHaveText(['#읽기2', '#바다1', '#회의1']);
   expect(errors).toEqual([]);
 });

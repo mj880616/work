@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { noteViewOpen } from './helpers/note-view.mjs';
 
 // S68-38c 노트 보드 글 상자·선 곡선(명진 11/23 08:32·08:47). S69-82: 글 상자는 생각 지도 상자가 됨(note-board-mindmap.spec.mjs가 가지·꾸미기를 본다).
 // - 상자: [+ 주제]·빈 곳 두 번 누르기(PC 더블클릭)로 그 보드에만 있는 짧은 글. 누르면 고르기, 다시 누르면 고치기, 끌면 옮기기, 고른 상자 위 막대에 [삭제].
@@ -246,7 +247,7 @@ test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌�
   expect(linkCalls.filter(x => x.method === 'PATCH').length).toBe(patchesBefore);
   await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); // 고른 선 풀기
   // 노트 목록·검색에는 글 상자가 없다.
-  await page.locator('.nv-switch [data-note-view="list"]').click();
+  await noteViewOpen(page, 'list');
   await expect(page.locator('[data-note-rows]')).toContainText('가 생각');
   await expect(page.locator('[data-note-rows]')).not.toContainText('고친 생각');
   await page.locator('[data-read-bar-item="board"]:visible').click();

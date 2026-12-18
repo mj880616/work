@@ -194,7 +194,7 @@ for (const width of [390, 412, 884]) {
       return null;
     });
     await touch(cdp, 'touchStart', [blank]); await swipe(cdp, blank, { x: blank.x - 200, y: blank.y }, 6); await touch(cdp, 'touchEnd', []);
-    await expect(page.locator('[data-read-bar-item="board"]:visible')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'board');
     expect(await noOverflow(page)).toBe(true);
     expect(errors).toEqual([]);
   });

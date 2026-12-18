@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { noteViewOpen } from './helpers/note-view.mjs';
 
 // S69-82 노트 › 보드 → 브레인스토밍·마인드맵(명진 11/24 23:51 "전체를 브레인 스토밍 마인드맵 하게. 제대로 개선", docs/design/note-board-mindmap.md).
 // - 상자(보드에만 있는 글, 서버 표 app_note_board_texts): 가로 글(글 길이만큼 폭), 고른 채 Tab = 하위 가지, Enter = 형제 가지, Delete = 지우기(아래가 있으면 확인).
@@ -260,7 +261,7 @@ test('PC: 선택한 상자 막대로 색·모양·글자 크기, 다시 눌러 �
   await expect.poll(() => textCalls.filter(c => c.method === 'DELETE').length).toBe(1);
   await expect(page.locator('[data-nb-lines] [data-nb-line]')).toHaveCount(0);
   // 노트 목록에는 상자가 나오지 않는다.
-  await page.locator('.nv-switch [data-note-view="list"]').click();
+  await noteViewOpen(page, 'list');
   await expect(page.locator('[data-note-rows]')).toContainText('가 노트');
   await expect(page.locator('[data-note-rows]')).not.toContainText('가지 둘');
   expect(await noOverflow(page)).toBe(true);

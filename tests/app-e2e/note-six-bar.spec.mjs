@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { noteCell } from './helpers/note-view.mjs';
 
 // MENU125b(요청 4688번, 2026-12-17 사용자 결정 안 A, docs/design/approved/menu-six.md): 노트 안 6칸 막대의 자리와 첫 모양.
@@ -51,6 +52,22 @@ for (const width of [360, 412, 700]) test(`[+ 새 노트]는 6칸 막대 바로 
   expect(apart(last, await box(add))).toBe(true);
   expect(last.b).toBeLessThanOrEqual(bar.y);
   expect(errors).toEqual([]);
+});
+
+// 보드: 판 오른쪽 아래 미니맵 단추(접힘·펼침)도 [+]와 겹치지 않는다.
+for (const width of [360, 412, 700]) test(`보드에서 [+ 새 노트]가 판 위 단추를 가리지 않는다 (${width})`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 860 });
+  await installViewPrefsServer(page, { note_view: 'board', note_boards: [{ id: 'b1a2b3c4', name: '가상 보드' }], note_board: 'b1a2b3c4' });
+  await openHome(page);
+  await serve(page);
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  const mini = page.locator('[data-nb-mini]'), add = page.locator('[data-note-new]');
+  await expect(mini).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    expect(apart(await box(mini), await box(add))).toBe(true);
+    await page.locator('[data-nb-mini-toggle]').click(); // 접힘 ↔ 펼침
+  }
 });
 
 for (const width of [412, 1280]) test(`노트 안 6칸이 모두 그 화면을 연다 (${width})`, async ({ page }) => {

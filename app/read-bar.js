@@ -71,6 +71,7 @@ function go(id) {
     return;
   }
   if (to.view !== cur) router.go(to.view, {source: 'delegated'});
+  else if (to.view === 'reading') window.dispatchEvent(new CustomEvent('kptu:reading-all')); // 저장한 글에서 다시 누르면 [전체](메뉴로 들어온 것과 같은 보기)
 }
 // 누르기는 아래 막대와 PC 왼쪽 메뉴 [노트] 하위 줄(topbar-actions.js가 같은 줄 목록으로 그리는 링크)이 같은 길 하나.
 // 링크는 새 탭·가운데 누르기면 브라우저에 맡기고(라우터 같은 규칙), 아니면 주소 이동 없이 이 길로.

@@ -11,7 +11,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { readPicked } from './helpers/read-switch.mjs';
-import { marksTab } from './helpers/note-view.mjs';
+import { marksTab, MARKS_BOX } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a9140000-0000-4000-8000-000000000001', NT = 'a9140000-0000-4000-8000-0000000000c1';
@@ -96,16 +96,16 @@ async function reloadReady(page) {
   await page.reload();
   await page.waitForFunction(() => !!window.KPTURouter?.go && document.querySelector('#appView')?.classList.contains('kptu-ui-ready'), null, { timeout: 30000 });
 }
-const readingRows = page => page.locator('#readingView [data-rd-marks] .nh-row');
+const readingRows = page => page.locator(MARKS_BOX + ' .nh-row');
 const noteRows = page => page.locator('#basketView [data-nnm] .nh-row');
 async function readingMarks(page) {
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
-  // RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
+  // MENU125b: 저장한 글 화면에서 [노트] 안 [밑줄·메모] 칸으로 간다(모아 보기는 노트 화면 한 곳).
   const tab = page.locator('[data-read-bar-item="marks"]:visible');
-  await expect(tab).toHaveText('밑줄');
+  await expect(tab).toHaveText('밑줄·메모');
   await tab.click();
-  await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
+  await expect(readPicked(page)).toHaveText('밑줄·메모'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
   return tab;
 }
 async function noteMarks(page, n) {

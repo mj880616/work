@@ -170,7 +170,7 @@ test('PC: 비율 글자·80~120% 목록·[맞추기]·전체 화면(Esc·뒤로�
   for (const [x, y] of [[4, 4], [vb.width - 4, vb.height - 4], [vb.width / 2, 30], [30, vb.height / 2]])
     expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-note-board-wrap]'), [x, y]), `${x},${y}`).toBe(true);
   const covered = async sel => { const c = await center(page.locator(sel).first()); return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-note-board-wrap]'), [c.x, c.y]); };
-  expect(await covered('.nv-switch')).toBe(true); // 보기 탭은 덮였다
+  expect(await covered('[data-note-new]')).toBe(true); // 머리 줄 [+ 새 노트]는 덮였다(MENU125b: 보드에는 보기 전환이 없다)
   const tb = await page.locator('[data-note-board] .nb-view').boundingBox(); // BOARD-세로막대: 오른쪽 위 보기 줄
   expect(vb.width - (tb.x + tb.width)).toBeLessThanOrEqual(16); expect(tb.y - sb.y).toBeLessThanOrEqual(16);
   await expect(full).toHaveAttribute('aria-label', '전체 화면 끝내기 (Esc)');
@@ -185,13 +185,13 @@ test('PC: 비율 글자·80~120% 목록·[맞추기]·전체 화면(Esc·뒤로�
   await page.keyboard.press('Escape');
   await expect(wrap).not.toHaveClass(/nbw-full/);
   await expect(page.locator('[data-nbb]')).toBeVisible();
-  expect(await covered('.nv-switch')).toBe(false);
+  expect(await covered('[data-note-new]')).toBe(false);
   // 뒤로가기도 원래대로(보드 보기는 그대로).
   await full.click();
   await expect(wrap).toHaveClass(/nbw-full/);
   await page.goBack();
   await expect(wrap).not.toHaveClass(/nbw-full/);
-  await expect(page.locator('[data-read-bar-item="board"]:visible')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'board');
   await expect(cards(page)).toHaveCount(2);
   expect(errors).toEqual([]);
 });

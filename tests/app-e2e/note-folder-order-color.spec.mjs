@@ -6,6 +6,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { openNoteRowMenu, openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { noteViewOpen } from './helpers/note-view.mjs';
 // S49-38 FOLDER-순서·색 ② (설계 docs/design/folder-color-order.md): 노트 폴더·노트 끌기 순서(줄 사이 = 순서 / 줄 가운데 = 넣기), 색 8가지(고르기·새로고침 뒤 유지·
 // 폴더 고르기 창·꼬리표·포스트잇 같은 색), 노트 정렬 [내가 정한 순서]일 때만 노트 끌기, 폰은 꾹 눌러 끌기, 키보드는 Alt+↑↓(S70-04: 메뉴 [위로][아래로]는 없앴다). 이름·내용은 모두 가짜.
 test.use({ hasTouch: true });
@@ -182,7 +183,7 @@ test.describe('PC 1440', () => {
     // S87-09 A안: 보드 카드는 상자·바탕이 없는 아이콘 + 제목이라 폴더 색을 칠하지 않는다(나무·꼬리표·폴더 창만 같은 색).
     await expect(page.locator('.nb-card')).toHaveCount(4);
     await expect(page.locator('.nb-card[data-fc]')).toHaveCount(0);
-    await page.locator('[data-note-view="folder"]').click();
+    await noteViewOpen(page, 'folder');
     // 색 바꾸기.
     await pickColor(page, U(1), '자주');
     await expect(icon).toHaveAttribute('data-fc', '7');

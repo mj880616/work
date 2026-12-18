@@ -5,7 +5,7 @@ import { segBox } from './helpers/seg-box.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { nbBlank } from './helpers/note-board-fixture.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
-import { noteViewBtn } from './helpers/note-view.mjs';
+import { noteViewBtn, noteViewOpen } from './helpers/note-view.mjs';
 
 // NOTE-보기3가지 (요청함 10/29 15:05, 명진 15:10 '추천대로'): 노트 검색 칸 오른쪽 [폴더|목록|보드](S68-38 옛 이름 포스트잇).
 // 목록 = 모든 노트 최근 고친 순 한 줄(폴더 꼬리표·날짜), 보드 = 끝없이 넓은 판 위 제목만 보이는 같은 크기 작은 카드(S68-38), 끌어 놓으면
@@ -50,15 +50,15 @@ const press = async (page, l, width) => { await expect(l).toBeVisible(); if (wid
 for (const width of [412, 884, 1440]) {
   test(`세 보기 전환·목록 순서·보드 카드·검색 (${width})`, async ({ page }) => {
     const { errors } = await fixture(page, width);
-    await expect(view(page, 'folder')).toHaveAttribute('aria-pressed', 'true');
-    const head = await page.locator('.note-list-head').boundingBox(), sw = await segBox(page.locator('.nv-switch'));
+    await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'folder');
+    const head = await page.locator('.note-list-head').boundingBox(), sw = await segBox(page.locator('.nv-switch:visible'));
     expect(sw.height).toBeLessThanOrEqual(34);
-    // FOLDER-나무새기준 ⑧(01:25 탭 자리 규칙): 폰은 아래 탭 바로 위 가운데(일정 전환 줄과 같은 줄), 넓은 화면은 위 머리줄 안.
-    if (width < 761) { const tabs = await page.locator('.mobile-tabs').boundingBox(); expect(sw.y + sw.height).toBeLessThanOrEqual(tabs.y); expect(Math.abs(sw.x + sw.width / 2 - width / 2)).toBeLessThanOrEqual(2); }
-    else expect(sw.y + sw.height).toBeLessThanOrEqual(head.y + head.height + 1);
+    // MENU125b: 보기 전환 [폴더|목록|태그]는 어느 폭이든 위 머리줄 안. 폰 아래 탭 바로 위 가운데는 노트 안 6칸 막대.
+    if (width < 761) { const tabs = await page.locator('.mobile-tabs').boundingBox(), bar = await page.locator('[data-read-bar]:visible').boundingBox(); expect(bar.y + bar.height).toBeLessThanOrEqual(tabs.y + 0.5); expect(Math.abs(bar.x + bar.width / 2 - width / 2)).toBeLessThanOrEqual(2); }
+    expect(sw.y + sw.height).toBeLessThanOrEqual(head.y + head.height + 1);
     // 목록: 최근 고친 순(나 → 다 → 가), 폴더 노트에만 꼬리표.
     await press(page, view(page, 'list'), width);
-    await expect(view(page, 'list')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'list');
     await expect(page.locator('[data-nx-tree]')).toBeHidden();
     await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(3);
     await expect(page.locator('#noteRows .basket-title-text')).toHaveText(['나 노트', '다 노트', '가 노트']);
@@ -137,7 +137,7 @@ test('보드 카드 끌어 놓기: 그 보드 자리만 서버 저장, 끈 칸�
   await expect(card).toHaveClass(/nb-sel/);
   // 다른 보기로 갔다 와도(다시 그림) 같은 자리.
   const left = await card.evaluate(n => n.style.left);
-  await view(page, 'list').click(); await view(page, 'board').click();
+  await noteViewOpen(page, 'list'); await noteViewOpen(page, 'board');
   await expect(page.locator('[data-nb-card="n1"]')).toHaveCSS('left', left);
   expect(errors).toEqual([]);
 });
@@ -224,7 +224,7 @@ for (const width of [412, 884]) {
     expect(Math.abs(v1.x - v0.x + 160)).toBeLessThanOrEqual(2); expect(Math.abs(v1.y - v0.y + 40)).toBeLessThanOrEqual(2);
     expect(await cardAt(card)).toEqual(at0);
     expect(writes.filter(w => w.body?.metadata?.boards)).toEqual([]);
-    await expect(view(page, 'board')).toHaveAttribute('aria-pressed', 'true'); // 판 위 옆 밀기는 탭 넘김이 아니다
+    await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', 'board'); // 판 위 옆 밀기는 탭 넘김이 아니다
     await press(page, page.locator('[data-nb-fit]'), width);
     // 가장 크게(2.5배): 손가락 90px = 판 위 36칸.
     const plus = page.locator('[data-nb-zoom="1"]'), minus = page.locator('[data-nb-zoom="-1"]');

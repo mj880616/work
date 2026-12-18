@@ -9,6 +9,7 @@ import { test, expect, devices } from '@playwright/test';
 import { start } from './helpers/news-server.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { noteViewOpen, MARKS_BOX, MEMOS_BOX } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const rid = n => `a6849100-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -72,25 +73,25 @@ test('폰(기기 흉내): 띄어쓰기 없는 긴 글자가 있는 밑줄·메�
   await barsOnScreen(page, '읽을 거리');
 
   for (let round = 0; round < 2; round++) {
-    await barItem(page, 'marks').tap();
-    await expect(page.locator('#readingView [data-rd-marks] .nh-row')).toHaveCount(12);
-    await barsOnScreen(page, '밑줄');
+    await noteViewOpen(page, 'highlight');
+    await expect(page.locator(MARKS_BOX + ' .nh-row')).toHaveCount(12);
+    await barsOnScreen(page, '밑줄·메모');
     // 긴 출처 제목·매체 이름은 잘려 숨지 않고 줄을 바꿔 줄 칸 안에 들어온다.
     // 상자가 아니라 글자 자체를 잰다(상자는 칸 안이어도 글자가 넘쳐 잘릴 수 있다).
-    const spill = await page.evaluate(() => {
-      const edge = document.querySelector('#readingView [data-rd-marks]').getBoundingClientRect().right + 0.5, out = [];
-      const walk = document.createTreeWalker(document.querySelector('#readingView [data-rd-marks]'), NodeFilter.SHOW_TEXT);
+    const spill = await page.evaluate(sel => {
+      const edge = document.querySelector(sel).getBoundingClientRect().right + 0.5, out = [];
+      const walk = document.createTreeWalker(document.querySelector(sel), NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const r = document.createRange(); r.selectNodeContents(n);
         if ([...r.getClientRects()].some(b => b.right > edge)) out.push(n.textContent.slice(0, 30));
       }
       return out;
-    });
+    }, MARKS_BOX);
     expect(spill).toEqual([]);
 
-    await barItem(page, 'memos').tap();
-    await expect(page.locator('#readingView [data-rd-memo-list] .nh-row')).toHaveCount(4);
-    await barsOnScreen(page, '메모');
+    await noteViewOpen(page, 'comment');
+    await expect(page.locator(MEMOS_BOX + ' .nh-row')).toHaveCount(4);
+    await barsOnScreen(page, '밑줄·메모');
 
     await barItem(page, 'saved').tap();
     await expect(page.locator('#readingView .rd-row')).toHaveCount(6);

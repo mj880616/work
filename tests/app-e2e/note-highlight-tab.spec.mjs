@@ -15,7 +15,7 @@ test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const N1 = 'e5000000-0000-4000-8000-000000000001', N2 = 'e5000000-0000-4000-8000-000000000002';
 const H = n => `e6000000-0000-4000-8000-00000000000${n}`;
-const VIEWS = ['폴더', '목록', '보드', '태그', '메모', '밑줄', '달력'];
+const VIEWS = ['폴더', '목록', '태그']; // MENU125b: 보드·달력·밑줄·메모는 [노트] 안 6칸의 칸
 
 async function fixture(page, width, { features } = {}) {
   await page.setViewportSize({ width, height: 900 });
@@ -27,7 +27,7 @@ async function fixture(page, width, { features } = {}) {
     new MutationObserver(() => {
       const s = document.querySelector('.nv-switch');
       if (!s) return;
-      const n = s.querySelectorAll('[data-note-view]').length;
+      const n = [...document.querySelectorAll('.nv-switch [data-note-view]')].length;
       if (window.__nvCounts.at(-1) !== n) window.__nvCounts.push(n);
     }).observe(document, { childList: true, subtree: true });
   });
@@ -62,12 +62,12 @@ const box = page => page.locator('#basketView [data-nnm]');
 const specialRows = (page, width) => page.locator(`${width < 600 ? '#noteRows' : '[data-nx-tree]'}`);
 
 for (const width of [344, 412, 1280]) {
-  test(`보기 단추 7개 한 줄·넘침 없음·열 때 수 그대로, [폴더]에 밑줄·메모 줄 없음, [밑줄] 보기 = 같은 밑줄 줄·출처 칩·누르면 원문 그 자리 (${width})`, async ({ page }) => {
+  test(`보기 단추 한 줄·넘침 없음·열 때 수 그대로, [폴더]에 밑줄·메모 줄 없음, [밑줄] 보기 = 같은 밑줄 줄·출처 칩·누르면 원문 그 자리 (${width})`, async ({ page }) => {
     const { errors } = await fixture(page, width);
     // ④ 보기 단추: 차례·한 줄·화면 폭 안(폰 아래 줄은 양옆 12px 여백 안).
-    await expect(page.locator('.nv-switch [data-note-view]')).toHaveText(VIEWS);
+    await expect(page.locator('.nv-switch [data-note-view]:visible')).toHaveText(VIEWS);
     const sw = await page.evaluate(() => {
-      const bs = [...document.querySelectorAll('.nv-switch [data-note-view]')].map(b => b.getBoundingClientRect());
+      const bs = [...document.querySelectorAll('.nv-switch [data-note-view]')].filter(b => b.offsetWidth).map(b => b.getBoundingClientRect());
       return { tops: [...new Set(bs.map(r => Math.round(r.top)))], left: Math.min(...bs.map(r => r.left)), right: Math.max(...bs.map(r => r.right)), vw: innerWidth, doc: document.documentElement.scrollWidth,
         font: getComputedStyle(document.querySelector('.nv-switch [data-note-view]')).fontSize, h: bs[0].height };
     });
@@ -76,7 +76,7 @@ for (const width of [344, 412, 1280]) {
     expect(sw.right).toBeLessThanOrEqual(sw.vw);
     expect(sw.doc, '가로 넘침 없음').toBeLessThanOrEqual(sw.vw);
     expect(sw.font, '글자 크기는 기준값 그대로(여백만 줄임)').toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ds-compact-text').trim()));
-    expect(await page.evaluate(() => window.__nvCounts)).toEqual([7]);
+    expect(await page.evaluate(() => window.__nvCounts)).toEqual([5]); // [폴더|목록|태그] + 감춘 [밑줄|메모]
 
     // ② [폴더] 아래 상자: '밑줄'·'메모' 줄 없음, '휴지통'·'저장한 글'(운영자 기본) 있음.
     const list = specialRows(page, width);

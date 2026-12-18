@@ -938,9 +938,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     host.querySelectorAll('[data-note-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.noteView === view)));
     const group = NV_GROUP_OF(view);
     host.querySelectorAll('[data-nv-group]').forEach(g => { const hide = g.dataset.nvGroup !== group; if (g.hidden !== hide) g.hidden = hide; });
-    if (list.dataset.notesView !== view) { // 보기가 바뀐 때만: 주소 nv(새로고침 제자리·왼쪽 메뉴 고른 줄)와 아래 막대에 알린다
+    // 주소 nv(새로고침 제자리·왼쪽 메뉴 고른 줄)는 지금 주소와 다를 때마다 맞춘다 — 화면을 막 여는 동안에는 라우터가 아직 주소를 쓰기 전이라
+    // 거절되거나 지워질 수 있어, 보기가 바뀐 그때 한 번만 적으면 왼쪽 메뉴가 '노트' 줄에 남았다. 노트 쪽이 안 보이면(잊지 말기) 적지 않는다.
+    const router = window.KPTURouter;
+    if (!host.hidden && router?.place?.('basket')?.nv !== view && router?.setPlace?.('basket', {nv:view})) router.syncNavigation?.();
+    if (list.dataset.notesView !== view) { // 보기가 바뀐 때만 아래 막대에 알린다
       list.dataset.notesView = view;
-      if (window.KPTURouter?.setPlace?.('basket', {nv:view})) window.KPTURouter.syncNavigation?.();
       window.dispatchEvent(new CustomEvent('kptu:note-view-changed', {detail:{view}}));
     }
     host.querySelector('[data-note-board-wrap]').hidden = view !== 'board';

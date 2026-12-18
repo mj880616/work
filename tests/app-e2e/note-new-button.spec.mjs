@@ -38,19 +38,25 @@ const press = async (page, l, width) => { await expect(l).toBeVisible(); if (wid
 const newBtn = page => page.locator('[data-note-list] [data-note-new]');
 const win = page => page.locator('#edWindow');
 
-for (const width of [1280, 884, 412, 344]) test(`노트 목록에 빠른 입력 줄이 없고 [+ 새 노트] 하나가 보기 탭 줄 오른쪽 끝에 있다 ${width}`, async ({ page }) => {
+for (const width of [1280, 884, 412, 344]) test(`노트 목록에 빠른 입력 줄이 없고 [+ 새 노트] 하나가 제자리에 있다(PC 보기 줄 오른쪽 끝 · 폰 6칸 막대 바로 위) ${width}`, async ({ page }) => {
   const f = await fixture(page, width);
   const list = page.locator('[data-note-list]');
   await expect(list.locator('.home-quick, .home-quick-placeholder, [data-quick-input], [data-quick-save], [data-quick-big], [data-quick-folder]')).toHaveCount(0);
   await expect(newBtn(page)).toBeVisible();
   await expect(newBtn(page)).toHaveAccessibleName('새 노트');
-  const tabs = page.locator('[data-note-list] .nv-switch'), b = await newBtn(page).boundingBox(), t = await tabs.boundingBox();
-  // 보기 탭 줄과 같은 줄(세로 가운데가 같음), 탭 줄 오른쪽에 겹치지 않고, 화면 안.
-  expect(Math.abs((b.y + b.height / 2) - (t.y + t.height / 2))).toBeLessThanOrEqual(2);
-  expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
+  const tabs = page.locator('[data-note-list] .nv-switch:visible'), b = await newBtn(page).boundingBox(), t = await tabs.boundingBox();
+  // PC: 보기 줄과 같은 줄(세로 가운데가 같음), 그 오른쪽에 겹치지 않음. 폰(MENU125b): 노트 안 6칸 막대 바로 위 — 막대 칸을 가리지 않는다.
+  if (width >= 761) {
+    expect(Math.abs((b.y + b.height / 2) - (t.y + t.height / 2))).toBeLessThanOrEqual(2);
+    expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
+  } else {
+    const bar = await page.locator('[data-read-bar]:visible').boundingBox();
+    expect(b.y + b.height).toBeLessThanOrEqual(bar.y);
+    expect(bar.y - (b.y + b.height)).toBeLessThanOrEqual(16);
+  }
   expect(b.x + b.width).toBeLessThanOrEqual(width);
-  // 일곱 칸이 모두 탭 줄 안에 다 보인다(좁은 폰에서 잘리거나 넘치지 않음).
-  const lastTab = await page.locator('[data-read-bar-item="calendar"]:visible').boundingBox();
+  // 보기 칸이 모두 줄 안에 다 보인다(좁은 폰에서 잘리거나 넘치지 않음).
+  const lastTab = await page.locator('[data-note-view="tag"]').boundingBox();
   expect(lastTab.x + lastTab.width).toBeLessThanOrEqual(t.x + t.width + 1);
   const firstTab = await page.locator('[data-note-view="folder"]').boundingBox();
   expect(firstTab.x).toBeGreaterThanOrEqual(Math.max(0, t.x - 1));

@@ -10,10 +10,11 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import { serveBuiltShell } from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
+import { NOTE_CELLS_NO_FEED, NOTE_CELLS } from './helpers/note-view.mjs';
 
 const origin = appOrigin;
 const SHOTS = process.env.RLN1_SHOTS ? 'docs/design/screens/rln1/' : 'test-results/';
-const ROWS = ['읽을 거리', '저장한 글', '밑줄', '메모'];
+const ROWS = NOTE_CELLS;
 async function boot(page, path, { features = ['outside', 'arsenal'] } = {}) {
   await serveBuiltShell(page, origin);
   const user = { id: 'rln-user', email: 'rln@example.org' }, workspace = { id: 'rln-workspace', name: 'QA', slug: 'qa' };
@@ -57,7 +58,7 @@ async function onlyOne(page, name) {
   expect(await barred(page)).toEqual([name]); // [읽기] 머리에도 막대 없음
 }
 
-test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 네 줄·순서, 회색 칸 없음, 고른 줄 하나만', async ({ page }) => {
+test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 여섯 줄·순서, 회색 칸 없음, 고른 줄 하나만', async ({ page }) => {
   test.setTimeout(60000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -67,10 +68,10 @@ test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 네 줄·순
   await onlyOne(page, '읽을 거리');
   await page.screenshot({ path: `${SHOTS}pc-1280-outside.png` });
   // 왼쪽 줄을 누르면 그 자리, 고른 줄은 늘 하나.
-  for (const [name, view, tab] of [['저장한 글', 'reading', null], ['밑줄', 'reading', 'marks'], ['메모', 'reading', 'memos'], ['저장한 글', 'reading', null], ['읽을 거리', 'outside', null]]) {
-    await readRows(page).filter({ hasText: name }).click();
+  for (const [name, view, nv] of [['저장한 글', 'reading', null], ['밑줄·메모', 'basket', 'highlight'], ['보드', 'basket', 'board'], ['달력', 'basket', 'calendar'], ['노트', 'basket', 'folder'], ['저장한 글', 'reading', null], ['읽을 거리', 'outside', null]]) {
+    await readRows(page).getByText(name, { exact: true }).click();
     await expect.poll(() => current(page)).toBe(view);
-    await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(tab);
+    await expect.poll(() => new URL(page.url()).searchParams.get('nv')).toBe(nv);
     await onlyOne(page, name);
     await expect(page.locator('[data-read-bar]')).toHaveCount(0); // RBP1: 어느 화면에서도 아래 막대 없음
   }
@@ -85,7 +86,7 @@ test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 네 줄·순
   expect(errors).toEqual([]);
 });
 
-for (const [path, view, name] of [['?view=recs', 'recs', '읽을 거리'], ['?view=arsenal', 'arsenal', '읽을 거리'], ['?view=reading&tab=marks', 'reading', '밑줄'], ['?view=reading&tab=memos', 'reading', '메모'], ['?view=reading', 'reading', '저장한 글']]) {
+for (const [path, view, name] of [['?view=recs', 'recs', '읽을 거리'], ['?view=arsenal', 'arsenal', '읽을 거리'], ['?view=reading&tab=marks', 'basket', '밑줄·메모'], ['?view=reading&tab=memos', 'basket', '밑줄·메모'], ['?view=basket&pane=note', 'basket', '노트'], ['?view=basket&pane=note&nv=board', 'basket', '보드'], ['?view=reading', 'reading', '저장한 글']]) {
   test(`PC 1280: 옛 주소 ${path} — 그 화면 그대로, 왼쪽은 '${name}' 줄 하나만`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await boot(page, path);
@@ -96,10 +97,10 @@ for (const [path, view, name] of [['?view=recs', 'recs', '읽을 거리'], ['?vi
   });
 }
 
-test('PC 1280: 운영자 기능이 없으면 [저장한 글 · 밑줄 · 메모] — 폰 아래 막대와 같은 구성', async ({ page }) => {
+test('PC 1280: 운영자 기능이 없으면 읽을 거리 줄만 빠짐 — 폰 아래 막대와 같은 구성', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await boot(page, '?view=reading', { features: [] });
-  await expect(readRows(page)).toHaveText(['저장한 글', '밑줄', '메모']);
+  await expect(readRows(page)).toHaveText(NOTE_CELLS_NO_FEED);
   await expect(page.locator('[data-read-bar]')).toHaveCount(0); // RBP1
   await onlyOne(page, '저장한 글');
 });
@@ -118,7 +119,7 @@ for (const path of ['?view=calendar', '?view=tasks', '?view=files', '?view=libra
   });
 }
 
-test('폰 412: [읽기] 아래 막대 = 왼쪽 줄과 같은 네 칸·순서, 추천에서도 [읽을 거리] 칸', async ({ page }) => {
+test('폰 412: [읽기] 아래 막대 = 왼쪽 줄과 같은 여섯 칸·순서, 추천에서도 [읽을 거리] 칸', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await boot(page, '?view=recs');
   await expect.poll(() => current(page)).toBe('recs');

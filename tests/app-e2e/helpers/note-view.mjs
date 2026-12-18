@@ -22,6 +22,7 @@ export async function noteViewOpen(page, name) {
     if (cell === 'marks' && name === 'highlight') await page.locator('.nv-switch [data-note-view="highlight"]').click();
     return;
   }
+  if (!(await page.locator('.nv-switch[data-nv-group="note"]:visible').count())) await noteCell(page, 'note').click(); // 다른 칸(보드·달력·밑줄·메모)에 있으면 [노트] 칸부터
   await page.locator(`.nv-switch [data-note-view="${name}"]`).click();
 }
 
@@ -30,3 +31,11 @@ export async function marksTab(page, kind = 'highlight') {
   if (!(await page.locator('.nv-switch[data-nv-group="marks"]:visible').count())) await noteCell(page, 'marks').click();
   return page.locator(`.nv-switch [data-note-view="${kind}"]`);
 }
+
+// 노트 안 6칸의 보이는 이름(폰 아래 막대 = PC 왼쪽 [노트] 아래 줄). 읽을 거리 기능이 없는 사람은 그 칸만 빠진다.
+export const NOTE_CELLS = ['노트', '보드', '달력', '밑줄·메모', '읽을 거리', '저장한 글'];
+export const NOTE_CELLS_NO_FEED = NOTE_CELLS.filter(x => x !== '읽을 거리');
+
+/** 밑줄·메모 모아 보기는 노트 화면 한 곳이다(옛 저장한 글 [밑줄]·[메모] 보기 없음). 밑줄 줄들이 든 상자·메모 줄들이 든 상자. */
+export const MARKS_BOX = '#basketView [data-nnm]';
+export const MEMOS_BOX = '#basketView #noteRows';
