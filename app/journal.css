@@ -15,7 +15,7 @@
 #appView #homeView .journal-status{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #appView #homeView .journal-status:empty{ display:none; }
 
-/* 날짜 숫자 줄: 7칸, 고른 날(채운 동그라미)은 앱 공용 표시(ui-standard.css .ds-day-sel·.ds-day-num, UI-고른날진하게), 오늘은 아래 홈 예외(동그라미 선), 한 줄 쓴 날은 아래 초록 점(J4 ①). */
+/* 날짜 숫자 줄: 7칸, 고른 날(채운 동그라미)은 앱 공용 표시(ui-standard.css .ds-day-sel·.ds-day-num, UI-고른날진하게), 오늘은 아래 홈 예외(동그라미 선). */
 #appView #homeView .journal-days{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
 #appView #homeView .journal-date{ position:relative; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; width:100%; height:auto;
   min-height:60px; margin:0; padding:6px 0 14px; color:var(--kptu-ink); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line);
@@ -24,7 +24,6 @@
 #appView #homeView .journal-weekday{ color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.2; }
 #appView #homeView .journal-date.sunday .journal-weekday{ color:var(--kptu-danger); }
 #appView #homeView .journal-num{ box-sizing:border-box; display:grid; place-items:center; min-width:24px; height:24px; padding:0 4px; font-size:var(--ds-text-row); line-height:1; border-radius:999px; }
-#appView #homeView .journal-dot{ position:absolute; left:50%; bottom:6px; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:var(--ds-kind-journal-ink); }
 #appView #homeView .journal-date:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 @media(hover:hover){ #appView #homeView .journal-date:not([aria-pressed="true"]):hover{ background:var(--kptu-surface-subtle); } }
 /* HOME-날짜줄고른날(명진 2026-11-12, 시안 #2431): 요일은 위에 작게, 날짜는 아래(폰·폴드·PC 모두 두 줄). 고른 날 = 진한 채운 동그라미·흰 숫자(앱 공용 .ds-day-sel·.ds-day-num,
@@ -545,11 +544,10 @@
 #appView #homeView .journal-head .journal-days{ display:flex; gap:2px; }
 #appView #homeView .journal-head .journal-date{ flex:0 0 auto; width:auto; min-width:32px; min-height:32px; height:32px; padding:0 4px 2px; flex-direction:column; justify-content:flex-start; align-items:center; gap:0; border-color:transparent; background:transparent; }
 /* HOME-날짜줄고른날(S60-2, 명진 11/12 "그리고 일 요일 지금 방식 어색", 시안 #2431이 S57-16 한 줄 '수 11'을 대체): 요일은 위에 작게, 날짜는 아래 두 줄(폰·폴드·PC 모두). 높이는 옆 단추와 같은 32px 그대로.
-   오늘·고른 날 표시는 위 HOME-날짜줄고른날 묶음(동그라미)이다. 한 줄 쓴 날 점은 그대로. */
+   오늘·고른 날 표시는 위 HOME-날짜줄고른날 묶음(동그라미)이다. */
 #appView #homeView .journal-head .journal-weekday{ margin:0; line-height:1; }
 #appView #homeView .journal-head .journal-num{ min-width:18px; width:18px; height:18px; padding:0; }
 @media(min-width:761px){ #appView #homeView .journal-head .journal-date{ min-width:44px; } }
-#appView #homeView .journal-head .journal-dot{ top:3px; bottom:auto; left:calc(50% + 8px); width:4px; height:4px; margin-left:0; }
 /* 폰: 첫 줄 = 날짜 제목(+ 찾기), 둘째 줄 = ‹ 날짜 7칸 › 이번 주(폭에 맞춰 줄어듦, 가로 넘침 없음). */
 @media(max-width:760px){
   #appView #homeView .journal-day-title{ flex:1 1 0; order:-2; } /* S71-41: 바탕 폭 0 — 날짜가 길어도 첫 줄이 꺾이지 않고(돋보기가 아래로 안 감) 날짜가 줄어든다 */
@@ -1330,7 +1328,6 @@
 #appView #homeView .journal-urgent-parts{ flex:none; display:inline-flex; align-items:center; white-space:nowrap; }
 #appView #homeView .journal-urgent-dot{ flex:none; white-space:pre; color:var(--kptu-muted); }
 #appView #homeView .journal-urgent-part.is-late{ padding:0 6px; border-radius:var(--ds-radius-control); background:var(--kptu-danger-soft); color:var(--kptu-danger); }
-#appView #homeView .journal-urgent-next{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
 #appView #homeView .journal-urgent-caret{ flex:none; width:6px; height:6px; margin:0 2px 0 8px; border:solid var(--kptu-muted); border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); }
 #appView #homeView .journal-urgent-line.is-open .journal-urgent-caret{ transform:translateY(2px) rotate(-135deg); }
 #appView #homeView .journal-urgent-line:disabled .journal-urgent-caret{ visibility:hidden; }

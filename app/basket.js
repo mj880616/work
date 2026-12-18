@@ -113,8 +113,8 @@ const rowMenuEl=root.querySelector('#basketRowMenu');
 let rowMenu=null;
 // UI-모바일노트복사메뉴·UI-화면정리 C4: 줄에 복사 아이콘 없음 — [복사]는 ⋯·우클릭 메뉴 안.
 // MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로"): 잊지 말기 목록의 업데이트 줄 ⋯는
-// 처리 전 줄(forget-list.js)과 같은 표 하나(notice-box.mjs forgetMenu) — [할 일로][보낼 곳…] ─ [복사][수정][연결하기][업무일지에 남기기][삭제].
-// [보낼 곳…] 하위 창(forget-list.js openForgetSend) = [업무 노트에][가족 노트에](가족 기능 있을 때만)[일정으로][노트로][하루 기록으로][사업 보고로 옮기기].
+// 처리 전 줄(forget-list.js)과 같은 표 하나(notice-box.mjs forgetMenu) — [보낼 곳…] ─ [복사][수정][연결하기][업무일지에 남기기][삭제].
+// [보낼 곳…] 하위 창(forget-list.js openForgetSend) = [가족 노트에][업무 노트에](가족 기능 있을 때만)[일정으로][할 일로][노트로][하루 기록으로][사업 보고로 옮기기].
 // 줄에 보이는 [이미 함][참고함][무시]와 같은 일(보류)은 메뉴에 두지 않는다(보류는 폰 밀기 칸 [보류로]·상세 ⋯). 옛 acts=false 판(줄 단추 밖 ⋯)은 그리는 곳이 없어 없앴다.
 // FORGET-참고함(2026-11-29 사용자 결정 "조직 사업 삭제 잘 안 씀"): 잊지 말기 줄의 [조직]·[사업]은 없앴다(연결은 [연결하기] 그대로).
 const rowMenuOf=note=>forgetMenu({notes:forget?.noteActs?.('u')||[],update:{copy:!!String(note.raw_text||'').trim(),link:!note.archived_at&&note.ai_export_allowed===true,journal:journalItem(note),report:word('사업 보고로 옮기기')}});
