@@ -222,3 +222,18 @@ test('노트 폴더 ⋯: 옷장이 이미 있으면 [생활 › 옷장으로]가
   await expect.poll(() => now(page)).toBe('wardrobe'); await expect(names(page)).toHaveText(['가상 외투']);
   expect(s.folders[0].table_view.life).toBe('wardrobe'); expect(s.folders[0].props_def.length).toBe(15);
 });
+
+test('전체 검색: 옷 노트 줄에 생활 표시, 누르면 생활 › 옷장의 그 한 벌, 뒤로가기 한 번 = 홈 · 다른 노트 줄은 그대로', async ({ page }) => {
+  const item = (id, title) => ({ kind: 'note', source: 'note', id, title, matched_in: 'title', snippet: null, occurred_at: '2026-10-01T01:00:00Z', day: null, state: null, project_id: null, project_name: null, organization_id: null, organization_name: null });
+  const { errors } = await open(page, 1280, 900, { query: '?view=home' });
+  await page.route('**/rest/v1/rpc/app_search_records', r => { const b = r.request().postDataJSON(), items = [item(U(102), '가상 면바지'), item(U(105), '가상 다른 노트')];
+    return r.fulfill({ json: { words: ['가상'], groups: ['update', 'note', 'work', 'document', 'meeting', 'project', 'organization', 'milestone', 'reading'].map(kind => ({ kind, total: kind === 'note' ? 2 : 0, capped: false, offset: 0, items: kind === 'note' ? items.slice(0, b.p_per_kind) : [] })) } }); });
+  await page.locator('[data-search-slot] input[type="search"]').click();
+  await page.locator('[data-search-slot] input[type="search"]').fill('가상');
+  const cloth = page.locator(`#gsPanel [data-gs-key="note:${U(102)}"]`);
+  await expect(cloth).toContainText('생활'); await expect(page.locator(`#gsPanel [data-gs-key="note:${U(105)}"]`)).not.toContainText('생활');
+  await cloth.click();
+  await expect.poll(() => now(page)).toBe('wardrobe'); await expect(detail(page).locator('[data-lw-title]')).toHaveValue('가상 면바지');
+  await page.goBack(); await expect.poll(() => now(page)).toBe('home');
+  expect(errors).toEqual([]);
+});

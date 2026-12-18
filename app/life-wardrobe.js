@@ -101,7 +101,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   function headHtml(shown) {
     if (pick.active) {
       const ids = pickable(shown), all = ids.length > 0 && ids.every(id => pick.has(id));
-      return `<div class="kptu-selbar" data-lw-bar role="toolbar" aria-label="고른 옷">${sbCloseHtml('data-lw-pick-close')}<span class="kptu-sb-count" role="status">${pick.size}개 선택</span><span class="kptu-sb-acts">${sbAllHtml({attrs: 'data-lw-pick-all', on: all})}${sbActHtml({attrs: `data-lw-pick-delete${pick.size ? '' : ' disabled'}`, icon: 'trash', label: '삭제', danger: true})}</span></div>`;
+      return `<div class="kptu-selbar" data-lw-bar role="toolbar" aria-label="선택한 옷">${sbCloseHtml('data-lw-pick-close')}<span class="kptu-sb-count" role="status">${pick.size}개 선택</span><span class="kptu-sb-acts">${sbAllHtml({attrs: 'data-lw-pick-all', on: all})}${sbActHtml({attrs: `data-lw-pick-delete${pick.size ? '' : ' disabled'}`, icon: 'trash', label: '삭제', danger: true})}</span></div>`;
     }
     const r = root(), chips = r && S.notes.length ? kindChips({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}) : [];
     return `<div class="lw-head"><div class="lw-chips" role="group" aria-label="종류">${chips.map(c => `<button type="button" class="ds-chip" data-lw-kind="${esc(c.id ?? '')}" aria-pressed="${c.id === S.kind}">${esc(c.name)} ${c.count}</button>`).join('')}</div>`
@@ -338,7 +338,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       if (!isImage(file)) { q('[data-ls-say]').textContent = '사진 파일만 넣을 수 있어요.'; return; }
       if (F.url) URL.revokeObjectURL(F.url);
       F.file = file; F.url = URL.createObjectURL(file); q('[data-ls-say]').textContent = '';
-      const img = document.createElement('img'); img.alt = '고른 사진'; img.src = F.url; q('[data-ls-pic]').replaceChildren(img);
+      const img = document.createElement('img'); img.alt = '선택한 사진'; img.src = F.url; q('[data-ls-pic]').replaceChildren(img);
     };
     function click(b) {
       if (b.matches('[data-ls-close]')) { void sheet.close(); return; }
