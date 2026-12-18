@@ -6,6 +6,8 @@
 // - 보고용 표시(app_report_line_marks)는 '그 주부터' 이어진다: 그 주에 쓰이는 표시 = 같은 (section, 줄)의 week_start ≤ 그 주인 가장 나중 행.
 //   '뺀 줄 n'은 그 주 창 후보 가운데 뺀 줄만 센다(창 밖으로 나간 옛 표시는 세지도 보이지도 않음).
 // - 확정 사진(app_report_snapshots)이 있는 주는 사진 줄 그대로 + 사진 뒤 새로 생긴 줄을 흐린 '확정 뒤 추가'로.
+// - [요약|원문](요청 4728): 조직 기록 줄은 한 줄 요약 대신 기록 원문(줄바꿈 그대로, 표시 기호만 걷음)으로 보일 수 있다. 고르기는 그 주 임시저장 org_text(weekly-feedback.mjs)이고,
+//   어느 글로 보일지는 이 파일 lineOf·snapshotCell 한 곳 — 화면·복사·한글 파일·확정 사진·3. 투쟁 사업장이 모두 같은 글. 직접 쓴 보고용 글은 어느 쪽에서도 그대로.
 // - 전환 주(RECORD_ONE_FROM) 이전 주는 옛 주별 조직보고 표를 읽기 전용으로 보인다(화면 쪽, record-window-view.js).
 import {dayText, validDay, shiftWeek, mondayOf} from './weekly-org-lines-model.mjs';
 import {isOrgRefTitle, cleanTitle} from './calendar-ref-model.mjs';
@@ -236,7 +238,9 @@ export const newRecordFields = v => ({occurred_at: occurredAt(v.day), end_day: v
 export const occurredAt = day => `${day}T12:00:00+09:00`;
 
 // ---- 줄 순서 ----
-const byDayAsc = (a, b) => a.day.localeCompare(b.day) || (a.kind === b.kind ? 0 : a.kind === 'event' ? 1 : -1) || a.text.localeCompare(b.text, 'ko') || a.key.localeCompare(b.key);
+// 같은 날 줄 차례는 한 줄 글로 견준다 — [요약|원문]을 바꿔도 줄 자리가 움직이지 않게.
+const tieText = l => (l.whole ? dropLineDay(String(l.orig ?? ''), l) : l.text);
+const byDayAsc = (a, b) => a.day.localeCompare(b.day) || (a.kind === b.kind ? 0 : a.kind === 'event' ? 1 : -1) || tieText(a).localeCompare(tieText(b), 'ko') || a.key.localeCompare(b.key);
 // ORG-줄순서(요청함 11/09): 표 줄 순서 'asc'(오래된 것 위, 기본)·'desc'(최신 위). 고른 값은 서버 화면 설정 org_row_order(view-prefs.js)에 있다.
 // 어떤 줄이 보이고 접히는지(조직당 7줄 상한)는 순서와 상관없이 그대로(최근 것이 보임) — 순서는 보이는 줄·접힌 줄·뺀 줄이 늘어서는 방향만 정한다.
 export const ROW_ORDERS = Object.freeze(['asc', 'desc']);
@@ -256,9 +260,22 @@ export function reportText(item, report) {
   if (!full) return item.text;
   return item.full != null && String(item.full).trim() && full === cleanBody(item.full) ? item.text : full;
 }
+// ---- [요약|원문] ----
+// orgText = 그 주에 쓰이는 고르기 {week, all, lines:{기록 id: 'full'|'short'}} 또는 null(= 요약). 줄마다 고른 것이 전체보다 먼저.
+export const wantsWhole = (orgText, key) => { const v = orgText?.lines?.[String(key)]; return v ? v === 'full' : orgText?.all === true; };
+// 줄에 보일 원문: 표시 기호만 걷고 줄바꿈 그대로, 글 맨 앞의 같은 날짜는 뗀다. 원문이 없으면 한 줄 글.
+export const wholeText = item => dropLineDay(plainLines(item?.full).join('\n'), item || {}) || dropLineDay(String(item?.text ?? ''), item || {});
+// 직접 쓴 보고용 글인가(원문을 통째로 저장한 옛 값은 아님, reportText와 같은 기준).
+const handWritten = (report, full) => report != null && !!cleanBody(report) && !(String(full ?? '').trim() && cleanBody(report) === cleanBody(full));
 // 줄 하나에 그 주 표시를 입힌다. report = 저장된 보고용 글 원래 모양(줄바꿈 포함, [수정](보고용 글) 칸에 그대로 채움).
-export const lineOf = (item, mark) => {
+// wants = 원문으로 고른 줄, whole = 그래서 원문이 보이는 줄(한 줄과 같은 짧은 기록은 거짓), canWhole = [원문으로]·[요약으로]가 뜻이 있는 줄.
+export const lineOf = (item, mark, orgText = null) => {
   const report = mark?.report_body != null ? String(mark.report_body) : null;
+  const line = shortLine(item, mark, report), free = item.kind === 'org_update' && !handWritten(report, item.full);
+  const full = free ? wholeText(item) : '', canWhole = free && full !== line.text, wants = free && wantsWhole(orgText, item.key), whole = wants && canWhole;
+  return {...line, ...(whole ? {text: full} : {}), wants, whole, canWhole};
+};
+const shortLine = (item, mark, report) => {
   // S67-36: 글 맨 앞에 줄 날짜와 같은 날짜가 또 있으면 떼고 보인다(same-day-lead.mjs — 원문·보고용 글은 그대로, orig는 비교용이라 그대로).
   return {...item, orig: item.text, text: dropLineDay(reportText(item, report), item), report, edited: report != null, choice: mark?.choice ?? null, id: lineId(item.kind, item.key)};
 };
@@ -270,7 +287,7 @@ const shownText = line => dropLineDay(String(line?.orig ?? line?.text ?? ''), li
 const legacyFull = line => line?.report != null && line?.full != null && String(line.full).trim() !== '' && cleanBody(line.report) === cleanBody(line.full);
 export function editBase(line) {
   if (line?.report != null && !legacyFull(line)) return line.report;
-  return shownText(line);
+  return line?.wants ? wholeText({...line, text: line.orig ?? line.text}) : shownText(line); // 원문으로 쓰는 줄은 보이는 원문을 채운다
 }
 // [저장] 값: 칸 글을 검사하고, 처음 채운 글(editBase) 그대로이거나 원래 줄 글과 같으면 report_body null(표시 지움 = 원문 한 줄로).
 // 돌려주는 값: {ok:false, field} | {ok:true, value: 보고용 글 또는 null}.
@@ -280,7 +297,7 @@ export function reportChange(line, body) {
   if (!v.ok) return v;
   const same = t => v.value === String(t ?? '').replace(/\r\n?/g, '\n').trim();
   if (line?.report != null && !legacyFull(line)) return {ok: true, value: same(line.orig) ? null : v.value};
-  return {ok: true, value: same(line?.orig) || same(base) ? null : v.value};
+  return {ok: true, value: (!line?.wants && same(line?.orig)) || same(base) ? null : v.value}; // 원문으로 쓰는 줄에 한 줄 글을 직접 쓰면 그 글이 보고용 글
 }
 
 // ---- 주간보고 → 조직 기록 채우기(CC-V84, 사용자 요청 12/4) ----
@@ -324,8 +341,8 @@ export function candidates({org, week, records = [], events = [], withEvents = t
 
 // 4. 1) 한 조직 칸(창 규칙). marks = 표시 행, section 'org'. prevIds = 앞 주 표에 보인 줄 id 집합('지난주' 작은 표시).
 // 돌려주는 값: {shown:[줄], folded:[줄], out:[줄]} — 셋 모두 order('asc' 오래된 것 위 = 기본, 'desc' 최신 위)를 따른다.
-export function orgCell({org, week, records = [], events = [], marks = [], prevIds = null, section = 'org', max = ORG_MAX, withEvents = true, order = 'asc'}) {
-  const cands = dropFilledEvents(candidates({org, week, records, events, withEvents}).map(item => lineOf(item, markOf(marks, section, item.kind, item.key, week))), records);
+export function orgCell({org, week, records = [], events = [], marks = [], prevIds = null, section = 'org', max = ORG_MAX, withEvents = true, order = 'asc', orgText = null}) {
+  const cands = dropFilledEvents(candidates({org, week, records, events, withEvents}).map(item => lineOf(item, markOf(marks, section, item.kind, item.key, week), orgText)), records);
   const out = sortBy(cands.filter(l => l.choice === 'out'), order);
   const rest = cands.filter(l => l.choice !== 'out');
   const always = rest.filter(l => (l.end_day || l.day) >= week);
@@ -341,15 +358,15 @@ export function orgCell({org, week, records = [], events = [], marks = [], prevI
 }
 // 3. 2) 투쟁 사업장 한 조직 칸: 같은 창 후보(일정은 SITE_EVENTS일 때만)에서 3~7줄, 모자라면 창 이전 기록(before, 최근 것부터)으로 3줄 채움.
 // 채우다가 건너뛴 뺀 줄도 '뺀 줄'에 센다(3줄을 채우면 멈추므로 끝없이 늘지 않음).
-export function siteCell({org, week, records = [], events = [], marks = [], order = 'asc'}) {
-  const cell = orgCell({org, week, records, events, marks, section: 'site', max: SITE_MAX, withEvents: SITE_EVENTS, order});
+export function siteCell({org, week, records = [], events = [], marks = [], order = 'asc', orgText = null}) {
+  const cell = orgCell({orgText, org, week, records, events, marks, section: 'site', max: SITE_MAX, withEvents: SITE_EVENTS, order});
   const win = orgWindow(week);
   if (!win || cell.shown.length >= SITE_MIN) return cell;
   const fill = [], out = [...cell.out];
   const before = records.filter(r => r && r.org === String(org) && validDay(r.day) && (r.end_day || r.day) < win.from).sort(byRecent);
   for (const r of before) {
     if (cell.shown.length + fill.length >= SITE_MIN) break;
-    const l = lineOf(r, markOf(marks, 'site', r.kind, r.key, week));
+    const l = lineOf(r, markOf(marks, 'site', r.kind, r.key, week), orgText);
     if (l.choice === 'out') { out.push({...l, last: false}); continue; }
     fill.push({...l, last: false});
   }
@@ -359,7 +376,7 @@ export function siteCell({org, week, records = [], events = [], marks = [], orde
 // ---- 확정 사진 ----
 // 사진 행에서 그 조직 칸 {lines, seen_events} 찾기(section 'org', ref_key = 조직 id). 없으면 null.
 // marks·week를 주면 그 주 보고용 글이 있는 줄은 자르지 않는다(사진 글이 그 보고용 글이거나, 예전 규칙으로 잘린 한 줄이면 보고용 글 전체로).
-export function snapshotCell(snapshot, org, section = 'org', {marks = null, week = '', records = []} = {}) {
+export function snapshotCell(snapshot, org, section = 'org', {marks = null, week = '', records = [], orgText = null} = {}) {
   const rows = Array.isArray(snapshot?.rows) ? snapshot.rows : [];
   const row = rows.find(r => r && r.section === section && String(r.ref_key) === String(org));
   if (!row) return null;
@@ -383,23 +400,30 @@ export function snapshotCell(snapshot, org, section = 'org', {marks = null, week
   };
   const lines = [], out = [];
   for (const l of (Array.isArray(row.lines) ? row.lines : []).filter(l => l && typeof l.text === 'string' && l.text.trim())) {
-    const m = markFor(l), rec = recOf(l), raw = textOf(l, m, rec);
+    const m = markFor(l), rec = recOf(l), short = textOf(l, m, rec);
+    // [요약|원문]: 사진 줄의 full = 확정 때 원문으로 쓴 줄(글은 줄바꿈까지 사진에 있음). 확정한 그 주에 고르기를 바꾼 줄만 지금 기록으로 다시 쓴다(사진 원본은 그대로).
+    const free = l.ref_kind === 'org_update' && !handWritten(m?.report_body, rec?.full ?? l.text);
+    const wants = free && (orgText && orgText.week === week ? wantsWhole(orgText, l.ref_key) : l.full === true);
+    const photo = l.full === true ? String(l.text).trim() : '';
+    const full = free ? photo || (rec ? wholeText(rec) : '') : '';
+    const raw = wants && full ? full : !wants && photo && rec?.text ? rec.text : short;
     if (!raw) continue; // 확정 사진에 원문이 통째로 들어간 줄도 표에는 한 줄로(사진 원본은 그대로) — 보고용 글은 예외(위)
-    const report = m?.report_body != null && (later(m) || raw !== oneLine(l.text)) ? String(m.report_body) : null;
+    const report = m?.report_body != null && (later(m) || short !== oneLine(l.text)) ? String(m.report_body) : null;
     const text = dropLineDay(raw, {day: l.day, end_day: l.end_day}); // S67-36: 글 맨 앞의 같은 날짜는 떼고 보인다(사진 원본은 그대로)
-    const line = {kind: String(l.ref_kind || ''), key: String(l.ref_key || ''), day: validDay(l.day) ? l.day : '', end_day: validDay(l.end_day) ? l.end_day : null, text, full: String(rec?.full || l.text), orig: rec?.text || oneLine(l.text), report, edited: report != null, choice: later(m) ? m.choice ?? null : null, id: lineId(l.ref_kind, l.ref_key)};
+    const line = {kind: String(l.ref_kind || ''), key: String(l.ref_key || ''), day: validDay(l.day) ? l.day : '', end_day: validDay(l.end_day) ? l.end_day : null, text, full: String(rec?.full || l.text), orig: rec?.text || oneLine(l.text), report, edited: report != null, choice: later(m) ? m.choice ?? null : null, id: lineId(l.ref_kind, l.ref_key),
+      wants, whole: wants && !!full && full !== short, canWhole: !!full && full !== dropLineDay(short, {day: l.day, end_day: l.end_day})};
     if (line.choice === 'out') out.push(line); else lines.push(line);
   }
   return {lines, out, seen: new Set((Array.isArray(row.seen_events) ? row.seen_events : []).map(String))};
 }
 // 확정한 주의 한 조직 칸: 사진 줄(확정 뒤 고친 것 반영) + '확정 뒤 추가'(사진에 없던 줄 가운데 확정 뒤 새로 쓴 기록, 4. 1)은 확정 때 보지 못한 일정도) + 확정 뒤 뺀 줄.
 // section 'site'(3. 2))는 일정 줄을 넣지 않는다(SITE_EVENTS). 돌려주는 값: {lines, after, out} — 모두 order를 따른다.
-export function snapshotView({org, week, snapshot, records = [], events = [], marks = [], order = 'asc', section = 'org'}) {
+export function snapshotView({org, week, snapshot, records = [], events = [], marks = [], order = 'asc', section = 'org', orgText = null}) {
   const site = section === 'site';
-  const cell = snapshotCell(snapshot, org, site ? 'site' : 'org', {marks, week, records}) || {lines: [], out: [], seen: new Set()};
+  const cell = snapshotCell(snapshot, org, site ? 'site' : 'org', {marks, week, records, orgText}) || {lines: [], out: [], seen: new Set()};
   const have = new Set([...cell.lines, ...cell.out].map(l => l.id));
   const at = Date.parse(String(snapshot?.confirmed_at ?? ''));
-  const cands = dropFilledEvents(candidates({org, week, records, events, withEvents: site ? SITE_EVENTS : true}).map(item => lineOf(item, markOf(marks, site ? 'site' : 'org', item.kind, item.key, week))), records).filter(l => !have.has(l.id));
+  const cands = dropFilledEvents(candidates({org, week, records, events, withEvents: site ? SITE_EVENTS : true}).map(item => lineOf(item, markOf(marks, site ? 'site' : 'org', item.kind, item.key, week), orgText)), records).filter(l => !have.has(l.id));
   const fresh = l => (l.kind === 'event' ? !cell.seen.has(l.key) : Number.isFinite(at) && Date.parse(String(l.created_at ?? '')) > at);
   const after = cands.filter(l => l.choice !== 'out' && fresh(l));
   const outAfter = cands.filter(l => l.choice === 'out' && fresh(l));
@@ -415,6 +439,12 @@ export function shownIds({org, week, snapshot = null, records = [], events = [],
 // 줄 글(복사·한글 파일): '- 11.2. 글' / '- 11.2.~12.5. 글'.
 // S67-36: 글 맨 앞의 같은 날짜는 뗀다(화면 줄과 같은 글 — 두 번 떼어도 같다).
 export const lineText = l => `- ${[lineDay(l), cleanBody(dropLineDay(l.text, l))].filter(Boolean).join(' ')}`;
+// 줄 하나가 복사·한글 파일에 들어가는 글(들): 원문으로 쓰는 줄은 '- 11.2. 첫 줄' 다음에 나머지 줄을 한 줄씩(파일에서는 문단 하나씩).
+export const lineTexts = l => {
+  if (!l.whole) return [lineText(l)];
+  const [first, ...rest] = String(l.text).split('\n');
+  return [lineText({...l, text: first}), ...rest.map(cleanBody).filter(Boolean)];
+};
 
 // ---- 한글 파일·확정 사진(ORG-기록하나로 O-6, 설계 2-8) ----
 // 한글 파일 4. 1)·3. 2)와 확정 사진에 들어가는 줄 = 화면에 보이는 그대로, 날짜 오름차순.
@@ -424,12 +454,12 @@ export function fileLines(cell) {
   if (cell.mode === 'window') return sortBy(cell.shown || [], 'asc');
   return sortBy([...(cell.lines || []), ...(cell.after || [])], 'asc');
 }
-// 사진 한 칸: {section, ref_kind:'organization', ref_key:조직 id, label, lines:[{ref_kind, ref_key, day, end_day, text}], seen_events:[일정 id]}.
+// 사진 한 칸: {section, ref_kind:'organization', ref_key:조직 id, label, lines:[{ref_kind, ref_key, day, end_day, text[, full: 원문으로 쓴 줄(글은 줄바꿈 그대로)]}], seen_events:[일정 id]}.
 // seen = 확정 때 그 조직 칸 후보였던 일정 id 전부(보인 줄·접힌 줄·뺀 줄). 화면 읽기(snapshotCell)와 같은 모양.
 export function snapshotRow({section = 'org', org, label = '', lines = [], seen = []}) {
   return {
     section: section === 'site' ? 'site' : 'org', ref_kind: 'organization', ref_key: String(org), label: cleanBody(label),
-    lines: lines.filter(l => l && l.kind && l.key != null && cleanBody(l.text)).map(l => ({ref_kind: String(l.kind), ref_key: String(l.key), day: !l.none && validDay(l.day) ? l.day : null, end_day: !l.none && validDay(l.end_day) ? l.end_day : null, text: cleanBody(l.text)})),
+    lines: lines.filter(l => l && l.kind && l.key != null && cleanBody(l.text)).map(l => ({ref_kind: String(l.kind), ref_key: String(l.key), day: !l.none && validDay(l.day) ? l.day : null, end_day: !l.none && validDay(l.end_day) ? l.end_day : null, ...(l.wants ? {text: String(l.text).trim(), full: true} : {text: cleanBody(l.text)})})),
     seen_events: [...new Set(seen.map(String))],
   };
 }
