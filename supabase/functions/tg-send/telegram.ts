@@ -8,6 +8,7 @@ import { Api, password as tgPassword, sessions, TelegramClient } from "npm:teleg
 import { Logger } from "npm:telegram@2.26.22/extensions/index.js";
 import { LogLevel } from "npm:telegram@2.26.22/extensions/Logger.js";
 import bigInt from "npm:big-integer@1.6.52";
+import { Buffer } from "node:buffer";
 import { tgTryConnect } from "./handler.ts";
 import type { TgClient, TgConnect, TgUser } from "./handler.ts";
 
@@ -46,6 +47,14 @@ function sentMessageId(result: Any): number {
   const created = updates.find((x) => x?.className === "UpdateNewMessage");
   return Number(created?.message?.id) || 0;
 }
+
+const PART = 512 * 1024, BIG_FILE = 10 * 1024 * 1024;
+const randomLong = () => new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getBigInt64(0);
+// 답이 없으면 멈춘다. 텔레그램 오류 이름(errorMessage)이 없는 오류라 판단 부분이 '갔는지 모름'으로 다룬다.
+const within = <T>(p: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<T>((_, no) => { timer = setTimeout(() => no(new Error("NO_ANSWER")), ms); })]).finally(() => clearTimeout(timer));
+};
 
 // 연결: 443 포트(useWSS) 먼저, 안 되면 80 포트. Deno에서 GramJS는 Node로 판정돼 두 길 모두 node:net 소켓(MTProto)을 쓴다.
 // 가능성 시험(설계 3.2)에서 Edge 런타임 안 두 길 모두 됨.
@@ -139,6 +148,53 @@ export const connectGramjs: TgConnect = async (session, creds) => {
       const r: Any = await client.invoke(new Api.messages.SendMessage({
         peer: inputPeer(user), message: text, randomId: bigInt(randomId.toString()) as Any, noWebpage: true,
       }));
+      return sentMessageId(r);
+    },
+    async uploadMedia(file, parts) {
+      // 조각마다 암호화해 올린다(한꺼번에 3조각까지만 메모리에). 조각 흐름이 중간에 멈추면(파일이 바뀜 등) UploadMedia를 부르지 않는다.
+      const fileId = bigInt(randomLong().toString()) as Any;
+      const big = file.size > BIG_FILE;
+      const total = Math.ceil(file.size / PART);
+      let index = 0;
+      let batch: Promise<unknown>[] = [];
+      for await (const part of parts) {
+        const filePart = index++, bytes = Buffer.from(part.buffer, part.byteOffset, part.byteLength);
+        const sent = within(client.invoke(big
+          ? new Api.upload.SaveBigFilePart({ fileId, filePart, fileTotalParts: total, bytes })
+          : new Api.upload.SaveFilePart({ fileId, filePart, bytes })), 60_000);
+        sent.catch(() => {}); // 실패는 아래 Promise.all에서 받는다(다음 조각을 기다리는 사이 터지지 않게)
+        batch.push(sent);
+        if (batch.length === 3) {
+          await Promise.all(batch);
+          batch = [];
+        }
+      }
+      await Promise.all(batch);
+      if (index !== total) throw { errorMessage: "FILE_PARTS_INVALID" };
+      const input: Any = big
+        ? new Api.InputFileBig({ id: fileId, parts: total, name: file.name })
+        : new Api.InputFile({ id: fileId, parts: total, name: file.name, md5Checksum: "" });
+      const r: Any = await within(client.invoke(new Api.messages.UploadMedia({
+        peer: new Api.InputPeerSelf(),
+        media: file.photo ? new Api.InputMediaUploadedPhoto({ file: input }) : new Api.InputMediaUploadedDocument({
+          file: input, mimeType: file.mime, forceFile: true, attributes: [new Api.DocumentAttributeFilename({ fileName: file.name })],
+        }),
+      })), 60_000);
+      const x: Any = file.photo ? r?.photo : r?.document;
+      if (!x || x.accessHash == null || !x.fileReference) throw { errorMessage: "MEDIA_EMPTY" };
+      const id = { id: x.id, accessHash: x.accessHash, fileReference: x.fileReference };
+      return file.photo
+        ? new Api.InputMediaPhoto({ id: new Api.InputPhoto(id) })
+        : new Api.InputMediaDocument({ id: new Api.InputDocument(id) });
+    },
+    async sendMedia(user, media, caption, randomIds) {
+      const long = (v: bigint) => bigInt(v.toString()) as Any;
+      const peer = inputPeer(user);
+      const r: Any = await within(client.invoke(media.length === 1
+        ? new Api.messages.SendMedia({ peer, media: media[0] as Any, message: caption, randomId: long(randomIds[0]) })
+        : new Api.messages.SendMultiMedia({
+          peer, multiMedia: media.map((m, i) => new Api.InputSingleMedia({ media: m as Any, message: i === 0 ? caption : "", randomId: long(randomIds[i]) })),
+        }) as Any), 60_000);
       return sentMessageId(r);
     },
     async close() {
