@@ -33,7 +33,8 @@ const look = page => page.locator(MENUS).filter({ visible: true }).first().evalu
   return { order, seps, labels, danger, removes };
 });
 
-for (const [name, open, opt] of [...SCREENS, ...SCREEN_MENUS]) {
+// sheet = 항목이 하나뿐이라 메뉴 없이 공용 고르기 창이 바로 열리는 줄(잊지 말기 [보낼 곳]) — 메뉴 구분선 규칙 대상이 아니다(고르기 창은 줄마다 선).
+for (const [name, open, opt] of [...SCREENS, ...SCREEN_MENUS].filter(([, , o]) => !o?.sheet)) {
   for (const [label, width, touch] of [['PC 1280', 1280, false], ['폰 412', 412, true]]) {
     test.describe(`${name} ${label}`, () => {
       test.use({ hasTouch: touch, isMobile: touch });

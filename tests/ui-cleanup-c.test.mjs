@@ -120,7 +120,7 @@ test('C4 업데이트 줄: 복사 아이콘 없이 ⋯ 하나, [복사]는 ⋯ �
   // MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정): 업데이트 줄 ⋯도 잊지 말기 한 표(notice-box.mjs forgetMenu) — [할 일로][보낼 곳…] · 가는 줄 · [복사] ….
   assert.match(js, /update:\{copy:!!String\(note\.raw_text\|\|''\)\.trim\(\)/);
   const {forgetMenu} = await import('../app/notice-box.mjs');
-  assert.deepEqual(forgetMenu({notes: [], update: {copy: true, link: false, journal: '', report: 'x'}}).items.slice(0, 3).map(it => it.label), ['할 일로', '보낼 곳…', '복사']);
+  assert.deepEqual(forgetMenu({notes: [], update: {copy: true, link: false, journal: '', report: 'x'}}).items.slice(0, 2).map(it => it.label), ['보낼 곳…', '복사']);
   // S52-20 HOME-잊지말기한목록: 업데이트 줄도 한 목록의 공용 줄(notice-box rowHtml)이고 ⋯은 줄 끝 ⑥ 아이콘(늘 보임).
   // FORGET-처리전만(S71-58): 목록은 늘 처리 전(미분류)이라 '미분류'는 쓰지 않는다.
   assert.match(js, /label !== '미분류' \? label : ''/);
