@@ -11,12 +11,13 @@ import {noteFolderErrorText} from './note-tree.mjs';
 import {setNoteFolderRef} from './basket-data.js';
 import {folderFromView, folderIdFromName, noteFolderPlace} from './note-folder-pick.mjs';
 import {workRootOf} from './note-work-mirror.mjs';
+import {withoutLife} from './life-folders.mjs'; // LIFE-L2: 생활이 관리하는 폴더(옷장)는 노트를 넣을 곳이 아니다
 
 
 // 폴더 표를 한 번 읽는다. 표가 없거나 읽지 못하면 {ready:false, folders:[]} — 고르기 창은 [폴더 밖으로]만 보인다.
 export async function loadNoteFolders(rt = window.KPTURuntime) {
   const result = await readNoteFolders(rt);
-  return {ready: !!result.ready, folders: result.ready ? result.folders : []};
+  return {ready: !!result.ready, folders: result.ready ? withoutLife(result.folders) : []};
 }
 
 // S69-62: 고르기 창 [새 폴더] — 고른 폴더 안(맨 위 줄이면 맨 위)에 노트 폴더 하나를 만든다(노트 화면 newFolder와 같은 서버 길 createNoteFolder, 기존 owner-RLS).
