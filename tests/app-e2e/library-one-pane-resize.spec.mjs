@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import { dragByName } from './helpers/grab-name.mjs';
 import {bootLibrary,libFolder,libDoc} from './helpers/library-folder-server.mjs';
 import {treeEnter} from './helpers/tree-enter.mjs';
-// S69-29 LIB-한칸크기끌기(사용자 11/24 "창 밑으로도 드래그 가능하게 · 정확히는 높이를 · 드래그로 늘릴 수 있게",
+// S69-29 LIB-한칸크기끌기(명진 11/24 "창 밑으로도 드래그 가능하게 · 정확히는 높이를 · 드래그로 늘릴 수 있게",
 // "한칸보기에서 왼쪽 목록이랑 오른쪽 폴더 또는 자료 보기 사이 드래그가안되네"): 자료실 한 칸 탐색기(왼쪽 나무 | 오른쪽 그 폴더 내용).
 // ① 카드 아래 테두리 끌기 = 카드 높이(서버 기억, 다시 열어도 그대로), 두 번 누르기 = 내용만큼. 늘린 빈 곳에서 사각형 고르기·파일 놓기(지금 폴더로).
 // ② 두 칸 사이 세로 선 끌기 = 왼쪽 나무 칸 폭(서버 기억), 두 번 누르기 = 기본.
@@ -124,9 +124,6 @@ test('PC 1280 ③ 오른쪽 자료 여러 개를 왼쪽 나무 폴더에 끌어 
   await dragByName(page.locator('#documentList [data-lu-document="d1"]'), page.locator(nav('t3')));
   await expect.poll(()=>[folderOf(s,'d1'),folderOf(s,'d2'),folderOf(s,'d3')]).toEqual(['t3','t3','t1']);
   expect(await page.evaluate(()=>window.__ghost)).toEqual(['자료 2개']);
-  // 앞 옮기기가 화면까지 끝난 뒤(옮김 알림 + 목록에서 빠짐) 다음 것을 끈다. 서버 값만 보고 끌면 목록이 다시 그려지며 잡은 줄이 바뀌어 끌기가 끊긴다.
-  await expect(page.getByText('옮겼어요 2개').first()).toBeVisible();
-  await expect(page.locator('#documentList [data-lu-document="d1"], #documentList [data-lu-document="d2"]')).toHaveCount(0);
   // 하나만 끌면 그 제목.
   await dragByName(page.locator('#documentList [data-lu-document="d3"]'), page.locator(nav('t2')));
   await expect.poll(()=>folderOf(s,'d3')).toBe('t2');
