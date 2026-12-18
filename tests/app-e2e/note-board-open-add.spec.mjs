@@ -13,7 +13,7 @@ test('PC: 상자 목록을 읽는 중에 누른 [+ 상자]도 다 읽은 뒤 입
     if (r.request().method() === 'GET') await gate; // 첫 읽기를 붙잡아 둔다
     return r.fallback();
   });
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
   await page.locator('[data-nb-add-text]').click();
   await expect(nbEditor(page)).toHaveCount(0); // 아직 읽는 중

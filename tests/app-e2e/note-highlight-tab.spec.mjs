@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 // NOTE-밑줄탭(2026-11-30 사용자 "밑줄도 메모처럼 따로 탭을 만들어 주는 게 어때요? 그리고 폴더에서는 밑줄이랑 메모를 빼는 거죠" →
 // 시안 ①②③ → "밑줄은 지금이 좋아 유지 / 메모 보기는 1번 좋아 / 폴더보기 ㅇ", docs/design/approved/note-highlight-tab.md):
@@ -14,7 +15,7 @@ test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const N1 = 'e5000000-0000-4000-8000-000000000001', N2 = 'e5000000-0000-4000-8000-000000000002';
 const H = n => `e6000000-0000-4000-8000-00000000000${n}`;
-const VIEWS = ['폴더', '목록', '보드', '태그', '메모', '밑줄', '달력'];
+const VIEWS = ['폴더', '목록', '태그']; // MENU125b: 보드·달력·밑줄·메모는 [노트] 안 6칸의 칸
 
 async function fixture(page, width, { features } = {}) {
   await page.setViewportSize({ width, height: 900 });
@@ -26,7 +27,7 @@ async function fixture(page, width, { features } = {}) {
     new MutationObserver(() => {
       const s = document.querySelector('.nv-switch');
       if (!s) return;
-      const n = s.querySelectorAll('[data-note-view]').length;
+      const n = [...document.querySelectorAll('.nv-switch [data-note-view]')].length;
       if (window.__nvCounts.at(-1) !== n) window.__nvCounts.push(n);
     }).observe(document, { childList: true, subtree: true });
   });
@@ -61,12 +62,12 @@ const box = page => page.locator('#basketView [data-nnm]');
 const specialRows = (page, width) => page.locator(`${width < 600 ? '#noteRows' : '[data-nx-tree]'}`);
 
 for (const width of [344, 412, 1280]) {
-  test(`보기 단추 7개 한 줄·넘침 없음·열 때 수 그대로, [폴더]에 밑줄·메모 줄 없음, [밑줄] 보기 = 같은 밑줄 줄·출처 칩·누르면 원문 그 자리 (${width})`, async ({ page }) => {
+  test(`보기 단추 한 줄·넘침 없음·열 때 수 그대로, [폴더]에 밑줄·메모 줄 없음, [밑줄] 보기 = 같은 밑줄 줄·출처 칩·누르면 원문 그 자리 (${width})`, async ({ page }) => {
     const { errors } = await fixture(page, width);
     // ④ 보기 단추: 차례·한 줄·화면 폭 안(폰 아래 줄은 양옆 12px 여백 안).
-    await expect(page.locator('.nv-switch [data-note-view]')).toHaveText(VIEWS);
+    await expect(page.locator('.nv-switch [data-note-view]:visible')).toHaveText(VIEWS);
     const sw = await page.evaluate(() => {
-      const bs = [...document.querySelectorAll('.nv-switch [data-note-view]')].map(b => b.getBoundingClientRect());
+      const bs = [...document.querySelectorAll('.nv-switch [data-note-view]')].filter(b => b.offsetWidth).map(b => b.getBoundingClientRect());
       return { tops: [...new Set(bs.map(r => Math.round(r.top)))], left: Math.min(...bs.map(r => r.left)), right: Math.max(...bs.map(r => r.right)), vw: innerWidth, doc: document.documentElement.scrollWidth,
         font: getComputedStyle(document.querySelector('.nv-switch [data-note-view]')).fontSize, h: bs[0].height };
     });
@@ -75,7 +76,7 @@ for (const width of [344, 412, 1280]) {
     expect(sw.right).toBeLessThanOrEqual(sw.vw);
     expect(sw.doc, '가로 넘침 없음').toBeLessThanOrEqual(sw.vw);
     expect(sw.font, '글자 크기는 기준값 그대로(여백만 줄임)').toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ds-compact-text').trim()));
-    expect(await page.evaluate(() => window.__nvCounts)).toEqual([7]);
+    expect(await page.evaluate(() => window.__nvCounts)).toEqual([5]); // [폴더|목록|태그] + 감춘 [밑줄|메모]
 
     // ② [폴더] 아래 상자: '밑줄'·'메모' 줄 없음, '휴지통'·'저장한 글'(운영자 기본) 있음.
     const list = specialRows(page, width);
@@ -87,7 +88,7 @@ for (const width of [344, 412, 1280]) {
     else await expect(page.locator('#noteRows .nnm-sep')).toHaveCount(1);
 
     // ① [밑줄] 보기: 위 출처 칩(개수), 아래 같은 밑줄 줄(꼬리표·고른 글·'원문이 바뀌었어요'), 머리·폴더 상자 없음.
-    await press(page, tab(page, 'highlight'), width);
+    await press(page, await marksTab(page, 'highlight'), width); // MENU125b: [밑줄·메모] 칸 안 [밑줄]
     await expect(tab(page, 'highlight')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-nt-chips] [data-hl-group]')).toHaveText(['전체 3', '노트 2', '읽을 거리 1']);
     const rows = box(page).locator('.nh-row');
@@ -116,7 +117,7 @@ for (const width of [344, 412, 1280]) {
 
 test('[밑줄] 같은 줄 모양: 옛 [폴더] › 밑줄 목록과 같은 부품(.nh-list .nh-row, 고른 글·메타 두 줄) (412)', async ({ page }) => {
   const { errors } = await fixture(page, 412);
-  await tab(page, 'highlight').tap();
+  await (await marksTab(page, 'highlight')).tap();
   const look = await box(page).locator('.nh-row').first().evaluate(r => {
     const o = r.querySelector('.nh-open'), q = r.querySelector('.nh-q'), m = r.querySelector('.nh-meta');
     const cs = getComputedStyle(o);
@@ -130,7 +131,7 @@ test('운영자 기능이 없으면 [폴더] 아래 상자는 휴지통만, [밑
   const { errors } = await fixture(page, 412, { features: [] });
   await expect(page.locator('#noteRows [data-nx-trash-item]')).toBeVisible();
   await expect(page.locator('#noteRows [data-nx-news-item], #noteRows [data-nx-memo-item]')).toHaveCount(0);
-  await tab(page, 'highlight').tap();
+  await (await marksTab(page, 'highlight')).tap();
   await expect(page.locator('[data-hl-group]')).toHaveText(['전체 2', '노트 2']);
   await expect(box(page).locator('.nh-row')).toHaveCount(2);
   expect(errors).toEqual([]);
@@ -147,9 +148,9 @@ test('옛 자리 주소(?folder=news-hl)로 들어와도 [밑줄] 보기로 연�
   expect(errors).toEqual([]);
 });
 
-test('폰 밀기: [메모] → [밑줄] → [달력], 되밀면 [밑줄] (412)', async ({ page }) => {
+test('폰 밀기: [밑줄·메모] 칸 안에서 [메모] → [밑줄], 더 밀어도 칸 밖(달력)으로 안 간다, 되밀면 [메모] (412)', async ({ page }) => {
   const { errors } = await fixture(page, 412);
-  await tab(page, 'comment').tap();
+  await (await marksTab(page, 'comment')).tap();
   const swipe = dx => page.locator('[data-nx-body]').evaluate((el, dx) => {
     const r = el.getBoundingClientRect(), x = 206, y = r.top + 60;
     const fire = (type, cx, key) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(e, key, { value: [{ clientX: cx, clientY: y }] }); if (key === 'changedTouches') Object.defineProperty(e, 'touches', { value: [] }); el.dispatchEvent(e); };
@@ -158,14 +159,14 @@ test('폰 밀기: [메모] → [밑줄] → [달력], 되밀면 [밑줄] (412)',
   // 밀기 뒤 잠깐(400ms) 다시 밀기를 막는 시계를 넘긴다(시험 시계는 멈춰 있다 — note-calendar.spec과 같은 방법).
   let tick = Date.parse('2026-10-06T01:00:00Z');
   const later = async () => { tick += 5000; await page.clock.setFixedTime(new Date(tick)); };
-  await swipe(-120);
+  await swipe(120); // 오른쪽으로 밀기 = 앞 보기 — [메모] → [밑줄]
   await expect(tab(page, 'highlight')).toHaveAttribute('aria-pressed', 'true');
   await expect(box(page).locator('.nh-row')).toHaveCount(3);
   await later();
-  await swipe(-120);
-  await expect(tab(page, 'calendar')).toHaveAttribute('aria-pressed', 'true');
-  await later();
-  await swipe(120);
+  await swipe(120); // MENU125b: 밀기는 한 칸 안 보기 사이만 — 더 밀어도 칸 밖으로 안 간다
   await expect(tab(page, 'highlight')).toHaveAttribute('aria-pressed', 'true');
+  await later();
+  await swipe(-120); // 왼쪽으로 밀기 = 다음 보기 — [밑줄] → [메모]
+  await expect(tab(page, 'comment')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });

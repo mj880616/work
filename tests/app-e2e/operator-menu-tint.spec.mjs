@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
 import {openSettings} from './helpers/shell-navigation.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 
 const origin=appOrigin;
 const SHOTS=process.env.OPS_TINT_SHOTS?'docs/design/screens/ops-tint/':'test-results/';
@@ -85,7 +86,7 @@ test('운영자: 내 프로필 줄은 같은 표시, PC 왼쪽 메뉴 하위 줄
   await boot(page,{operator:true});
   const nav=page.locator('#appView>.app-nav');
   // RLN1(2026-12-10 사용자 결정, 요청 4014 "회색 칸 없앰"): 왼쪽 하위 줄은 한 묶음 안 줄이 같은 모양이고 고른 줄만 다르다 — 운영자 표시를 붙이지 않는다.
-  await expect(nav.locator('[data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','밑줄','메모']);
+  await expect(nav.locator('[data-nav-sub="note"] .nav-sub-btn')).toHaveText(NOTE_CELLS);
   await expect(nav.locator('.nav-sub-btn.ds-ops-only')).toHaveCount(0);
   await page.goto(origin+'/app/?view=profile');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
@@ -115,7 +116,7 @@ for(const [width,view] of [[412,'reading'],[412,'outside'],[1280,'reading']])tes
   await expect(page.locator('[data-menu-sub-tabs="read"]')).toHaveCount(0);
   // RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): 아래 막대는 폰 틀에만 — PC 틀은 왼쪽 하위 줄이 맡아 막대가 없다.
   const strip=page.locator('[data-read-bar]').filter({visible:true});
-  await expect(strip.locator('.ds-seg-btn')).toHaveCount(width<=760?4:0);
+  await expect(strip.locator('.ds-seg-btn')).toHaveCount(width<=760?NOTE_CELLS.length:0);
   if(width<=760)await expect(strip.locator(`.ds-seg-btn[data-read-bar-item="${view==='reading'?'saved':'feed'}"]`)).toHaveAttribute('aria-pressed','true');
   for(const row of await segBgs(page)){
     expect(row.ops).toBe(0);

@@ -24,7 +24,7 @@ async function gate(page, method) {
 test('연 직후 상자 목록을 읽는 중 누른 [글자]도 다 읽은 뒤 입력칸이 열린다 (1280)', async ({ page }) => {
   const { errors } = await boardFixture(page, 1280, { bid: BID, seed: SEED, open: false });
   const load = await gate(page, 'GET');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
   await expect.poll(load.seen).toBe(1); // 상자 목록 읽기가 아직 끝나지 않음
   await page.locator('[data-nb-add-label]').click();

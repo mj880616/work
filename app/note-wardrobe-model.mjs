@@ -1,21 +1,19 @@
-// X1-2a 옷장 폴더 보기(요청 4185, 설계 docs/design/wardrobe.md 4판 1·2·3·7절, 확정 docs/design/approved/wardrobe.md A① 그림 칸) — 화면 없는 계산 한 곳.
-// 옷 1벌 = '옷장' 폴더(table_view.wardrobe.on) 나무 안 노트 1개. 종류 = 옷장 바로 아래 하위 폴더(상의·하의·겉옷·신발·소품 등, 사람이 만든 이름 그대로).
+// 옷장(요청 4185·4634, 설계 docs/design/wardrobe.md 4판·docs/design/life-tab.md 3-1절, 확정 docs/design/approved/{wardrobe,life-tab}.md) — 화면 없는 계산 한 곳.
+// 그리는 곳은 생활 › 옷장(life-wardrobe.js) 하나. 옷 1벌 = '옷장' 폴더(table_view.life = 'wardrobe') 나무 안 노트 1개. 종류 = 옷장 바로 아래 하위 폴더(상의·하의·겉옷·신발·소품 등, 사람이 만든 이름 그대로).
 // 그림 = 노트 metadata.wardrobe.svg(Claude 연결이 서버 검사 뒤 저장, 앱은 data: 주소 그림 요소로만 그림) → 없으면 첫 사진 첨부 → 없으면 종류·색 아이콘(AI 아님).
 // 칸(브랜드·사이즈·색…)은 노트 속성(NTP) 그대로 — 옷장 틀은 note-props-model.mjs PROP_TEMPLATES 'wardrobe'.
-import {effectiveProps, optionOf} from './note-props-model.mjs';
+import {effectiveProps, optionOf, patchTableView, templateDef} from './note-props-model.mjs';
+import {lifeFolder} from './life-folders.mjs';
 
-// 폴더 보기 설정(table_view.wardrobe) — 서버 app_note_folder_set_table_view가 같은 모양만 받는다(migration 20261216223000_wardrobe_body).
+// 생활 › 옷장이 쓰는 폴더: life 표시가 붙은 것, 없으면 예전에 노트에서 [옷장으로 보기]로 켜 둔 폴더(정렬 차례로 첫째 — 열 때 life를 붙인다).
 export const isWardrobeFolder = folder => folder?.table_view?.wardrobe?.on === true;
-// 그 폴더 또는 위 폴더 중 옷장으로 켠 가장 가까운 폴더 id(없으면 null). 옷장 안 하위 폴더(종류)를 열어도 옷장 보기다.
-export function wardrobeRootOf(folderId, folders = []) {
-  const byId = new Map((folders || []).map(f => [f.id, f]));
-  for (let id = folderId, guard = 0; id && byId.has(id) && guard < 200; guard++) { const f = byId.get(id); if (isWardrobeFolder(f)) return f.id; id = f.parent_id; }
-  return null;
-}
-// 켜기·끄기 다음 table_view.wardrobe 값. 끌 때는 칸째 지운다(다른 설정 — 지역·목표 — 도 함께: 다시 켜면 처음부터).
-export const wardrobeToggle = folder => (isWardrobeFolder(folder) ? null : {...(folder?.table_view?.wardrobe || {}), on:true});
+export const wardrobeFolder = (folders = []) => lifeFolder(folders, 'wardrobe')
+  || folders.filter(isWardrobeFolder).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))[0] || null;
+// 생활에서 관리하기 시작 / 노트 폴더로 되돌리기의 보기 설정(다른 칸 설정은 그대로). 되돌릴 때 옷장 켬도 함께 빼야 다음에 열 때 다시 붙지 않는다.
+export const wardrobeOnView = folder => patchTableView(folder?.table_view, {wardrobe:{...(folder?.table_view?.wardrobe || {}), on:true}, life:'wardrobe'});
+export const wardrobeOffView = folder => patchTableView(folder?.table_view, {wardrobe:null, life:null});
 
-// 옷장 바로 아래 하위 폴더 = 종류 칩(폴더 정렬 차례). '코디' 폴더는 옷이 아니라 코디 보기(X1-2b) 자리라 뺀다.
+// 옷장 바로 아래 하위 폴더 = 종류 칩(폴더 정렬 차례). '코디' 폴더는 옷이 아니라 코디 보기(LIFE-L4) 자리라 뺀다.
 export const OUTFIT_FOLDER = '코디';
 export function kindFolders(rootId, folders = []) {
   return (folders || []).filter(f => f.parent_id === rootId && f.name !== OUTFIT_FOLDER)
@@ -86,12 +84,62 @@ const COLOR_WORDS = [
   [/베이지|크림/, '#d9c8a6'], [/갈색|브라운|카멜/, '#7a5238'], [/분홍|핑크/, '#e2a5b5'], [/빨강|빨간|레드|와인/, '#a83a32'],
   [/노랑|노란|옐로/, '#e1c14a'], [/보라|퍼플/, '#6e5596'], [/주황|오렌지/, '#d9853b'],
 ];
+export const colorCss = name => COLOR_WORDS.find(([re]) => re.test(String(name || '')))?.[1] || null;
 export function colorOfItem(note, folderId, folders = []) {
   const prop = effectiveProps(folderId, folders).find(p => p.name === '색' && (p.type === 'select' || p.type === 'text'));
   if (!prop) return null;
   const raw = note?.props?.[prop.id];
   const name = prop.type === 'select' ? optionOf(prop, raw)?.name : (typeof raw === 'string' ? raw : '');
   if (!name) return null;
-  const hit = COLOR_WORDS.find(([re]) => re.test(name));
-  return {name, css:hit ? hit[1] : null};
+  return {name, css:colorCss(name)};
+}
+
+// ---------- 생활 › 옷장(LIFE-L2) ----------
+export const SEASONS = Object.freeze(['봄', '여름', '가을', '겨울']);
+export const DEFAULT_KINDS = Object.freeze(['상의', '하의', '겉옷', '신발', '소품']);
+// [＋ 새 옷]에서 고를 종류: 지금 있는 종류 폴더 + 아직 없는 기본 종류({id:null} — 고르고 저장할 때 폴더를 만든다).
+export function kindChoices(rootId, folders = []) {
+  const now = rootId ? kindFolders(rootId, folders) : [], names = new Set(now.map(f => f.name));
+  return [...now.map(f => ({id:f.id, name:f.name})), ...DEFAULT_KINDS.filter(n => !names.has(n)).map(name => ({id:null, name}))];
+}
+export const propNamed = (props, name, type = null) => (props || []).find(p => p.name === name && (!type || p.type === type)) || null;
+// 입은 날 목록(새 날 먼저, 같은 날 한 번, 365개까지). 노트 metadata.wardrobe.worn.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const WORN_MAX = 365;
+export const cleanWorn = list => [...new Set((Array.isArray(list) ? list : []).filter(d => typeof d === 'string' && DAY.test(d)))].sort().reverse().slice(0, WORN_MAX);
+export const wornDays = note => cleanWorn(note?.metadata?.wardrobe?.worn);
+// 'n일 전' — 오늘보다 뒤 날짜는 '오늘'로 본다.
+export function agoText(day, today) {
+  if (!DAY.test(String(day || '')) || !DAY.test(String(today || ''))) return '';
+  const n = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(day + 'T00:00:00Z')) / 864e5);
+  return n <= 0 ? '오늘' : n === 1 ? '어제' : `${n}일 전`;
+}
+// 가격 칸: 쉼표·공백·'원'을 떼고 숫자만. 빈 글 = null(지움), 숫자가 아니면 undefined(저장 안 함).
+export function parsePrice(raw) {
+  const t = String(raw ?? '').replace(/[,\s원]/g, '');
+  if (!t) return null;
+  return /^\d{1,12}$/.test(t) ? Number(t) : undefined;
+}
+export const priceText = v => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('ko-KR') : '');
+
+// ---------- [자세히] 보기(요청 4749번) ----------
+// 보기 모양은 옷장 폴더 보기 설정 table_view.wardrobe.look('detail', 없으면 그림 칸)에 서버 저장. 다른 설정은 그대로 둔다.
+export const wardrobeLook = folder => (folder?.table_view?.wardrobe?.look === 'detail' ? 'detail' : 'grid');
+export function wardrobeLookView(folder, look) {
+  const {look:_, ...rest} = folder?.table_view?.wardrobe || {};
+  return patchTableView(folder?.table_view, {wardrobe:{...rest, on:true, ...(look === 'detail' ? {look} : {})}});
+}
+export const CONDITION = '옷 상태', FAVORITE = '애착템', CONDITIONS = Object.freeze(['좋음', '보통', '수선 필요']);
+export const DETAIL_PROPS = Object.freeze([CONDITION, FAVORITE, '특이사항', '실측']);
+// 예전에 만든 옷장에 없는 [자세히] 칸을 더한 칸 세트. 사람이 지운 칸은 되살리지 않는다. 더할 것이 없으면 null.
+export function withDetailProps(folder, folders, rand) {
+  const def = Array.isArray(folder?.props_def) ? folder.props_def : [], have = new Set([...def, ...effectiveProps(folder?.id, folders)].map(p => p.name));
+  const need = DETAIL_PROPS.filter(n => !have.has(n));
+  return need.length ? templateDef(def, 'wardrobe', rand, need) : null;
+}
+// 사진 옆 한 줄: 브랜드 · 색 · 사이즈 · 계절. 빈 칸은 건너뛴다.
+export function detailLine(note, props) {
+  const text = name => { const p = propNamed(props, name), v = p && note?.props?.[p.id]; return p && (p.type === 'select' ? optionOf(p, v)?.name : typeof v === 'string' ? v : '') || ''; };
+  const seasons = SEASONS.filter(s => { const p = propNamed(props, s, 'check'); return p && note?.props?.[p.id] === true; }).join('·');
+  return [text('브랜드'), text('색'), text('사이즈'), seasons].filter(Boolean);
 }

@@ -49,7 +49,7 @@ async function fixture(page, { width, years }) {
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -186,6 +186,12 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
     await touch('touchEnd');
     await expect(root(page).locator(`[data-photos-day^="${yy}-${pad(Number(mm))}"]`).first()).toBeInViewport();
     await expect(viewer(page)).toHaveCount(0);
+    // 잡았다 놓은 그 한 번의 click만 먹는다: 그다음 사진 누르기는 열린다(요청 4203번).
+    await scrollY(page);
+    await rail.evaluate(el => el.blur());
+    const c = await rightCell(page, { avoid: await thumbMid(page), gap: 70 });
+    await page.touchscreen.tap(c.x, c.y);
+    await expect(viewer(page)).toBeVisible();
   });
 });
 

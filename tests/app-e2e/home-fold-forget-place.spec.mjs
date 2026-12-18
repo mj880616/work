@@ -5,6 +5,8 @@ import { openHome } from './helpers/home-entry.mjs';
 // ② 잊지 말기 입구는 홈 내용 맨 아래 두 칸 폭 한 줄(NAV-잊지말기홈맨아래 '홈 내용 맨 아래').
 // ③ 두 칸 균형(HOME-줄마다두칸, 재발 #3949): 보이는 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓는다 — 줄 안 두 칸은 위끝이 같고, 짝 없는 마지막 칸은 전체 폭, 칸 수가 바뀌어도 그대로.
 // 폰 412·PC 1280은 지금 배치 그대로(한 단 / PC 좌우 + 맨 아래 입구 전체 폭).
+// HOME-오늘한장 TODAY-1(2026-12-12 사용자 결정 2): 잊지 말기 입구는 홈 맨 아래가 아니라 '오늘 한 장'(일정 칸 아래 줄들) 맨 끝.
+//   폴드 두 단에서 '오늘 한 장'은 칸 목록(home-cells.mjs)에서 일정 다음 칸 — 첫 줄 [일정 | 오늘 한 장].
 // 시계 2026-10-06(화) 10:00 KST(openHome), 가짜 서버·가짜 자료만 쓴다. 10-06 = 다가오는 일 있음, 10-07 = 없음(첫 줄 빔).
 const FOLD = [[884, 1104], [690, 1000], [1024, 900], [1199, 900]];
 const OTHER = [[412, 915], [1280, 900]];
@@ -36,7 +38,7 @@ const measure = page => page.evaluate(() => {
   const kids = ['[data-journal-dday]', '.journal-schedule-body', '[data-journal-schedule]', '[data-journal-tasks]', '[data-journal-done-day]', '.journal-photos', '[data-journal-materials]', '[data-journal-forget-end]'];
   const firstTop = Math.min(...kids.map(box).filter(Boolean).map(b => b.y));
   const sched = box('.journal-schedule-body') || box('[data-journal-schedule]');
-  return { inner, firstTop, sched, dday: box('[data-journal-dday]'), tasks: box('[data-journal-tasks]'), done: box('[data-journal-done-day]'), fill: box('.journal-photos'), mats: box('[data-journal-materials]'), forget: box('[data-journal-forget-end]'), docW: document.documentElement.scrollWidth, vw: innerWidth };
+  return { inner, firstTop, sched, sheet: box('[data-today-sheet]'), head: box('[data-journal-schedule] .journal-schedule-head'), dday: box('[data-journal-dday]'), tasks: box('[data-journal-tasks]'), done: box('[data-journal-done-day]'), fill: box('.journal-photos'), mats: box('[data-journal-materials]'), forget: box('[data-journal-forget-end]'), docW: document.documentElement.scrollWidth, vw: innerWidth };
 });
 
 // 줄마다 두 칸 규칙(칸 목록이 늘거나 줄어도 성립): 칸 상자를 위끝(y)으로 묶어 — 줄은 한두 칸, 두 칸 줄은 왼쪽·오른쪽이 위끝이 같고 폭이 같으며,
@@ -69,7 +71,7 @@ const expectRows = async (page, inner) => {
 };
 
 for (const [width, height] of FOLD) for (const day of DAYS) {
-  test(`폴드 ${width} ${day}: 카드 맨 위 빈 띠 없음 · 잊지 말기는 맨 아래 두 칸 폭 · 두 칸 줄마다 균형`, async ({ page }) => {
+  test(`폴드 ${width} ${day}: 카드 맨 위 빈 띠 없음 · 잊지 말기는 왼쪽 칸 '오늘 한 장' 끝(일정 아래·할 일 위) · 두 칸 줄마다 균형`, async ({ page }) => {
     const errors = await open(page, width, height, day);
     const m = await measure(page);
     expect(m.docW).toBeLessThanOrEqual(m.vw);
@@ -77,12 +79,13 @@ for (const [width, height] of FOLD) for (const day of DAYS) {
     expect(m.firstTop - m.inner.top).toBeLessThanOrEqual(1);
     const top = m.dday || m.sched;
     expect(Math.abs(top.y - m.firstTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.tasks.y - m.sched.y)).toBeLessThanOrEqual(2); // 첫 줄은 [일정 | 할 일]
-    // ② 잊지 말기: 모든 칸 아래, 두 칸 폭 전체.
-    const lowest = Math.max(m.tasks.bottom, m.done.bottom, m.fill.bottom, m.mats ? m.mats.bottom : 0);
-    expect(m.forget.y).toBeGreaterThanOrEqual(lowest - 1);
-    expect(Math.abs(m.forget.x - m.inner.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.forget.right - m.inner.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.sheet.y - m.sched.y)).toBeLessThanOrEqual(2); // 첫 줄은 [일정 | 오늘 한 장]
+    // ② 잊지 말기: '오늘 한 장' 칸 맨 끝 줄(그 칸 안). 칸은 줄 높이를 옆 칸(일정)에 맞춰 늘어나므로 아래끝 대신 마지막 줄인지를 본다.
+    expect(await page.locator('#journalRoot [data-journal-forget-end]').evaluate(el => el.matches('[data-today-sheet] > :last-child'))).toBe(true);
+    expect(m.forget.y).toBeGreaterThanOrEqual(m.sheet.y - 1);
+    expect(m.forget.bottom).toBeLessThanOrEqual(m.sheet.bottom + 1);
+    expect(m.forget.x).toBeGreaterThanOrEqual(m.sheet.x - 1);
+    expect(m.forget.right).toBeLessThanOrEqual(m.sheet.right + 1);
     // ③ 두 칸 균형: 보이는 칸 자리(data-cell-col)를 읽어 줄마다 두 칸 규칙을 확인한다. 칸 수가 바뀌어도(사진 칸을 빼 본 뒤) 같은 규칙이 성립한다.
     await expectRows(page, m.inner);
     await page.evaluate(async () => { document.querySelector('#journalRoot .journal-photos').hidden = true; (await import(location.origin + '/app/home-cells.mjs')).applyHomeCells(document.querySelector('#journalRoot [data-journal-day]')); });
@@ -92,15 +95,18 @@ for (const [width, height] of FOLD) for (const day of DAYS) {
 }
 
 for (const [width, height] of OTHER) for (const day of DAYS) {
-  test(`폴드 밖 ${width} ${day}: 잊지 말기 입구는 홈 내용 맨 아래 전체 폭(지금 그대로)`, async ({ page }) => {
+  test(`폴드 밖 ${width} ${day}: 잊지 말기 입구는 '오늘 한 장' 끝 — 일정 칸 아래, 할 일보다 앞`, async ({ page }) => {
     const errors = await open(page, width, height, day);
     const m = await measure(page);
     expect(m.docW).toBeLessThanOrEqual(m.vw);
     expect(m.firstTop - m.inner.top).toBeLessThanOrEqual(1);
-    const lowest = Math.max(m.tasks.bottom, m.done.bottom, m.fill.bottom, m.mats ? m.mats.bottom : 0);
-    expect(m.forget.y).toBeGreaterThanOrEqual(lowest - 1);
-    expect(Math.abs(m.forget.x - m.inner.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.forget.right - m.inner.right)).toBeLessThanOrEqual(1);
+    expect(m.sheet.y).toBeGreaterThanOrEqual(m.head.bottom - 1);
+    expect(Math.abs(m.forget.bottom - m.sheet.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.forget.x - m.sheet.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.forget.right - m.sheet.right)).toBeLessThanOrEqual(1);
+    // 폰은 한 단(할 일이 그 아래), PC는 왼쪽 칸(할 일은 오른쪽 칸).
+    if (width < 761) expect(m.tasks.y).toBeGreaterThanOrEqual(m.forget.bottom - 1);
+    else expect(m.sheet.right).toBeLessThanOrEqual(m.tasks.x + 1);
     // 사진·재료는 한 단으로 오늘 한 일 아래(폰) / 전체 폭(PC) — 지금 배치 그대로.
     expect(Math.abs(m.fill.x - m.done.x)).toBeLessThanOrEqual(1);
     expect(m.fill.y).toBeGreaterThanOrEqual(m.done.bottom - 1);

@@ -1,4 +1,4 @@
-// S70-24 READ-저장한글기본전체(명진 11/25 11:11 "이거 전체를 기본으로 / 안읽음이 아니라 / 탭 누르면 전체가 나오는",
+// S70-24 READ-저장한글기본전체(사용자 11/25 11:11 "이거 전체를 기본으로 / 안읽음이 아니라 / 탭 누르면 전체가 나오는",
 // 11:12 "여기 메뉴랑 밑에 줄이랑 여백 없어서 답답함"):
 // 메뉴 [저장한 글] → 늘 [전체](처음·다른 탭 갔다가 다시 눌러도), 탭 차례 [전체]가 맨 앞, 주소에 ?tab=marks로 들어오면 [밑줄].
 // 보기 탭이 든 머리줄과 목록 첫 줄 사이 간격은 공용 간격 값(theme-tokens.css --ds-view-tabs-below = --ds-chip-row-above) 이상.
@@ -78,7 +78,7 @@ for (const [label, width] of [['pc-1280', 1280], ['phone-390', 390]]) {
 
     // 다른 화면에 갔다가 메뉴로 다시 들어와도 [전체].
     await barTab(page, 'marks').click();
-    await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
+    await expect(readPicked(page)).toHaveText('밑줄·메모'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
     await toHome(page);
     await menuReading(page, width);
     await expect(tab(page, 'all')).toHaveAttribute('aria-checked', 'true');
@@ -90,8 +90,9 @@ for (const [label, width] of [['pc-1280', 1280], ['phone-390', 390]]) {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 860 });
     await openHome(page, { query: '?view=reading&tab=marks', beforeLoad: () => readingServer(page) });
-    await expect(page.locator('#readingView')).toBeVisible();
-    await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
-    await expect(tabs(page)).toHaveCount(0); // RTB2: 밑줄 보기에는 저장한 글 거르기 줄이 없다
+    await expect(page.locator('#basketView .nv-switch [data-note-view="highlight"]')).toHaveAttribute('aria-pressed', 'true'); // MENU125b: 옛 주소는 노트 안 [밑줄·메모] 칸의 [밑줄]
+    await expect(page.locator('#readingView')).toBeHidden();
+    await expect(readPicked(page)).toHaveText('밑줄·메모'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
+    await expect(tabs(page).filter({ visible: true })).toHaveCount(0); // RTB2: 밑줄 보기에는 저장한 글 거르기 줄이 없다
   });
 }

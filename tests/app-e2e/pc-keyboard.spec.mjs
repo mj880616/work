@@ -27,9 +27,9 @@ test('⑤ PC 1280: 왼쪽 메뉴 줄은 화면 주소 링크 — 그냥 누르�
  const errors=await open(page);
  const hrefs=await nav(page).locator(':is(.nav-btn,.nav-sub-btn):not([data-quick-links])').evaluateAll(els=>els.map(el=>[el.tagName,el.getAttribute('href')]));
  expect(hrefs.length).toBeGreaterThan(10);
- for(const [tag,href] of hrefs){expect(tag).toBe('A');expect(href).toMatch(/^\.\/(\?view=[a-z]+(&(pane|tab)=[a-z]+)?)?$/);} // RLN1: [읽기] 밑줄·메모 줄은 ?view=reading&tab=
+ for(const [tag,href] of hrefs){expect(tag).toBe('A');expect(href).toMatch(/^\.\/(\?view=[a-z]+(&(pane|tab)=[a-z]+)?(&nv=[a-z]+)?)?$/);} // MENU125b: [노트] 아래 보드·달력·밑줄·메모 줄은 ?view=basket&pane=note&nv=
  await expect(nav(page).getByRole('link',{name:'조직·사업',exact:true})).toHaveAttribute('href','./?view=team'); // NAV-조직사업합침
- await expect(nav(page).getByRole('link',{name:'노트',exact:true})).toHaveAttribute('href','./?view=basket&pane=note');
+ await expect(nav(page).getByRole('link',{name:'노트',exact:true}).first()).toHaveAttribute('href','./?view=basket&pane=note');
  // 그냥 누르기: 같은 탭에서 화면만 바뀐다(페이지를 새로 읽지 않음).
  await page.evaluate(()=>{window.__samePage=1});
  await nav(page).getByRole('link',{name:'업무 자료',exact:true}).click();
@@ -82,11 +82,11 @@ test('② PC 1280: 첫 Tab은 [본문으로 가기], Enter면 지금 화면으�
 test('② PC 1280: 목록 ↑↓는 위·아래 줄로, role="button" 줄의 Enter는 그 줄을 연다; 옆으로 놓인 단추는 ↑↓로 옮기지 않는다',async({page})=>{
  const errors=await open(page);
  // 왼쪽 메뉴도 목록이다.
- // NAV-파일안브리핑: 운영자 저장 구성의 위 메뉴 [파일] 바로 아래 줄은 [사진](브리핑 룸은 [파일] 아래 하위 줄).
+ // NAV-파일안브리핑: 운영자 저장 구성의 위 메뉴 [파일] 다음 칸은 [생활](MENU125: 사진·브리핑 룸은 [파일] 아래 하위 줄).
  // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에 [노트]가 서서 위 메뉴는 [파일]부터.
  const lib=nav(page).getByRole('link',{name:'파일',exact:true});
  await lib.focus();await page.keyboard.press('ArrowDown');
- await expect(nav(page).getByRole('link',{name:'사진',exact:true})).toBeFocused();
+ await expect(nav(page).getByRole('link',{name:'생활',exact:true})).toBeFocused();
  await page.keyboard.press('ArrowUp');await expect(lib).toBeFocused();
  // 화면 안 목록(누를 수 있는 줄, 줄 안 단추)과 옆으로 놓인 단추 한 줄.
  await page.evaluate(()=>{

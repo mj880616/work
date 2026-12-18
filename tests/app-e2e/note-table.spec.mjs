@@ -236,7 +236,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     f.rows[0].props = { ...f.rows[0].props, [DAY]: '2026-10-20' }; // 시험 시계(2026-10-06)와 같은 달
     await page.reload(); await f.show();
     const press = l => (touch ? l.tap() : l.click());
-    await press(page.locator('#basketView [data-note-view="calendar"]'));
+    await press(page.locator('[data-read-bar-item="calendar"]:visible'));
     const cal = page.locator('#noteRows [data-nt-cal]');
     await expect(cal).toHaveAttribute('data-nt-cal', '2026-10');
     await expect(cal.locator('[data-nt-cal-key]')).toHaveCount(0); // 폴더를 고르기 전에는 기준 고르기 없음(늘 노트 날짜)
@@ -250,19 +250,19 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     await press(page.locator(`#noteDocMenu [data-nt-cal-key-set="${DAY}"]`));
     await expect.poll(() => f.views.at(-1)?.p_view?.cal_key).toBe(DAY);
     await expect(key).toHaveText(/기준: 회의일/);
-    await expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1');
+    await (width >= 600 ? expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-chip')).toHaveCount(1) : expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1')); // NTP-달력2: 폭 600 이상은 수 대신 제목
     await expect(page.locator('#noteRows [data-nt-cal-undated]')).toHaveText('회의일 없음 1'); // 나 노트는 회의일이 없다
     await press(page.locator('#noteRows [data-nt-cal-day="2026-10-20"]'));
     await expect(page.locator('#noteRows [data-nt-cal-list="2026-10-20"] [data-nx-note]')).toHaveText([/가 노트/]);
     // 다시 열어도(서버 값) 같은 기준. 고른 폴더는 이번 접속만이라 다시 고른다.
     await page.reload(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
     await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note');
-    await press(page.locator('#basketView [data-note-view="calendar"]')); // [달력]은 보기 기억 대상이 아니라 다시 누른다
+    await press(page.locator('[data-read-bar-item="calendar"]:visible')); // [달력]은 보기 기억 대상이 아니라 다시 누른다
     await expect(page.locator('#noteRows [data-nt-cal]')).toBeVisible();
     await press(page.locator('#noteRows [data-nt-folder]'));
     await press(page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: '갑 폴더' }));
     await expect(page.locator('#noteRows [data-nt-cal-key]')).toHaveText(/기준: 회의일/);
-    await expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1');
+    await (width >= 600 ? expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-chip')).toHaveCount(1) : expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1')); // NTP-달력2: 폭 600 이상은 수 대신 제목
     await noOverflow(page);
     expect(f.errors).toEqual([]);
   });

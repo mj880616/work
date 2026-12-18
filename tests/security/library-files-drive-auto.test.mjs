@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createDriveAuto, planAuto, planFolders, planFollow, planRecordings, topReport, topFolderSkip, FOLLOW_QUIET_MS, parseAutoRequest, registeredIds, appFolderIdsFrom, skipFolder, AUTO_NOTE, EVENT_FOLDER_NAME, RECENT_MS, ADD_MAX, FOLDER_MAKE_MAX,
+  createDriveAuto, planAuto, planFolders, planFollow, planRecordings, topReport, topFolderSkip, FOLLOW_QUIET_MS, parseAutoRequest, registeredIds, appFolderIdsFrom, skipFolder, AUTO_NOTE, EVENT_FOLDER_NAME, RECENT_MS, ADD_MAX, FOLDER_MAKE_MAX, WALK_MS,
 } from '../../supabase/functions/library-files/drive-auto.mjs';
 import { skipReason } from '../../supabase/functions/library-files/drive-skip.mjs';
 import { EVENT_ATTACH_FOLDER } from '../../supabase/functions/_shared/event-attach-file.ts';
@@ -23,6 +23,13 @@ function fakeClient(tables, { failInsert = false, failRead = [] } = {}) {
   // DB 함수 app_library_folder_set_drive 흉내: 휴지통 아닌 내 폴더, 지금 값 = p_expect, 같은 작업공간 다른 폴더(휴지통 포함)가 짝이면 taken.
   async function rpc(fn, a) {
     calls.push({ name: fn, op: 'rpc' });
+    // 작업공간 잠금(드라이브 맞추기와 같은 함수): tables.__lease = 지금 잡은 쪽. tables.__noLock이면 함수가 아직 없음.
+    if (fn === 'app_library_mirror_lock') {
+      if (tables.__noLock) return { data: null, error: { code: 'PGRST202' } };
+      if (a.p_release) { if (tables.__lease === a.p_holder) tables.__lease = null; return { data: true, error: null }; }
+      if (tables.__lease && tables.__lease !== a.p_holder) return { data: false, error: null };
+      tables.__lease = a.p_holder; return { data: true, error: null };
+    }
     if (fn !== 'app_library_folder_set_drive') throw new Error('unexpected rpc ' + fn);
     const f = (tables.app_library_folders || []).find(r => r.id === a.p_id && !r.deleted_at);
     if (!f) return { data: null, error: { code: '42501' } };
@@ -52,6 +59,7 @@ function fakeClient(tables, { failInsert = false, failRead = [] } = {}) {
           if (op === 'insert') {
             calls.push({ name, op, n: payload.length });
             if (failInsert && name === 'app_documents') return Promise.resolve({ data: null, error: { code: 'x' } }).then(res, rej);
+            if (name === 'app_documents' && payload.some(r => r.file_name === tables.__badRow)) return Promise.resolve({ data: null, error: { code: '23514' } }).then(res, rej);
             const made = payload.map((r, i) => ({ id: r.id || `${name}-${t.length + i + 1}`, ...r }));
             t.push(...made);
             if (name === 'app_documents' && tables.__receive) for (const d of made) (tables.app_library_folder_items ||= []).push({ document_id: d.id, folder_id: tables.__receive, workspace_id: d.workspace_id });
@@ -91,7 +99,8 @@ function fakeDrive(driveFiles, { scope = 'https://www.googleapis.com/auth/drive'
     if (s.startsWith('https://oauth2.googleapis.com/tokeninfo')) return json({ scope });
     if (s.startsWith('https://www.googleapis.com/drive/v3/files?')) {
       const q = new URL(s).searchParams.get('q');
-      return json({ files: driveFiles.filter(f => f.trashed !== true && (f.parents || []).some(p => q.includes(`'${p}' in parents`))) });
+      const want = /mimeType = /.test(q) ? f => f.mimeType === F : /mimeType != /.test(q) ? f => f.mimeType !== F : () => true;
+      return json({ files: driveFiles.filter(f => f.trashed !== true && want(f) && (f.parents || []).some(p => q.includes(`'${p}' in parents`))) });
     }
     const m = s.match(/\/files\/([^?]+)\?fields=/);
     if (m) { const fid = decodeURIComponent(m[1]); const f = driveFiles.find(x => x.id === fid) || extra[fid]; return f ? json(f) : json({}, 404); }
@@ -144,7 +153,7 @@ function world(over = {}) {
   };
   const admin = fakeClient(tables, over.adminOpts), db = fakeClient(tables, over.dbOpts);
   const dr = fakeDrive(driveFiles, over.driveOpts);
-  const auto = createDriveAuto({ admin, db, fetch: dr.fetch, token: 't', workspaceId: 'w1', userId: 'u1', titleFor: n => n.replace(/\.[^.]+$/, ''), classify: () => ({ category: '기타', tags: [] }), now: () => NOW, log: () => {}, info: over.info ?? (() => {}) });
+  const auto = createDriveAuto({ admin, db, fetch: dr.fetch, token: 't', workspaceId: 'w1', userId: 'u1', titleFor: n => n.replace(/\.[^.]+$/, ''), classify: () => ({ category: '기타', tags: [] }), now: () => NOW, log: () => {}, info: over.info ?? (() => {}), ...(over.deps || {}) });
   return { auto, tables, admin, db, dr, driveFiles };
 }
 const docsOf = (tables, ws = 'w1') => tables.app_documents.filter(d => d.workspace_id === ws);
@@ -783,4 +792,94 @@ test('V93-LB3 맨 위 경우별 표: 처음 보는 파일(같은 내용·공유�
   assert.equal(at('t-old'), 'none', '옛 파일은 자료 줄을 새로 만들지 않음');
   assert.equal(r.top.registered.previous, 1);
   assert.equal(r.top.skipped.recent >= 1, true);
+});
+
+// ── DRIVEIN126(요청 #4719): 폴더는 생겼는데 안 파일이 안 들어오던 경우 ──
+const deepChain = (n, top = id('edu')) => Array.from({ length: n }, (_, i) => folder('dp' + i, '깊은 ' + i, i ? id('dp' + (i - 1)) : top));
+
+test('DRIVEIN126 깊은 새 하위 폴더(5단) 안 파일 13개 → 폴더째 제자리로', async () => {
+  const deep = deepChain(5);
+  const { auto, tables } = meetingWorld({ driveFiles: [...deep, ...Array.from({ length: 13 }, (_, i) => file('in' + i, `가상 자료 ${i}.${i % 2 ? 'pdf' : 'hwp'}`, id('dp4'), { mimeType: i % 2 ? 'application/pdf' : 'application/x-hwp' }))] });
+  await auto.run();
+  const app = tables.app_library_folders.find(f => f.drive_folder_id === id('dp4'));
+  assert.ok(app);
+  assert.equal(tables.app_library_folder_items.filter(i => i.folder_id === app.id).length, 13);
+});
+
+test('DRIVEIN126 막 만든 파일: 폴더만 생기고 파일은 건너뛰되 언제 들어오는지(wait_ms) 돌려줌 → 그때 다시 부르면 들어옴', async () => {
+  let t = NOW;
+  const { auto, tables } = meetingWorld({ deps: { now: () => t }, driveFiles: [folder('fresh', '새 폴더', id('edu')), file('fresh1', '막 넣음.hwp', id('fresh'), { createdTime: new Date(NOW - 4 * 60000).toISOString() }), file('fresh2', '더 막 넣음.pdf', id('fresh'), { createdTime: new Date(NOW - 60000).toISOString() })] });
+  const r = await auto.run();
+  const app = tables.app_library_folders.find(f => f.drive_folder_id === id('fresh'));
+  assert.ok(app, '폴더는 생김');
+  assert.equal(docNamed(tables, '막 넣음.hwp'), undefined);
+  assert.equal(r.wait_ms, RECENT_MS - 4 * 60000, '가장 먼저 들어올 수 있는 파일까지');
+  t += r.wait_ms + 1000;
+  await auto.run();
+  assert.equal(itemOf(tables, docNamed(tables, '막 넣음.hwp')?.id), app.id);
+  t += RECENT_MS;
+  const last = await auto.run();
+  assert.equal(itemOf(tables, docNamed(tables, '더 막 넣음.pdf')?.id), app.id);
+  assert.equal(last.wait_ms, null, '기다릴 것이 없으면 null');
+});
+
+test('DRIVEIN126 만든 시각이 먼 앞날인 파일(시계 어긋난 PC)도 들어옴', () => {
+  const at = ms => planAuto({ files: [file('x', 'x.pdf', LIB, { createdTime: new Date(NOW + ms).toISOString() })], libraryId: LIB, now: NOW });
+  assert.equal(at(9 * 3600000).add.length, 1);
+  assert.equal(at(60000).skipped.recent, 1, '조금 앞날(서버끼리 시계 차이)은 막 만든 파일로');
+});
+
+// 나무가 큼: 폴더 1,600개(40개씩 물어 40번 넘게) 맨 끝의 새 폴더.
+test('DRIVEIN126 나무가 커도(폴더 1,600개) 끝의 깊은 폴더 안 파일까지 한 번에 닿음', async () => {
+  const many = Array.from({ length: 1600 }, (_, i) => folder('w' + i, '넓은 ' + i, LIB));
+  const w = world({ driveFiles: [...many, folder('end', '끝 폴더', id('w1599')), file('endf', '끝 파일.pdf', id('end'))] });
+  const r = await w.auto.run();
+  assert.ok(docNamed(w.tables, '끝 파일.pdf'));
+  assert.equal(r.partial, false);
+});
+
+test('DRIVEIN126 시간 한도로 다 못 훑어도 비어 있는 폴더부터, 나머지는 부를 때마다 차례가 섞여 굶지 않음(more·partial)', async () => {
+  const many = Array.from({ length: 400 }, (_, i) => folder('w' + i, '찬 ' + i, LIB));
+  const rows = many.map((f, i) => ({ id: 'af' + i, workspace_id: 'w1', parent_id: null, name: f.name, sort_order: i, drive_folder_id: f.id, deleted_at: null }));
+  // 빈 폴더 하나만 안에 자료가 없음. 파일 묻기 한 번에 시계가 한도를 넘게 해서 한 번 부를 때 첫 무리만 묻는다.
+  let t = 0, seed = 1;
+  const w = world({
+    driveFiles: [...many, folder('empty', '빈 폴더', LIB), file('emptyf', '빈 폴더 속.pdf', id('empty')), ...many.map((f, i) => file('wf' + i, `속 ${i}.pdf`, f.id))],
+    tables: {
+      app_library_folders: [...rows, { id: 'af-empty', workspace_id: 'w1', parent_id: null, name: '빈 폴더', sort_order: 999, drive_folder_id: id('empty'), deleted_at: null }],
+      app_library_folder_items: rows.map((f, i) => ({ document_id: 'old' + i, folder_id: f.id, workspace_id: 'w1' })),
+    },
+    deps: { clock: () => t, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 },
+  });
+  const inner = w.dr.fetch;
+  const auto = createDriveAuto({ admin: w.admin, db: w.db, token: 't', workspaceId: 'w1', userId: 'u1', titleFor: n => n, classify: () => ({ category: '기타', tags: [] }), now: () => NOW, log: () => {}, info: () => {}, clock: () => t,
+    random: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    fetch: async (u, i) => { const r = await inner(u, i); if (String(u).includes('mimeType+%21%3D')) t += WALK_MS; return r; } });
+  const first = await auto.run();
+  assert.equal(first.partial, true); assert.equal(first.more, true);
+  assert.ok(docNamed(w.tables, '빈 폴더 속.pdf'), '비어 있는 폴더는 첫 번에');
+  const total = many.length;
+  for (let i = 0; i < 30 && w.tables.app_documents.filter(d => /^속 /.test(d.file_name || '')).length < total; i++) { t = 0; await auto.run(); }
+  assert.equal(w.tables.app_documents.filter(d => /^속 /.test(d.file_name || '')).length, total, '여러 번 부르면 모두 들어옴(늘 같은 폴더가 밀리지 않음)');
+});
+
+test('DRIVEIN126 값이 안 맞는 줄 하나가 같은 묶음의 다른 파일을 막지 않음', async () => {
+  const { auto, tables } = world({ tables: { __badRow: '맨 위 파일.hwp' } });
+  const r = await auto.run();
+  assert.equal(r.added, 5); assert.equal(r.failed, 1);
+  assert.ok(docNamed(tables, '강의안.pdf'));
+});
+
+test('DRIVEIN126 두 창이 겹쳐 불러도 같은 파일은 한 번만(드라이브 맞추기와 같은 서버 잠금), 못 잡으면 busy·more', async () => {
+  const w = world({ deps: { sleep: () => new Promise(r => setTimeout(r, 2)) } });
+  const [a, b] = await Promise.all([w.auto.run(), w.auto.run()]);
+  assert.equal(a.added + b.added, 6);
+  assert.equal(w.tables.app_documents.filter(d => d.file_name === '강의안.pdf').length, 1);
+  assert.equal(w.tables.__lease, null, '끝나면 놓음');
+  w.tables.__lease = '다른 맞추기';
+  const held = await w.auto.run();
+  assert.equal(held.busy, true); assert.equal(held.more, true); assert.equal(held.added, 0);
+  assert.equal(w.tables.__lease, '다른 맞추기');
+  const off = world({ tables: { __noLock: true } });
+  assert.equal((await off.auto.run()).added, 6, '잠금 함수가 없으면 전처럼 잠금 없이');
 });

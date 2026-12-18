@@ -13,8 +13,8 @@
 //   ② [삭제]는 News 줄 ★ 끄기와 같은 dropSaved(서버 함수 app_reading_keep — 이 줄을 지우고 News 쪽 표시도 끔, 5초 [되돌리기]). 이름은 똑같이 '삭제'.
 //   키가 없거나 답을 모르면 News 쪽 길은 부르지 않는다(연결된 줄도 이 화면 보기로 열고, 삭제는 읽을 거리 지우기).
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
-import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
-import {CHANGED, listItems, getItem, addItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
+import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote, isNoteRow, noteText} from './reading-model.mjs';
+import {CHANGED, listItems, getItem, addItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, noteColumn, addNoteItem, removeItem, trashNote, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
 import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
@@ -22,14 +22,9 @@ import {ftBoxHtml, ftFolderRowHtml, ftTrashRowHtml} from './folder-tree-ui.mjs';
 import {readTrashKind} from './trash-rpc.js'; // TRASH-저장한글(이슈 3636): '휴지통 N' 건수만 여기서 읽는다(휴지통 창·지우기 길 reading-trash.js는 누를 때 부른다)
 import {READING_TRASH_KIND, READING_TRASH_KEY, TRASH_STATE} from './project-trash-model.mjs';
 import {setDragGhostImage} from './drag-ghost.js';
-import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, highlightById, onHighlights, paintMarks, bindMarks, noteFromSelection, noteWithNotice, revealMark, openMarkMenu, markActions} from './text-highlights.js';
-import {highlightRowHtml} from './now-highlights.js';
-import {sourceTag} from './text-highlights-model.mjs';
-import {visibleMarks, marksNewsOn} from './note-news-marks-model.mjs';
-import {requestNewsOpen} from './news-request.mjs';
-import {openOnScreen, openTelegramItem} from './source-open.js';
-import {lockedLineHtml} from './locked-line.mjs';
-import {requestBasketNote, requestNoteDocOpen} from './basket-note-tasks.js';
+import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, onHighlights, paintMarks, bindMarks, noteFromSelection, noteWithNotice, revealMark, markActions} from './text-highlights.js';
+import {openOnScreen} from './source-open.js';
+import {requestNoteDocOpen} from './basket-note-tasks.js';
 import {createNoteDoc} from './basket-data.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {renderFilterChips} from './filter-chips.js';
@@ -53,10 +48,7 @@ import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
 import {createMemoThread} from './memo-thread.js';
-import {memoRowHtml, bindMemoLines} from './memo-lines.js'; // MML1: 노트 [메모]와 같은 메모 줄·⋯ 메뉴
-import {memoRows} from './memo-model.mjs';
-import {memosNow, memoState, loadMemos, onMemos, memoExists} from './memo-store.js';
-import {openMemoSource} from './memo-open.js';
+import {loadMemos} from './memo-store.js';
 import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
@@ -84,7 +76,7 @@ function install() {
 }
 
 const state = {rows: [], loaded: false, failed: false, filter: DEFAULT_FILTER, open: null, body: null, bodyFor: null, adding: false, addError: '', lines: new Map(), scope: '',
-  newsOn: false, marksNewsOn: true, editing: null, editBusy: false, editNote: '', noteBusy: null,
+  newsOn: false, editing: null, editBusy: false, editNote: '', noteBusy: null,
   // S70-83 폴더: folders(서버 app_reading_folders, 폴더 안 폴더), foldersReady(표·칸이 있는 서버 — 아니면 '전체'·'폴더 없음' 두 줄만), folder(고른 곳: ''(전체)·OUTSIDE·폴더 id),
   // boxOpen(폴더 상자 접기)·folderOpen(펼친 폴더 id) — 화면 메모리만.
   folders: [], foldersReady: false, folder: '', boxOpen: true, folderOpen: new Set()};
@@ -100,19 +92,13 @@ const filterFromUrl = () => keepFilter(window.KPTURouter?.place?.('reading')?.ta
 function setFilter(v) {
   state.filter = keepFilter(v);
   window.KPTURouter?.setPlace?.('reading', {tab: state.filter === DEFAULT_FILTER ? null : state.filter});
-  // RTB2: 아래 막대(read-bar.js)·머리 제목(topbar-actions.js)이 지금 보기(저장한 글·밑줄·메모)를 다시 그린다.
+  // RTB2: 아래 막대(read-bar.js)·머리 제목(topbar-actions.js)이 지금 보기를 다시 그린다.
   window.dispatchEvent(new CustomEvent('kptu:read-place', {detail: {view: 'reading', tab: state.filter}}));
 }
-// RTB2(2026-12-10 사용자 결정, 요청 3992): 아래 막대 [저장한 글]·[밑줄]·[메모]는 다른 화면에서 이 화면으로 올 때 볼 보기를 한 번 맡겨 둔다
-// (window.KPTUReadingTabAsk — 전체 검색의 KPTUReadingOpen과 같은 한 번 쓰는 부탁). 들어오는 그 자리에서 그 보기로 한 번에 그린다(먼저 [전체]를 그렸다 바꾸지 않음).
-const peekTabAsk = () => { const t = window.KPTUReadingTabAsk; return typeof t === 'string' ? keepFilter(t) : ''; };
-const takeTabAsk = () => { const t = peekTabAsk(); window.KPTUReadingTabAsk = null; return t; };
-// 이 화면에 있을 때 아래 막대를 누르면 보기만 바꾼다(주소 칸만 고침 — 기록 칸을 늘리지 않는 보기 바꾸기 규칙 그대로).
-window.addEventListener('kptu:reading-tab', event => {
-  if (window.KPTURouter?.current !== 'reading') return;
-  const next = keepFilter(event.detail?.tab || DEFAULT_FILTER);
-  if (next === state.filter) return;
-  setFilter(next); drawList();
+// MENU125b: 아래 막대·왼쪽 메뉴 [저장한 글]을 이 화면에서 다시 누르면(read-bar.js) 늘 [전체]. 옛 [밑줄]·[메모] 보기 부탁은 없다 — 그 둘은 노트 안 [밑줄·메모] 칸이다.
+window.addEventListener('kptu:reading-all', () => {
+  if (window.KPTURouter?.current !== 'reading' || state.filter === DEFAULT_FILTER) return;
+  setFilter(DEFAULT_FILTER); drawList();
 });
 // S70-83 고른 폴더도 보기 탭과 같은 방식(주소 ?folder=에만, 기록 칸 늘리지 않음). 폴더 목록을 읽기 전에는 주소 값을 그대로 들고 있다가 읽은 뒤 맞춘다.
 const folderFromUrl = () => String(window.KPTURouter?.place?.('reading')?.folder || '');
@@ -122,13 +108,9 @@ function setFolder(v) {
 }
 const folderNow = () => (state.foldersReady ? keepFolder(state.folder, state.folders) : '');
 const folderById = id => state.folders.find(f => f.id === id) || null;
-// S69-04 MARK-밑줄한목록(명진 11/24 "노트 밑줄에 있는 것들 저장한 글 밑줄에 없음 두개 동기화"): [밑줄] 탭은 글 줄 거르기가 아니라
-// 내가 그은 밑줄 전부(저장한 글에 있든 없든) — 노트 › 밑줄과 같은 원본(text-highlights.js 목록)·같은 규칙(visibleMarks)이라 같은 목록·같은 개수.
-// 잠근 노트 폴더가 있고 안 풀렸으면 노트 밑줄은 뺀다(이 화면은 노트 목록을 모른다 — 풀리면 노트 › 밑줄과 같아진다).
-const marksNow = () => visibleMarks(highlightsNow(), {newsOn: state.marksNewsOn, noteHidden: () => !!window.KPTUFeatureLock?.notesHidden?.()});
 const entriesNow = () => entriesOf(state.rows);
 // S70-57(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일 / 검색창은 하나로만"): 맨 위 칸이 '저장한 글에서 찾기' — 지금 탭 목록을
-// 제목·매체(밑줄 탭은 밑줄 글·메모·글 제목, 메모 탭은 글 제목·메모)로 거른다. 이 화면 메모리만(서버 검색 없음).
+// 제목·매체로 거른다. 이 화면 메모리만(서버 검색 없음).
 let findText = '', findQuery = '';
 // S70-67 SEARCH-비슷한것찾기: 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말), 맞은 정도 순, 맞은 부분 굵게.
 const finder = finderOf('reading', () => findText);
@@ -146,15 +128,14 @@ const newsLinkOf = id => (state.newsOn ? linkOf(rowOf(id)) : null);
 // 'news': News에서 온 뉴스 기사(키가 있을 때) — 그 글 보기의 ⋯ [수정] 창(now-detail, 제목의 주인이 공용 기사라 거기서 고친다).
 // 'own': 직접 넣은 줄·키가 없을 때 — 이 화면 글 보기 안의 제목·매체 칸(이 표가 제목의 주인).
 // null: News에서 온 사회운동 글(키가 있을 때) — 제목은 수집한 그대로이고 News 글 보기에도 제목 수정이 없다.
-const editKind = id => { const l = newsLinkOf(id); return !l ? 'own' : l.type === 'news' ? 'news' : null; };
+const editKind = id => { if (isNoteRow(rowOf(id))) return 'note'; const l = newsLinkOf(id); return !l ? 'own' : l.type === 'news' ? 'news' : null; };
 let layer = null;
 
 async function load() {
-  if (state.scope !== scopeNow()) { state.scope = scopeNow(); state.rows = []; state.loaded = false; state.open = null; state.body = null; state.bodyFor = null; state.lines.clear(); state.newsOn = false; state.marksNewsOn = true; state.folders = []; state.foldersReady = false; state.folderOpen.clear(); autoTried.clear(); titleHold.clear(); }
+  if (state.scope !== scopeNow()) { state.scope = scopeNow(); state.rows = []; state.loaded = false; state.open = null; state.body = null; state.bodyFor = null; state.lines.clear(); state.newsOn = false; state.folders = []; state.foldersReady = false; state.folderOpen.clear(); autoTried.clear(); titleHold.clear(); }
   const scope = state.scope;
   // newsOn: News 기능 키가 있다는 답일 때만 true(모르면 false — 그 사람에게 서버가 거절할 수 있는 길을 부르지 않는다).
-  // marksNewsOn: [밑줄] 탭에 News·텔레그램 밑줄을 넣을지 — 노트 › 밑줄과 같은 규칙(marksNewsOn, 모르면 넣음).
-  const news = myFeaturesOrNull().catch(() => null).then(features => { if (scope !== state.scope) return; state.newsOn = Array.isArray(features) && features.includes('outside'); state.marksNewsOn = marksNewsOn(features); });
+  const news = myFeaturesOrNull().catch(() => null).then(features => { if (scope !== state.scope) return; state.newsOn = Array.isArray(features) && features.includes('outside'); });
   // S70-83: 폴더 표(app_reading_folders)는 목록과 함께 읽는다. 표나 글의 폴더 칸이 없는 서버(DB 적용 전)면 폴더 없이 지금처럼.
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
   // TRASH-저장한글: 폴더 나무 맨 아래 '휴지통 N'은 목록과 함께 읽는다(처음 그릴 때부터 그 줄이 있게 — 나중에 끼어들지 않음).
@@ -225,6 +206,21 @@ const tools = toolsBox('reading', 'reading');
 const addBtn = btn('rd-add icon-btn', '＋', {rdAdd: '1', ctxScreenItem: '글 추가'}); // S70-28: 빈 곳 우클릭 메뉴에도(context-menu.js — data-screen-tools-for로 찾음)
 addBtn.setAttribute('aria-label', '글 추가'); addBtn.title = '글 추가';
 tools.append(addBtn);
+// SAVEDWRITE ①(요청 4607번, 사용자 결정 12/17 A①): ＋ 안 두 줄 — [주소로 넣기](지금의 주소 칸) · [직접 쓰기](노트 편집기 그대로, 저장하면 이 목록 맨 위).
+// 직접 쓴 글 칸이 없는 서버(DB 20261217193000 적용 전 — noteColumn() false)면 메뉴 없이 지금처럼 주소 칸을 연다.
+const ADD_ITEMS = [{act: 'url', label: '주소로 넣기'}, {act: 'write', label: '직접 쓰기'}];
+const addMenu = createAnchoredMenu({id: 'rdAddMenu', className: 'feed-menu', label: '글 추가', historyKey: 'kptuReadingAddMenu',
+  key: t => (t.dataset.rdAdd ? 'add' : ''),
+  render: () => ADD_ITEMS.map(it => `<button type="button" class="row-act" data-rd-addact="${it.act}">${it.label}</button>`).join(''),
+  onAction: button => {
+    if (button.dataset.rdAddact === 'write') { void writeNew(); return; }
+    state.adding = true; state.addError = ''; drawList();
+  }});
+function pressAdd() {
+  if (noteColumn() === false) { state.adding = !state.adding; state.addError = ''; drawList(); return; }
+  if (state.adding) { state.adding = false; state.addError = ''; drawList(); return; } // 주소 칸이 열려 있으면 ＋는 닫기(지금과 같음)
+  addMenu.open(addBtn);
+}
 function rowEl(e) {
   const row = e.row, l = lineOf(row);
   const r = el('div', 'rd-row');
@@ -296,7 +292,7 @@ function paintList() {
     return;
   }
   if (!state.loaded) { box.replaceChildren(...parts); box.insertAdjacentHTML('beforeend', waitHtml({rows: 4})); return; }
-  const entries = entriesNow(), marks = marksNow();
+  const entries = entriesNow();
   // S68-48 READ-보기탭아래(명진 11/23 12:42 "안읽음 전체 밑줄도 다른 버튼 있는 메뉴처럼 하단 가운데 정렬"): [안 읽음 n][전체][밑줄]은
   // 위쪽 칩 줄이 아니라 공용 ⑤ 보기 바꾸기(renderFilterChips seg — .ds-seg) 한 줄. 자리는 노트 보기 탭과 같은 공용 규칙(ui-standard.css 폰 전환 줄):
   // 폰·펼친 폴드(~760px) 하단바 바로 위 가운데, PC 틀(761px~) 제목 줄 오른쪽([+ 추가] 앞). 따로 칩 줄은 없다.
@@ -305,12 +301,10 @@ function paintList() {
   const f = keepFilter(state.filter);
   if (f === 'all' || f === 'unread') {
     switchHost ||= el('div', 'rd-switch');
-    renderFilterChips(switchHost, {options: filterOptions(entries).filter(o => o.value === 'all' || o.value === 'unread'), value: f, label: '저장한 글 거르기', seg: true,
+    renderFilterChips(switchHost, {options: filterOptions(entries), value: f, label: '저장한 글 거르기', seg: true,
       onChange: v => { setFilter(v); drawList(); }});
     parts.unshift(switchHost);
   }
-  if (keepFilter(state.filter) === 'marks') { parts.push(marksEl(marks && ranked(marks, h => [h.quote, h.memo, h.source_title]))); box.replaceChildren(...parts); return; }
-  if (keepFilter(state.filter) === 'memos') { parts.push(memosEl()); box.replaceChildren(...parts); return; }
   parts.push(folderBoxEl(entries));
   const shown = ranked(shownEntries(), e => { const l = lineOf(e.row); return [l.title, l.site]; });
   const list = el('div', 'rd-rows');
@@ -579,77 +573,10 @@ const folderMenu = createAnchoredMenu({id: 'rdFolderMenu', className: 'feed-menu
     else if (act === 'delete') void removeFolder(id);
   }});
 
-// [밑줄] 탭 목록: 노트 › 밑줄과 같은 줄 부품(highlightRowHtml)·같은 출처 꼬리표(sourceTag). 밑줄 줄 ⋯ = 공용 밑줄 메뉴(지우면 두 화면 모두에서 사라짐).
-// RTB2(2026-12-10): 이 목록이 [읽기] 아래 막대 [밑줄] 한 곳이 되어, 옛 읽을 거리 [밑줄] 탭(now-highlights.js)이 하던 잠금 규칙도 여기서 지킨다(SEC-기능PIN잠금):
-// 텔레그램을 잠가 두었으면 텔레그램 밑줄은 줄로 그리지 않고 맨 아래 '텔레그램 밑줄 n줄 · 잠김 [풀기]' 한 줄(공용 locked-line.mjs — 풀기는 공용 잠금 창).
-const tgLocked = () => !!window.KPTUFeatureLock?.hides?.('telegram') && !!window.KPTUFeatureLock?.settings?.();
-function marksEl(marks) {
-  const list = el('div', 'rd-rows rd-marks');
-  list.dataset.rdMarks = '1';
-  const shown = marks && tgLocked() ? marks.filter(h => h.source_type !== 'telegram') : marks;
-  const hidden = marks ? marks.length - shown.length : 0;
-  if (!marks) list.insertAdjacentHTML('beforeend', waitHtml({rows: 4, h: 56}));
-  else if (!shown.length) { if (!hidden || findQuery) list.append(emptyEl(emptyText('marks', 0))); }
-  else list.insertAdjacentHTML('beforeend', `<div class="nh-list">${shown.map(h => highlightRowHtml(h, {src: sourceTag(h)})).join('')}</div>`);
-  if (hidden) list.insertAdjacentHTML('beforeend', lockedLineHtml({features: ['telegram'], label: '텔레그램 밑줄', count: hidden, cls: 'nbx-faint forget-locked', attrs: 'data-nh-locked'}));
-  return list;
-}
-// S69-94 NOTE-메모통일 [메모] 탭: 이 화면 글(저장한 글)에 남긴 메모 + 읽을 거리에서 저장한 글(연결된 기사·성명)에 남긴 메모. 노트 [메모]와 같은 줄 부품(memoRowHtml).
-// RTB2(2026-12-10 사용자 결정 "밑줄·메모 = 내가 남긴 것 모아 보기(읽을 거리·저장한 글 어디서 남겼든)"): 읽을 거리 글(기사·성명)에 남긴 메모도 모은다
-// (옛 읽을 거리 화면 안 [메모] 탭이 보던 것 — 그 탭은 없앴다). 읽을 거리 기능이 없다는 답이면 그 글 메모는 빼고(눌러도 열 곳이 없다) 밑줄 규칙(visibleMarks newsOn)과 같게 한다.
-// 줄을 누르면 그 글을 열고 그 메모로 내려가 칠한다. 글이 이 목록에서 삭제됐으면 '원래 기록이 없어요'(메모는 그대로).
-const linkedKeys = () => new Set(state.rows.map(linkOf).filter(Boolean).map(l => `${l.type}:${l.id}`));
-function myMemos() {
-  const linked = linkedKeys();
-  const feed = t => state.marksNewsOn !== false && (t === 'outside' || t === 'news');
-  return memoRows(memosNow().filter(m => m.target_type === 'reading' || feed(m.target_type) || linked.has(`${m.target_type}:${m.target_id}`)));
-}
-const readingMemoExists = m => (m.target_type === 'reading' ? (state.loaded ? !!rowOf(m.target_id) : undefined) : memoExists(m));
-const readingMemoTitle = m => (m.target_type === 'reading' && rowOf(m.target_id) ? lineOf(rowOf(m.target_id)).title : m.target_title);
+// MENU125b(2026-12-17 03:27 사용자 결정, 안 A): [밑줄]·[메모] 모아 보기는 노트 안 [밑줄·메모] 칸 한 곳이다(노트·읽을 거리·저장한 글 어디서 남겼든 출처 칩으로 거름 — basket-notes.js).
+// 이 화면의 옛 [밑줄]·[메모] 보기와 그 줄·잠금 줄 코드는 없앴다. 글 아래 메모 칸(memoThread)만 이 화면에 남는다.
 const memoThread = createMemoThread();
 let memoHost = null;
-onMemos(() => { if (window.KPTURouter?.current === 'reading') drawList(); });
-// 기능 잠금이 풀리거나 다시 잠기면(텔레그램 밑줄 한 줄 ↔ 줄들) 밑줄 보기만 다시 그린다.
-window.addEventListener('kptu:feature-lock-changed', () => { if (window.KPTURouter?.current === 'reading' && keepFilter(state.filter) === 'marks') drawList(); });
-function memosEl() {
-  const list = el('div', 'rd-rows rd-memos-list');
-  list.dataset.rdMemoList = '1';
-  const st = memoState();
-  if (!st.loaded) { void loadMemos(); list.insertAdjacentHTML('beforeend', waitHtml({rows: 3, h: 40})); return list; }
-  if (!st.ready) { list.append(emptyEl(st.missing ? '메모는 준비 중이에요.' : '메모를 읽지 못했어요.')); return list; }
-  const rows = ranked(myMemos(), m => [readingMemoTitle(m), m.quote, m.body]);
-  if (!rows.length) list.append(emptyEl(emptyText('memos', 0)));
-  else list.insertAdjacentHTML('beforeend', `<div class="nh-list memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
-  return list;
-}
-function openMemoLine(id) {
-  const m = memosNow().find(x => x.id === id);
-  if (m) openMemoSource(m, {exists: readingMemoExists, inPlace: o => { if (o.type !== 'reading') return false; void openItem(o.id); return true; }});
-}
-// 밑줄 줄을 누르면 그 글 그 자리로(노트 › 밑줄과 같은 갈 곳): 저장한 글은 이 화면 보기, 노트 밑줄은 그 노트, News·텔레그램 밑줄은 News.
-function openMark(h) {
-  if (!h) return;
-  if (h.source_type === 'reading') {
-    if (rowOf(h.source_id)) void openItem(h.source_id, {highlight: h.id});
-    else notify('원문 글을 찾을 수 없어요 · 저장한 글에서 삭제된 글', {record: false});
-    return;
-  }
-  if (h.source_type === 'note') { requestBasketNote(h.source_id); void window.KPTURouter?.openFrom?.('basket')?.catch?.(() => {}); return; }
-  // 텔레그램 원문 밑줄: 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로(옛 읽을 거리 [밑줄] 탭과 같은 길 — 뒤로가기 한 번 = 이 목록).
-  if (h.source_type === 'telegram') {
-    void openTelegramItem(h.source_id, {highlight: h.id}).then(ok => { if (!ok) notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false}); },
-      () => notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false}));
-    return;
-  }
-  // SUMMARY-자료요약노트 ③: 옛 브리핑 밑줄은 그 자료를 가리키는 요약 노트로(없으면 알림 한 줄, 밑줄은 그대로).
-  if (h.source_type === 'brief') {
-    void Promise.all([import('./summary-note-create.js'), import('./summary-note-model.mjs')])
-      .then(async ([m, model]) => { if (!(await m.openSummaryOfDoc(h.source_id))) notify(model.SUMMARY_NOTE_GONE, {record: false}); })
-      .catch(() => notify('요약 노트를 열지 못했어요.', {error: true}));
-    return;
-  }
-  if (requestNewsOpen({type: h.source_type, id: h.source_id, highlight: h.id})) void openOnScreen('outside');
-}
 
 // ---------- 보기 ----------
 let detailBox = null;
@@ -672,13 +599,14 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   draw();
   if (!auto) void markOpened(id);
   try {
-    const mark = {n: touched('reading:' + id), busy: isPending('reading:' + id)}, full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id;
+    const mark = {n: touched('reading:' + id), busy: isPending('reading:' + id)}, full = await getItem(id); if (state.open !== id) return;
+    state.body = isNoteRow(full || rowOf(id)) ? noteText(full || rowOf(id)) : full?.body || ''; state.bodyFor = id; // 직접 쓴 글은 노트 글자가 본문
     if (full) adopt(rowOf(id), full, {mark});
   }
   catch { if (state.open === id) { state.body = null; state.bodyFor = 'failed:' + id; } }
   draw();
   const cur = rowOf(id);
-  if (cur && cur.body_state === 'pending' && !fetching(id)) void startFetch(cur);
+  if (cur && !isNoteRow(cur) && cur.body_state === 'pending' && !fetching(id)) void startFetch(cur);
 }
 function paintDetail() {
   detailBox ||= view()?.querySelector('[data-rd-detail]');
@@ -700,9 +628,11 @@ function paintDetail() {
   const tag = areaText(l.area);
   if (tag) meta.append(' · ', el('span', 'rd-tag', tag));
   const icons = el('span', 'ds-doc-icons');
-  const src = el('a', 'ds-doc-icon rd-src', '↗');
-  src.href = row.url; src.target = '_blank'; src.rel = 'noopener noreferrer'; src.title = '원래 페이지'; src.setAttribute('aria-label', '원래 페이지 (새 창)');
-  icons.append(src);
+  if (row.url) { // 직접 쓴 글(SAVEDWRITE ①)은 원래 페이지가 없다
+    const src = el('a', 'ds-doc-icon rd-src', '↗');
+    src.href = row.url; src.target = '_blank'; src.rel = 'noopener noreferrer'; src.title = '원래 페이지'; src.setAttribute('aria-label', '원래 페이지 (새 창)');
+    icons.append(src);
+  }
   // S68-33 READ-글자크기: [−][+](공용 text-size.js — News 글 상세와 같은 단추·같은 서버 값). 본문 칸만 커지고 작아진다.
   icons.insertAdjacentHTML('beforeend', textSizeHtml() + readWidthHtml()); // READ-본문폭: [↔] 글자 크기 곁(같은 모양, 폭 단계 돌려 고르기 — 서버 값)
   icons.insertAdjacentHTML('beforeend', docIconBtn({icon: 'more', label: '이 글 메뉴', cls: 'rd-head-more', attrs: 'data-rd-head-more="1" aria-haspopup="true" aria-expanded="false"'}));
@@ -730,7 +660,7 @@ function paintDetail() {
   prose.dataset.readWidthTarget = '';
   if (state.bodyFor === row.id) {
     for (const para of paragraphs(state.body)) prose.append(el('p', null, para));
-    if (!prose.childNodes.length && !line) prose.append(el('p', 'rd-faint', '받아 둔 원문이 없어요. 원래 페이지에서 읽어 주세요.'));
+    if (!prose.childNodes.length && !line) prose.append(el('p', 'rd-faint', isNoteRow(row) ? '쓴 글이 없어요.' : '받아 둔 원문이 없어요. 원래 페이지에서 읽어 주세요.'));
   } else if (state.bodyFor === 'failed:' + row.id) {
     prose.append(el('p', 'rd-faint', '원문을 읽지 못했어요.'), btn('row-act', '다시', {rdReopen: row.id}));
   } else prose.insertAdjacentHTML('beforeend', waitHtml({rows: 3}));
@@ -807,7 +737,6 @@ function mountSplit() {
 function autoOpenTop() {
   if (!split() || !here() || !state.loaded || state.open) return;
   const f = keepFilter(state.filter);
-  if (f === 'marks' || f === 'memos') return;
   const first = shownEntries('')[0];
   if (first) void openItem(first.key, {auto: true});
 }
@@ -852,10 +781,41 @@ async function addUrl(text) {
   catch { state.addError = '저장하지 못했어요 · 잠시 뒤 다시'; drawList(); return; }
   state.adding = false;
   if (!out.dup) state.rows = [out.row, ...state.rows.filter(r => r.id !== out.row.id)];
-  if (state.filter === 'marks') setFilter('all');
   notify(out.dup ? '이미 저장한 글에 있어요' : '저장한 글에 넣었어요', {record: false});
   draw();
   if (!out.dup) void startFetch(out.row);
+}
+// SAVEDWRITE ①: [직접 쓰기] — 노트 화면과 같은 새 노트 큰 창(note-window.js, 새 편집기 없음). 창이 노트를 저장하고 닫히면 그 노트를 이 목록 줄로
+// 넣고(서버 함수 — 내 노트만, 같은 노트는 같은 줄) 맨 위에 그린 뒤 그 글을 연다. 알림 [되돌리기] = 이 줄과 노트를 휴지통으로(새 지우기 길 없음).
+async function writeNew() {
+  let mod;
+  try { mod = await import('./note-window.js'); }
+  catch { notify('쓰기 창을 열지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
+  mod.openNoteWindow({title: '새 글', rt: window.KPTURuntime, onClose: ({saved}) => { if (saved?.kind === 'note' && isId(saved.id)) void addWritten(saved.id); }});
+}
+async function addWritten(noteId) {
+  let out;
+  try { out = await addNoteItem(noteId); }
+  catch {
+    notify('저장한 글에 넣지 못했어요 · 노트에는 저장했어요', {error: true, record: false,
+      actions: [{label: '노트 열기', run: ({close}) => { close(); requestNoteDocOpen(noteId); void openOnScreen('basket'); }}]});
+    return;
+  }
+  const row = out.row;
+  state.rows = [row, ...state.rows.filter(r => r.id !== row.id)];
+  state.adding = false; state.addError = '';
+  if (keepFilter(state.filter) !== 'all') setFilter('all');
+  if (state.folder) setFolder(''); // 새 글은 폴더 없이 들어가므로 '전체'에서 맨 위에 보이게
+  notify('저장한 글에 넣었어요', {label: '직접 쓴 글', undo: () => undoWritten(row.id, noteId)});
+  if (here()) await openItem(row.id); else draw();
+}
+async function undoWritten(id, noteId) {
+  try { await removeItem(id); await trashNote(noteId); }
+  catch { return false; }
+  state.rows = state.rows.filter(r => r.id !== id);
+  if (state.open === id) closeDetail(); else draw();
+  trashClosed(); // '휴지통 N' 다시 세기
+  return true;
 }
 // S68-45(명진 11/23 11:08 "안읽은 글 눌러서 읽었는데 읽음 처리 안됨"): 글 보기를 열면(이 화면 보기·읽을 거리 원문 보기 둘 다) 그 줄을 읽음으로 서버에 저장한다.
 // [읽음]·[안 읽음으로] 단추와 같은 저장 길(setRead). 이미 읽은 줄은 다시 쓰지 않는다(안 읽음으로 되돌린 줄은 다음에 열 때 다시 읽음).
@@ -895,6 +855,8 @@ async function pickArea(button, id) {
 async function startEdit(id) {
   const kind = editKind(id);
   if (kind === 'news') { const link = newsLinkOf(id); void markOpened(id); await openNews(link, {edit: true}); return; }
+  // 직접 쓴 글(B①): 노트 편집기 그대로 — 그 노트를 노트 화면에서 연다(돌아오면 이 목록이 노트 제목·글자를 다시 읽는다).
+  if (kind === 'note') { const row = rowOf(id); if (row) { requestNoteDocOpen(row.note_id); void openOnScreen('basket'); } return; }
   if (kind !== 'own') return;
   state.editNote = ''; state.editBusy = false;
   if (state.open !== id) await openItem(id);
@@ -1014,7 +976,7 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
     // S70-40b: 글 보기 머리 ⋯(data-rd-head-more)도 이 메뉴 — [수정] 다음에 [밑줄을 노트로 n]이 더 있다(옛 테두리 단추 줄의 동작).
     const n = headMenu ? sourceHighlights('reading', id).length : 0;
     // S69-98 NOTE-에버노트 ⑤: [노트로 만들기](원문 사본·출처 주소·저장 시각을 새 노트로) — 글 보기 머리 ⋯에만, 원문을 받은 뒤에만 누를 수 있다.
-    const making = headMenu ? `<button type="button" class="row-act" data-rd-act="make"${state.noteBusy === id || state.bodyFor !== id ? ' disabled' : ''}>${state.noteBusy === id ? '만드는 중…' : '노트로'}</button>` : '';
+    const making = headMenu && !isNoteRow(row) ? `<button type="button" class="row-act" data-rd-act="make"${state.noteBusy === id || state.bodyFor !== id ? ' disabled' : ''}>${state.noteBusy === id ? '만드는 중…' : '노트로'}</button>` : '';
     const note = headMenu ? `${making}<button type="button" class="row-act" data-rd-act="note">${n ? `밑줄을 노트로 ${n}` : '밑줄을 노트로'}</button>` : '';
     // S70-58: 두 칸에서는 News에서 온 줄도 오른쪽 칸에 열므로, 글 보기 머리 ⋯에 [읽을 거리에서 보기](요약·시사점·[저장됨 ✓]이 있는 읽을 거리 글 보기 — 뒤로 = 저장한 글).
     const toNews = headMenu && split() && newsLinkOf(id) ? '<button type="button" class="row-act" data-rd-act="news">읽을 거리에서 보기</button>' : '';
@@ -1108,15 +1070,8 @@ function bind() {
   if (!v || v.dataset.rdBound) return;
   v.dataset.rdBound = '1';
   // MML1: [메모] 탭 줄 ⋯·우클릭·꾹 누르기 = 메모 줄 메뉴(원문에서 보기·메모 수정·복사·삭제 — memo-lines.js 한 곳).
-  bindMemoLines(v.querySelector('[data-rd-list]'), {openLine: openMemoLine, exists: readingMemoExists});
   v.addEventListener('click', e => {
     const t = e.target;
-    const hm = t.closest?.('[data-rd-marks] [data-nh-more]');
-    if (hm?.dataset.hlId) { openMarkMenu(hm, {onSource: openMark}); return; }
-    const ho = t.closest?.('[data-rd-marks] [data-nh-open]');
-    if (ho) { openMark(highlightById(ho.dataset.nhOpen)); return; }
-    const mo = t.closest?.('[data-rd-memo-list] [data-memo-open]');
-    if (mo) { openMemoLine(mo.dataset.memoOpen); return; }
     const more = t.closest?.('[data-rd-more]');
     if (more) { headMenu = more.dataset.rdHeadMore === '1'; menu.open(more); return; }
     // S70-83 폴더 상자: 머리(접기)·＋(맨 위 새 폴더)·폴더 ⋯·꺾쇠(펼치기·접기만)·이름(공용 탐색기 누르기 — '전체'는 모든 글, 폴더는 그 폴더 글만).
@@ -1159,7 +1114,7 @@ function bind() {
     void addUrl(form.querySelector('input')?.value || '');
   });
   // S71-26: ＋는 화면 이름 줄 상자(이 화면 칸 밖)에 있어 같은 동작을 상자에도 붙인다(목록 안 [닫기]와 같은 상태·같은 그리기).
-  tools.addEventListener('click', e => { if (e.target.closest?.('[data-rd-add]')) { state.adding = !state.adding; state.addError = ''; drawList(); } });
+  tools.addEventListener('click', e => { if (e.target.closest?.('[data-rd-add]')) pressAdd(); });
   const listBox = v.querySelector('[data-rd-list]');
   if (listBox) { bindRows(listBox); bindFolderDrag(listBox); }
   ftBindTreeArrows(); // 폴더 나무 → ← ↑ ↓(공용, 문서에 한 번만 붙음)
@@ -1215,7 +1170,7 @@ function takeAsked() {
 }
 
 install(); bind();
-state.filter = peekTabAsk() || filterFromUrl(); state.folder = folderFromUrl();
+state.filter = filterFromUrl(); state.folder = folderFromUrl();
 // RULE-한번에그리기: 첫 읽기·그리기(보기 탭 줄·목록)를 마친 약속을 화면 불러오기 도구(view-loader.js screen)가 기다린 뒤 화면을 보인다.
 // 처음 보일 때는 그 약속을 같이 쓰고(다시 읽지 않음), 그다음 들어올 때부터 다시 읽는다.
 // 두 칸 폭 맨 위 글 저절로 열기(autoOpenTop)·옛 실패 줄 자동 다시 가져오기(autoRefetch)는 이 화면이 지금 화면일 때만이라,
@@ -1223,9 +1178,8 @@ state.filter = peekTabAsk() || filterFromUrl(); state.folder = folderFromUrl();
 const firstDraw = refresh();
 let firstShown = false;
 window.KPTURouter?.on?.('reading', () => {
-  const asked = takeTabAsk(), filter = asked || filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
+  const filter = filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
   state.filter = filter; state.folder = folder;
-  if (asked) setFilter(asked); // 맡겨 둔 보기는 주소에도 적는다(새로고침·뒤로 돌아와도 그 보기)
   if (!firstShown) { firstShown = true; if (changed && state.loaded) drawList(); autoOpenTop(); if (state.loaded && !state.failed) void autoRefetch(); void firstDraw.then(takeAsked, takeAsked); return; }
   if (state.loaded) drawList(); void refresh().then(takeAsked);
 });

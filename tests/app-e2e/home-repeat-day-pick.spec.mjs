@@ -112,11 +112,10 @@ test('412: ① 날짜 누르기 — 식사·달리기·숫자 칸은 그 날짜�
   await expect.poll(() => f.state.checks.some(c => c.track_id === 'w' && c.day === '2026-10-05')).toBe(true);
   await expect(tap(sheet, 'w', 'paint', '2026-10-05')).toHaveAttribute('aria-label', '10/5 함');
   await expect(pick(sheet, 'w')).toHaveCount(0);
-  // 칸 있는 체크(숫자 칸): 날짜 고르면 [했음으로 하기] → 숫자 칸 → 저장.
+  // 숫자 칸 체크(요청 #4707): 날짜 고르면 바로 숫자 칸('했음으로 하기' 단추 없음) → 저장 = 그날 기록됨.
   await gotoRepeatDetail(sheet, 'b');
   await dayBtn(sheet, 'b', '2026-10-02').click();
-  await pick(sheet, 'b').locator('[data-repeat-pick-do]').click();
-  await expect.poll(() => f.state.checks.some(c => c.track_id === 'b' && c.day === '2026-10-02')).toBe(true);
+  await expect(pick(sheet, 'b').locator('[data-repeat-pick-do],[data-repeat-pick-undo]')).toHaveCount(0);
   const num = pick(sheet, 'b').locator('[data-repeat-input="num"]');
   await num.fill('4'); await num.press('Enter');
   await expect.poll(() => f.state.checks.find(c => c.track_id === 'b' && c.day === '2026-10-02')?.num).toBe(4);
@@ -241,34 +240,35 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
   });
 }
 
-// main 깨짐 #4337: '했음' 저장(POST) 응답이 칸 값 저장(PATCH)보다 늦게 오면, 빈 값 응답이 화면의 값을 덮어
-// 칩을 다시 누를 때 '칸만 닫기'가 아니라 '풀기'(DELETE)로 가 넣은 기록이 지워졌다. 응답 순서를 고정해 늘 재현한다.
+// main 깨짐 #4337: 늦게 온 저장 응답이 화면의 값을 덮어, 칩을 다시 누를 때 넣은 기록이 지워졌다(DELETE). 응답 순서를 고정해 늘 재현한다.
+// 요청 #4732부터 시간 칸도 값과 함께 한 번에 넣는다(빈 '했음'을 먼저 넣지 않음) — 넣기 응답이 늦는 사이 고친 값이 남는지도 본다.
 test('412: 늦게 온 했음 응답이 칸 값을 덮지 않는다 — 칩 다시 눌러도 기록이 남음', async ({ page }) => {
-  const f = await boot(page, 412, 915);
+  const f = await boot(page, 412, 915, { tracks: [T('b', '물 마시기', { fields: { minutes: true } })] });
   let release; const gate = new Promise(r => { release = r; });
   await page.route('**/rest/v1/app_repeat_checks**', async route => {
     const req = route.request();
     if (req.method() !== 'POST') return route.fallback();
-    const body = req.postDataJSON(), row = { track_id: body.track_id, day: body.day, num: null, minutes: null, memo: null };
+    const body = req.postDataJSON(), row = { num: null, memo: null, ...body };
     f.state.calls.push({ path: new URL(req.url()).pathname, method: 'POST', query: '', body });
     f.state.checks.push(row);
-    const sent = { ...row }; // 서버가 넣은 그때의 줄(빈 값)
-    await gate; // 칸 값 저장(PATCH)이 끝난 뒤에야 응답이 도착
+    const sent = { ...row }; // 서버가 넣은 그때의 줄
+    await gate; // 칸 값을 한 번 더 고친 뒤에야 응답이 도착
     return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify([sent]) });
   });
   await chip(page, '물 마시기').click();
-  const n = line(page).locator('[data-repeat-input="num"]');
+  const n = line(page).locator('[data-repeat-input="minutes"]');
   await n.fill('3'); await n.press('Enter');
-  await expect.poll(() => f.state.checks.find(c => c.track_id === 'b')?.num).toBe(3);
-  const patched = f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_checks')).length;
-  expect(patched).toBe(1);
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'b')?.minutes).toBe(3);
+  await n.fill('5'); await n.press('Enter');
   const postDone = page.waitForResponse(r => r.url().includes('/app_repeat_checks') && r.request().method() === 'POST');
   release();
   await postDone;
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'b')?.minutes).toBe(5);
+  await expect(n).toHaveValue('5');
   await chip(page, '물 마시기').click();
   await expect(line(page).locator('[data-repeat-field="b"]')).toHaveCount(0);
   expect(writes(f.state, '/app_repeat_checks').filter(c => c.method === 'DELETE')).toEqual([]);
-  expect(f.state.checks.find(c => c.track_id === 'b')?.num).toBe(3);
+  expect(f.state.checks.find(c => c.track_id === 'b')?.minutes).toBe(5);
   await expect(chip(page, '물 마시기')).toHaveAttribute('aria-pressed', 'true');
   expect(f.errors).toEqual([]);
 });

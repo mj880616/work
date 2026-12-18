@@ -83,7 +83,7 @@ async function fixture(page, width, { seed = [] } = {}) {
 async function openBoard(page, count) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(count);
 }
 // 기기에서 만든 사진(지어낸 그림): JPEG에 위치가 든 EXIF(APP1)를 끼운 파일, 또는 깨끗한 PNG.

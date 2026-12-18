@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { noteViewBtn } from './helpers/note-view.mjs';
 
 // S67-48 노트 태그 칸(요청함 11/20 21:52 "노트에 태그 설정 가능하게 폴더가 달라도 태그로 모아볼 수 있게 / 태그는 복수설정 가능"):
 // 노트 읽기 머리 줄의 칩 + [+ 태그] → 지금까지 쓴 태그(많이 쓴 순)에서 고르거나 새로 써서 여러 개, 칩 ×로 빼기. [태그] 보기는 폴더와 상관없이 모으고 여러 태그는 '그리고'.
@@ -74,7 +75,7 @@ async function fixture(page, width) {
   return { errors, patches, rows };
 }
 const press = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
-const view = (page, name) => page.locator(`.nv-switch [data-note-view="${name}"]`);
+const view = (page, name) => noteViewBtn(page, name); // MENU125b: 보드·달력은 아래 막대·왼쪽 메뉴 칸
 const readChips = page => page.locator('[data-note-meta-tags] [data-note-tag]');
 const titles = page => page.locator('#noteRows .basket-title-text');
 

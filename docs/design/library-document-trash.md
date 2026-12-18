@@ -3,7 +3,21 @@
 이슈 #3636(휴지통 통일)의 마지막 남은 것. `docs/design/trash-standard.md` 2절 순위 3·6-2의 5번("자료실 자료, Edge 33곳 전수 — 별도 설계 문서부터")이 이 문서다.
 2026-12-16 main(`1abe325`) 저장소 원문으로 조사했다(코드 변경 없음). 이 문서 뒤 DB·Edge·화면 PR을 아래 5절 순서로 줄 세운다.
 
-## 1. 지금
+> **진행(2026-12-17, 작업 세션 ALL124-I): ① Expand PR 올림** — migration `20261217150000_document_trash_cols`(칸 `deleted_at` + 숨김 정책 `app_documents_trash_hidden` + `app_cloud_find_in` 거르기 + 공용 참조 확인 `public.app_document_file_refs`) 및 Edge: 서버 키 읽기 5곳(`document-actions` 글자 읽기·`library-files` 교체 둘·`document-ai-index`·`workspace-drive` 열기 검사·`_shared/hwp-edit` 편집 대상)에 `deleted_at` 거르기, 함정 세 곳(`basket-files/note-delete`·`google-calendar/event-files`·`meeting-transcribe` 녹음 '저장함' 표시)을 공용 참조 확인 함수로. 함정 넷째 `document-actions/file-rename.ts`(사용자 토큰 이름 바꾸기)는 5절 '정할 것'이라 ②에서 정한 뒤 고친다. `registeredDocument`(같은 파일 다시 넣기)·`app_meeting_join_*`(합치기)도 정할 것이라 ①에서는 그대로(아직 휴지통 자료가 없어 동작 같음). 시험: `tests/auth-handoff/document-trash-cols-db.test.mjs`, `tests/security/document-trash-readers.test.mjs`.
+
+> **진행(2026-12-18, 작업 세션 TRASHDOC2): ①은 DB 적용·Edge 배포 끝. ② 휴지통 길 PR** — migration `20261218100000_document_trash_db`(가로채기 트리거 + 휴지통 함수 종류 `document` + 색인) 및 Edge `document-actions`: [삭제]는 `deleted_at`만 채움, 새 action `purge`(휴지통 자료만, 공용 `_shared/document-purge.ts`).
+> 정한 것(모두 위 표의 권장안, 합치기 하나만 다름 — CC 검토 대상):
+> - `registeredDocument`: 같은 파일이 휴지통에만 있으면 새로 만들지 않고 '휴지통에서 되살려 주세요'(`DOCUMENT_IN_TRASH`). 자료실 나무 자동 등록(`library-files` `drive-auto`)은 서버 키로 휴지통까지 보므로 지운 자료가 저절로 다시 들어오지 않는다.
+> - `checkDocumentAccess`: 휴지통 자료는 열지 않음(① 그대로). 이름 바꾸기: 같은 파일을 쓰는 휴지통 자료 행 이름도 맞춤.
+> - `app_meeting_join_*`: **바꾸지 않음**. 합칠 때 휴지통 자료도 남는 보고로 함께 옮겨 가야, 되살렸을 때 휴지통에 간 옛 보고가 아니라 합친 보고에 붙는다.
+> - 가로채기는 로그인한 사람의 지우기에만 건다. 서버 키 지우기까지 휴지통으로 돌리면 회의 합치기 되돌리기가 지운 자료 행이 휴지통에 남았다가 30일 뒤 녹음 원본까지 Drive 휴지통으로 보낸다.
+> - 영구 삭제 때 같은 파일을 다른 자료(휴지통·이전 파일 포함)·할 일이 쓰면 Drive 원본은 둔다.
+
+> **③ 화면 PR(2026-12-18)**: 자료 [삭제](줄 ⋯·우클릭·폰 밀기·Delete·고른 여럿, 사업 보고 자료·사진)는 묻지 않고 휴지통으로 + [되돌리기](`library-trash.js` → 공용 `trash-actions.js`). 업무 자료 폴더 나무 맨 아래(나무가 없는 폰·다른 묶기는 목록 맨 아래, 두 칸은 칸마다 맨 아래) '휴지통 N' → 공용 휴지통 창, 우클릭 [휴지통 비우기](C15), 사업 관리 보관 창 [휴지통] 탭 종류 '업무 자료'. 6초 뒤 영구 삭제하던 길과 그 안내(`document-delete.js`·`library-delete-many.mjs`)는 지웠다.
+
+> **④ 30일 자동 비우기 PR(2026-12-18)**: SQL cron은 Drive를 못 다루므로(명령 안 외부 주소 호출 금지, `docs/ops-db-workflow.md`) 이미 있는 매일 예약 `.github/workflows/library-prev-prune.yml`에 `document-trash` 일을 더해 `drive-summary` `POST ?action=document_trash_purge`(크론 비밀값만)를 부른다. 지우는 길은 사람이 [영구 삭제]를 누를 때와 같은 `_shared/document-purge.ts`. 작업공간마다 그 주인·그 Drive 연결로만, 하룻밤 200개까지 작업공간을 돌아가며. Drive 연결이 끊긴 작업공간의 파일 달린 자료는 연결될 때까지 휴지통에 남는다. 답·실행 기록에는 개수만.
+
+## 1. 지금(바꾸기 전 — 2026-12-16 조사)
 
 - 자료 줄 [삭제]: 화면은 6초 '삭제 대기 [되돌리기]'(`library-upload.js` `luQueueDelete`) 뒤 Edge `document-actions` `deleteDocument`가 **자료 행을 영구 삭제**하고, 일반 자료의 Drive 원본은 Drive 휴지통으로 보낸다. 6초가 지나면 제목·분류·폴더·연결·브리핑·AI 요약이 되살릴 수 없게 사라진다(파일만 Drive 휴지통에 남음).
 - 자료실 **폴더**는 이미 앱 휴지통(#4293, 사업 관리 › 보관 창 [휴지통] 탭).

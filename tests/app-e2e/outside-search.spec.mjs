@@ -3,7 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { pickMedia } from './helpers/media-picker.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 // S48-18 사회운동 Now [문장 찾기](docs/design/outside-statements.md 3.3·4·5절) → S51-8 News 위 찾기 칸 하나(Enter = 문장 찾기 결과 칸),
 // 기간·[비슷한 말]·[내 성명] + 단체는 위 [매체 ▾], 결과 문장 칠하기·앞뒤 문장·'비슷한 말' 꼬리표·[원문]. PRESS-성명초안삭제(11/09): [초안에 쓰기]·성명 초안 창은 없다.
 // 서버는 흉내 낸다(시계 2026-10-06 10:00 서울, home-entry.mjs). 글은 모두 가상의 글.
@@ -65,7 +65,7 @@ for (const width of [412, 1280]) {
     if (width <= 760) {
       await page.locator('#mobileMenuTab').click();
       await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-    } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
+    } else await clickView(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
     const root = page.locator('#outsideRoot');
     await expect(root).toHaveAttribute('data-tab', 'all');
     await expect(root.locator('[data-os-search]')).toBeHidden();
@@ -120,7 +120,7 @@ for (const width of [412, 1280]) {
     await page.locator('#nwMediaPicker [data-lu-move-folder="t:movement"]').click();
     await expect(box.locator('.osq-outside .osq-hit')).toHaveCount(2);
 
-    // PRESS-성명초안삭제(11/09 명진 결정): [초안에 쓰기]·'초안에 쓸 문장' 줄·성명 초안 창이 없다.
+    // PRESS-성명초안삭제(11/09 사용자 결정): [초안에 쓰기]·'초안에 쓸 문장' 줄·성명 초안 창이 없다.
     await expect(box.locator('[data-osq-quote],[data-osq-tray],[data-osq-draft]')).toHaveCount(0);
     await expect(box).not.toContainText('초안에 쓰기');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

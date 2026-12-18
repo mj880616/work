@@ -27,6 +27,7 @@ export const TABS = Object.freeze([
   { id: 'making', name: '만드는 중', desc: '세션이 코드를 쓰고 있고 아직 PR이 없는 것' },
   { id: 'review', name: '검사 중', desc: 'PR이 올라와 시험·검증을 받는 것(merge 직전). 아래쪽은 요청 없이 고친 것' },
   { id: 'done', name: '끝남(오늘)', desc: '오늘 자정(한국 시각)부터 지금까지 반영된 것(자정마다 새로 시작)' },
+  { id: 'plan', name: '작업 순서', desc: '남은 일 전체와 순서·완료 예정 — CC가 2시간마다 고침' },
   { id: 'claude', name: 'Claude로 할 일', desc: '앱 서버 AI(API 비용) 대신 Claude 대화로 할 수 있는 일 — 판정·열린 길' },
   { id: 'history', name: '개발 기록', desc: '처음부터 지금까지 반영된 모든 작업 — 언제·무엇·왜·결과. 묶음을 누르면 펼침, 낱말로 찾기' }
 ]);
@@ -101,6 +102,7 @@ export function classify(requests, prs) {
 // 현황판 이슈 #3460 본문의 손으로 적는 절. <!-- board:이름 --> … <!-- /board:이름 --> 사이만 읽는다.
 //  todo  : '- ' 목록 한 줄 = 사용자 할 일 하나
 //  claude: 표 한 줄 = | 할 일 | 지금 앱(API) | Claude로 | 상태 | (머리줄·구분줄은 건너뜀)
+//  plan  : 표 한 줄 = | 순서 | 할 일 | 언제 | 상태 | (claude와 같은 방식)
 //  note  : 맨 위 한 줄 알림(첫 글 줄)
 export function boardSection(body, name) {
   const text = String(body ?? '').replace(/\r\n?/g, '\n');
@@ -114,6 +116,19 @@ export function boardSection(body, name) {
 
 function plain(text) {
   return String(text ?? '').replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim();
+}
+
+function tableRows(body, name, width) {
+  const lines = (boardSection(body, name) ?? '').split('\n').map(line => line.trim()).filter(line => line.startsWith('|'));
+  const rows = [];
+  lines.forEach((line, index) => {
+    if (/^\|[\s:|-]+\|?$/.test(line)) return;
+    if (index + 1 < lines.length && /^\|[\s:|-]+\|?$/.test(lines[index + 1])) return; // 머리줄
+    const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(plain);
+    while (cells.length < width) cells.push('');
+    rows.push(cells.slice(0, width));
+  });
+  return rows;
 }
 
 export function boardSections(body) {
@@ -133,7 +148,8 @@ export function boardSections(body) {
     claude.push(cells.slice(0, 4));
   });
   const note = (boardSection(body, 'note') ?? '').split('\n').map(plain).find(Boolean) ?? '';
-  return { todo, claude, note };
+  const plan = tableRows(body, 'plan', 4);
+  return { todo, claude, plan, note };
 }
 
 export function kstDay(ms) {
@@ -255,12 +271,13 @@ function safeUrl(url, fallback) {
 export function renderBoard(data, { nowMs = Date.now(), stale = false, historyCount = null } = {}) {
   const { rows, loose } = classify(data.requests, data.prs);
   const done = mergedToday(data.merged, nowMs);
-  const manual = data.manual ?? { todo: [], claude: [], note: '' };
+  const manual = { todo: [], claude: [], plan: [], note: '', ...(data.manual ?? {}) };
   const counts = Object.fromEntries(TABS.map(tab => [tab.id, 0]));
   for (const row of rows) counts[row.tab] += 1;
   counts.review += loose.length;
   counts.done = done.length;
   counts.claude = manual.claude.length;
+  counts.plan = manual.plan.length;
   const first = ['user', 'todo', 'hold', 'making', 'review', 'done', 'claude'].find(id => counts[id]) ?? 'review';
   const parts = [`<h1>CC 현황판</h1><div class="sub">기준 ${stamp(data.fetchedAt)} · 남은 요청 ${rows.length}건 · 5분마다 새로</div>`];
   if (stale) parts.push(`<div class="warn">새 자료를 불러오지 못했어요 — ${stamp(data.fetchedAt)} 자료예요</div>`);
@@ -279,6 +296,9 @@ export function renderBoard(data, { nowMs = Date.now(), stale = false, historyCo
     parts.push(`${html}</section>`);
   }
   parts.push(`<section data-tab="done">${rowTable(['번호', '무엇', '시각'], done.map(pr => `<tr><td><a href="https://github.com/${REPO}/pull/${pr.number}">#${pr.number}</a></td><td>${escapeHtml(pr.title)}</td><td>${pr.time}</td></tr>`))}</section>`);
+  parts.push(`<section data-tab="plan">${manual.plan.length
+    ? rowTable(['순서', '할 일', '언제', '상태'], manual.plan.map(cells => `<tr>${cells.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`))
+    : '<div class="sub">작업 순서를 아직 적지 않았어요</div>'}</section>`);
   parts.push(`<section data-tab="claude">${manual.claude.length
     ? rowTable(['할 일', '지금 앱(API)', 'Claude로', '상태'], manual.claude.map(cells => `<tr>${cells.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`))
     : '<div class="sub">아직 적은 것이 없어요</div>'}</section>`);

@@ -60,8 +60,8 @@ const token=(page,name)=>page.evaluate(name=>{const e=document.createElement('sp
 test('폰 하단 탭(모든 메뉴): 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열고 오른쪽 위 ☰는 없다',async({page})=>{
  const {errors}=await boot(page,390);
  const tabs=page.locator('.mobile-tabs > button');
- // MULTI-하단바기본노트(명진 11/13 15:24)·S68-37(명진 11/23): 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진.
- await expect(tabs).toHaveText(['홈','노트','일정','파일','사진','읽기','조직·사업','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일] · MENU-폰막대(요청 4123번): 숨긴 메뉴 뺀 모든 메뉴
+ // MULTI-하단바기본노트(사용자 11/13 15:24)·S68-37(사용자 11/23): 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진.
+ await expect(tabs).toHaveText(['홈','노트','일정','생활','파일','조직·사업','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일] · MENU-폰막대(요청 4123번): 숨긴 메뉴 뺀 모든 메뉴
  for(const tab of await tabs.all()){const b=await box(tab);expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);}
  // 8-9e-3(사용자 결정): 바구니 아이콘도 다른 탭과 같다 — 고르지 않으면 회색(흐린 색), 고르면 같은 선택 색. 바구니 종류 색(주황)은 쓰지 않는다.
  const tabColor=view=>page.locator(view==='note'?'.mobile-tabs [data-basket-kind-nav="note"] svg':`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"]) svg`).first().evaluate(el=>getComputedStyle(el).color);
@@ -111,7 +111,7 @@ test('[일정] 탭: [달력 | 할 일] 전환, 누르면 늘 달력, 옛 ?view=t
  // UI-밀기탭이동삭제: 탭 이동은 하단 탭 누르기로만 한다. 할 일 쪽에서도 [일정] 자리가 그대로 이어진다.
  const goTab=async(view,shown=view)=>{await page.locator(`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"])`).first().click();await loaded(page,shown);};
  await goTab('files','library'); // FILETAB: [파일] 탭은 첫 탭 [업무 자료]를 연다
- await goTab('photos');await goTab('home'); // MULTI-하단바기본노트·S68-37: 하단바 화면 칸은 홈·일정·자료실·사진(노트는 노트 쪽 열기)
+ await goTab('habits');await goTab('team');await goTab('home'); // MENU125: 하단바 화면 칸은 홈·일정·생활·파일·조직·사업(노트는 노트 쪽 열기, 사진은 [파일] 안)
  expect(errors).toEqual([]);
 });
 
@@ -178,7 +178,7 @@ test('동그란 [+]: 하단 탭 바로 위 오른쪽, 보이는 원 36px·누르
  expect(await page.locator('#newMeetingBtn').evaluate(el=>getComputedStyle(el).position)).not.toBe('fixed'); // BIZ-위쪽정돈(11/09 01:22): 사업 보고 [+]는 맨 윗줄 작은 아이콘이라 떠 있지 않다
  // BIZ-위쪽정돈PC(11/09 10:52 A): 사업 보고 종류 칩 줄은 없앴다 — 종류는 모든 폭에서 [회의 ▾] 상자 하나이고, 고른 값이 있으면 상자 글자가 진하다(is-on).
  await expect(page.locator('#reportKindFilter')).toHaveCount(0);
- // MTG-기본종류전체(11/15 명진): 처음은 [종류 전체]라 진하지 않고, 종류를 고르면 진하다.
+ // MTG-기본종류전체(11/15 사용자): 처음은 [종류 전체]라 진하지 않고, 종류를 고르면 진하다.
  await openReportBoxes(page);await expect(page.locator('#reportKindSelect')).toBeVisible();await expect(page.locator('#reportKindSelect')).not.toHaveClass(/is-on/); // S67-75: 폰 폭이면 칩 창 안
  await pickReportKind(page,'회의');await expect(page.locator('#reportKindSelect')).toHaveClass(/is-on/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -208,9 +208,8 @@ test('홈: 입력 막대 없음, 끝까지 내리면 마지막 카드가 하단 
  const m=await page.evaluate(()=>({scroll:document.documentElement.scrollHeight>innerHeight+1,end:document.querySelector('#homeView').getBoundingClientRect().bottom,
   pad:parseFloat(getComputedStyle(document.querySelector('#homeView')).paddingBottom),dock:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-switch-dock'))||0}));
  // 아래 여백은 전환 줄 몫 + 22px뿐(옛 입력칸 높이 몫 없음). 끝까지 내리면 본문(여백 포함)이 하단 탭 위에서 끝나고, 그 사이에 빈 띠가 없다.
- // 잊지 말기가 있으면 하단 탭 위 얇은 줄 몫(26px, HOME-잊지말기줄하단)만 더한다 — 그 자리는 줄이 차지하므로 빈 띠가 아니다.
- const line=await page.locator('#homeView [data-home-forget]').count()?26:0;
- expect(m.pad).toBeLessThanOrEqual(m.dock+22+line+1);
+ // HOME-오늘한장 TODAY-1: 하단 탭 위 잊지 말기 띠는 없앴다(입구는 '오늘 한 장' 칸 끝) — 띠 몫 여백도 없다.
+ expect(m.pad).toBeLessThanOrEqual(m.dock+22+1);
  expect(m.end).toBeLessThanOrEqual(t.top+1);
  if(m.scroll)expect(t.top-m.end).toBeLessThanOrEqual(40); // 옛 입력칸 몫(약 56~120px)보다 훨씬 작다
  expect(errors).toEqual([]);

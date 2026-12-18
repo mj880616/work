@@ -192,3 +192,127 @@ test('통화 메뉴를 열 때 실행 여부: 마지막 호출 뒤 저장된 통
   assert.equal(callsRunDue([{ created_at: 'x' }, {}, null], 0), false);
   assert.equal(callsRunDue(null, 0), false);
 });
+
+// 요청 #4696 2b: 보낼 줄(app_ledger_task_outbox) → 구글 할 일. 서버·구글을 흉내 낸 한 벌(조건부 고치기까지)로 실제 모듈을 돌린다. 글은 모두 지어낸 것.
+const { createTaskSender, decide, sendable, taskNotes, DAILY_MAX, CLAIM_MS } = await import('../app/ledger-task-send.mjs');
+const NOW = Date.parse('2026-12-18T12:00:00Z');
+function taskWorld({ rows = [], tasks = [], notes = [{ id: U(1), deleted_at: null }], connected = true, table = true } = {}) {
+  const w = { rows: rows.map(r => ({ counterparty: '가상회사', due_on: null, quote: '의견서를 보내 주기로 함', status: 'pending', google_list_id: null, google_task_id: null, done_at: null, source_kind: 'work', source_id: U(1), ...r })),
+    tasks: structuredClone(tasks), notes: structuredClone(notes), calls: [], createFails: [], epoch: 1, t: NOW };
+  const err = (status, message = 'x') => Object.assign(new Error(message), { status });
+  w.rt = { session: { epoch: () => w.epoch }, context: { read: () => ({ user: { id: 'u' }, workspace: { id: U(99) } }) },
+    async api(path, { method = 'GET', body = null } = {}) {
+      const url = new URL(path, BASE), q = url.searchParams, at = url.pathname;
+      w.calls.push({ at, method, q: url.search, body });
+      await Promise.resolve();
+      if (at === '/rest/v1/app_ledger_task_outbox') {
+        if (!table) throw err(404);
+        const ok = (r, k, v) => v === 'is.null' ? r[k] == null : v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').includes(String(r[k])) : v.startsWith('gte.') ? r[k] != null && r[k] >= v.slice(4) : assert.fail(v);
+        const hit = w.rows.filter(r => [...q].every(([k, v]) => ['select', 'order', 'limit'].includes(k) || ok(r, k, v)));
+        if (method === 'PATCH') for (const r of hit) {
+          Object.assign(r, body);
+          assert.equal(r.status === 'pending', r.done_at === null, 'DB 검사: 끝난 줄만 끝난 때가 있다');
+          assert.ok(!['sent', 'linked'].includes(r.status) || r.google_task_id, 'DB 검사: 보낸 줄은 할 일 번호가 있다');
+        }
+        return structuredClone(hit.slice(0, Number(q.get('limit') || 1e9)));
+      }
+      if (at === '/rest/v1/app_notes') {
+        const n = w.notes.filter(x => `eq.${x.id}` === q.get('id'));
+        if (method === 'PATCH') { n[0].metadata = body.metadata; return structuredClone(n); }
+        return structuredClone(n.map(x => ({ updated_at: '2026-12-18T00:00:00Z', metadata: {}, ...x })));
+      }
+      if (at === '/rest/v1/app_meetings') return [{ id: U(7) }];
+      if (at === '/rest/v1/app_suborganization_updates') return [{ organization_id: U(8) }];
+      if (at === '/functions/v1/google-tasks') {
+        const action = q.get('action');
+        if (action === 'overview') return connected ? { connected: true, authorized: true, tasks: structuredClone(w.tasks) } : { connected: false, tasks: [] };
+        if (action === 'link') return { ok: true };
+        assert.equal(action, 'create');
+        const fail = w.createFails.shift();
+        if (fail?.status) throw err(fail.status);
+        const t = { id: 'task' + (w.tasks.length + 1), title: body.title, notes: body.notes, due: body.due ? body.due + 'T00:00:00.000Z' : null, status: 'needsAction', taskListId: '@default' };
+        w.tasks.push(t);
+        if (fail?.lost) throw new Error('network');
+        return { ok: true, task: t };
+      }
+      assert.fail(path);
+    } };
+  w.sender = (extra = {}) => createTaskSender({ rt: w.rt, now: () => w.t, ...extra });
+  w.creates = () => w.calls.filter(c => c.q.includes('action=create'));
+  return w;
+}
+const R = (n, over = {}) => ({ id: U(100 + n), title: '가상회사에 의견서 보내기', ...over });
+
+test('보낼 줄 → 할 일 1개: 두 번 불러도·두 탭이 함께 열려도 하나, 상대·적어 둔 말·기한·원래 기록이 이어진다', async () => {
+  const w = taskWorld({ rows: [R(1, { due_on: '2026-12-22' })] }), seen = [];
+  const a = w.sender({ onSent: o => seen.push(o.created) }), b = w.sender();
+  await Promise.all([a.send(), b.send(), a.send()]);
+  await a.send(); await b.send();
+  assert.equal(w.tasks.length, 1); assert.deepEqual(seen, [1]);
+  assert.deepEqual(w.creates()[0].body, { action: 'create', task_id: null, title: '가상회사에 의견서 보내기', notes: '상대: 가상회사\n적어 둔 말: 의견서를 보내 주기로 함', due: '2026-12-22', links: [] });
+  assert.equal(w.rows[0].status, 'sent'); assert.equal(w.rows[0].google_task_id, 'task1'); assert.equal(w.rows[0].google_list_id, '@default');
+  assert.equal(w.notes[0].metadata.tasks[0].task_id, 'task1', "할 일 창의 '노트에서' 줄");
+  const m = taskWorld({ rows: [R(1, { source_kind: 'meeting', source_id: U(7) }), R(2, { title: '자료 주기', source_kind: 'org_update', source_id: U(9) })] });
+  await m.sender().send();
+  assert.deepEqual(m.creates().map(c => c.body.links), [[{ meeting_id: U(7) }], [{ organization_id: U(8) }]]);
+});
+
+test('같은 이름의 열린 할 일 → 잇기만. 이미 끝냈거나 지운 같은 일은 다시 만들지 않고, 기한이 다른 새 회차만 만든다', async () => {
+  const open = taskWorld({ rows: [R(1)], tasks: [{ id: 'mine', title: '가상회사에 의견서 보내기!', status: 'needsAction', due: null }] });
+  await open.sender().send();
+  assert.equal(open.creates().length, 0); assert.deepEqual([open.rows[0].status, open.rows[0].google_task_id], ['linked', 'mine']);
+  const done = taskWorld({ rows: [R(1)], tasks: [{ id: 'old', title: '가상회사에 의견서 보내기', status: 'completed', due: '2026-12-15T00:00:00.000Z' }] });
+  await done.sender().send(); assert.equal(done.creates().length, 0);
+  const before = { status: 'sent', google_task_id: 'gone', google_list_id: '@default', done_at: '2026-12-10T00:00:00.000Z', due_on: '2026-12-11' };
+  const deleted = taskWorld({ rows: [R(1, before), R(2, { source_id: U(1) })] });
+  await deleted.sender().send(); assert.equal(deleted.creates().length, 0); assert.equal(deleted.rows[1].google_task_id, 'gone');
+  const next = taskWorld({ rows: [R(1, before), R(2, { due_on: '2027-01-11' })] });
+  await next.sender().send(); assert.equal(next.creates().length, 1);
+});
+
+test('통화·캘린더 재료 → 0개, 지운 글에서 나온 줄은 취소', async () => {
+  const w = taskWorld({ rows: [R(1, { source_kind: 'call' }), R(2, { source_kind: 'calendar_ref' })] });
+  await w.sender().send(); assert.equal(w.creates().length, 0); assert.equal(w.calls.length, 1);
+  for (const notes of [[], [{ id: U(1), deleted_at: '2026-12-18T00:00:00Z' }]]) {
+    const g = taskWorld({ rows: [R(1)], notes }); await g.sender().send();
+    assert.equal(g.creates().length, 0); assert.equal(g.rows[0].status, 'cancelled');
+  }
+});
+
+test('보내다 닫혀도·답을 못 받아도 다음에 이어지고 둘이 되지 않는다', async () => {
+  const lost = taskWorld({ rows: [R(1)] }); lost.createFails.push({ lost: true });
+  await lost.sender().send();
+  assert.equal(lost.rows[0].status, 'pending'); assert.match(lost.rows[0].google_list_id, /^claim:/);
+  await lost.sender().send(); assert.equal(lost.creates().length, 1, '5분 안에는 다시 잡지 않는다');
+  lost.t += CLAIM_MS; await lost.sender().send();
+  assert.equal(lost.tasks.length, 1); assert.deepEqual([lost.rows[0].status, lost.rows[0].google_task_id], ['linked', 'task1']);
+  const no = taskWorld({ rows: [R(1)] }); no.createFails.push({ status: 400 });
+  await no.sender().send(); assert.equal(no.rows[0].google_list_id, null, '안 됐다는 답이면 바로 놓는다');
+  await no.sender().send(); assert.equal(no.rows[0].status, 'sent');
+  const off = taskWorld({ rows: [R(1)], connected: false });
+  assert.deepEqual(await off.sender().send(), { failed: true }); assert.deepEqual([off.rows[0].status, off.rows[0].google_list_id], ['pending', null], '구글 연결이 끊겼으면 그대로 기다린다');
+  // 만드는 중에 다른 사람으로 로그인이 바뀌면 다음 줄을 만들지 않는다.
+  let who = true; const two = taskWorld({ rows: [R(1), R(2, { title: '둘째 일' })] }), api = two.rt.api;
+  two.rt.api = async (...a) => { const r = await api(...a); if (String(a[0]).includes('action=create')) who = false; return r; };
+  await two.sender({ alive: () => who }).send(); assert.equal(two.tasks.length, 1);
+});
+
+test('하루에 만드는 것은 5건까지, 나머지는 다음 날. 표가 아직 없으면 조용히 쉰다', async () => {
+  const w = taskWorld({ rows: Array.from({ length: 7 }, (_, i) => R(i, { title: '일 ' + '가나다라마바사'[i] })) });
+  const s = w.sender(); await s.send(); await s.send();
+  assert.equal(w.creates().length, DAILY_MAX); assert.equal(w.rows.filter(r => r.status === 'pending' && r.google_list_id === null).length, 2);
+  w.t += 24 * 3600000; await s.send(); assert.equal(w.creates().length, 7);
+  const logs = [], none = taskWorld({ table: false }), n = none.sender({ log: l => logs.push(l) });
+  assert.deepEqual(await n.send(), { off: true }); await n.send(); assert.equal(none.calls.length, 1); assert.deepEqual(logs, []);
+  n.reset(); await n.send(); assert.equal(none.calls.length, 2);
+});
+
+test('할 일 보내기 판단·글 모양: 로그와 저장소에 글을 남기지 않는다', () => {
+  assert.equal(decide({ title: 'A 일' }, [], []).act, 'create');
+  assert.equal(sendable({ ...R(1), source_kind: 'work', source_id: U(1), google_list_id: `claim:${NOW}:x` }, NOW + 1000), false);
+  assert.equal(taskNotes({ counterparty: '', quote: '' }), '');
+  const src = readFileSync(new URL('../app/ledger-task-send.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, new RegExp(['local', 'session'].map(x => x + 'Storage').join('|')));
+  assert.deepEqual([...src.matchAll(/\blog\(([^)]*)/g)].map(m => m[1].startsWith('`ledger_task_send_failed:')), [true]);
+  assert.equal(autoOutcome({ ok: true, data: { run_id: U(9), replaced: 1 } }).changed, true);
+});

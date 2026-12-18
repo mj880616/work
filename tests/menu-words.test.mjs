@@ -173,3 +173,23 @@ test('MNU2 항목 1개짜리 ⋯: rowMore 한 곳이 solo 줄을 글자 단추�
   assert.ok(!journal.includes('원래 글 보기') || /\/\/[^\n]*원래 글 보기/.test(journal.split('\n').filter(l => l.includes('원래 글 보기')).join('\n')), '코드에 [원래 글 보기] 메뉴 글자가 없다');
   assert.ok(!journal.includes('journalOriginal') && !journal.includes('data-journal-original'));
 });
+
+// MNU3(요청 #3791): 노트 첨부 줄 [이름 수정]·보드 여러 개 선택 [선택 해제]가 공용 글자(이름 바꾸기·선택 끝내기)를 따른다. 옛 말이 메뉴 글자로 다시 쓰이지 않게 센다.
+test('MNU3 옛 메뉴 말(이름 수정·선택 해제)이 메뉴 항목 글자로 남지 않고 한 곳의 말을 쓴다', () => {
+  assert.equal(MENU_WORDS.rename, '이름 바꾸기');
+  assert.equal(MENU_WORDS.selectEnd, '선택 끝내기');
+  const notes = read('app/basket-notes.js');
+  assert.match(notes, /\['data-note-file-rename', MENU_WORDS\.rename\]/);
+  assert.match(read('app/note-board.js'), /\{id:'clear', label:MENU_WORDS\.selectEnd\}/);
+  const walk = dir => readdirSync(dir, {withFileTypes: true}).flatMap(d => {
+    const p = `${dir}/${d.name}`;
+    if (d.isDirectory()) return /^(hwp-lab|release-notes|vendor)$/.test(d.name) || /-\d+\.\d+/.test(d.name) ? [] : walk(p);
+    return /\.(m?js)$/.test(d.name) && d.name !== 'menu-words.mjs' ? [p] : [];
+  });
+  const hits = [];
+  for (const f of walk('app')) {
+    const src = read(f).split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of src.matchAll(/(?:label|text)\s*:\s*['"`](이름 수정|이름 고치기|선택 해제|선택 풀기)['"`]|,\s*['"`](이름 수정|이름 고치기)['"`]\]/g)) hits.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(hits, []);
+});

@@ -9,9 +9,11 @@
 // - 앱 시작 때 모든 화면에 붙는 파일(index.html·app.js·loader-v2.js가 바로 부르는 파일)과, 공용 부품이 정적 import로
 //   끌어오는 파일(공용 부품의 속 — 예: anchored-menu.js·details-menu-back.js가 부르는 menu-dismiss.js)도 전체(OPS-시험선택구멍, 2026-11-27).
 // - 문서 등 앱·시험과 상관없는 파일만 고쳤으면 시험 없음.
-// - merge queue(merge_group)·main push·매일 정기 실행은 이 계산 없이 늘 전체다(workflow가 정함).
+// - merge queue(merge_group)·main push·매일 정기·수동 실행은 이 계산 없이 늘 전체다(workflow가 정함).
+// - PR은 초안이든 준비됨이든 전체를 돌지 않는다(CI-PR관련만, 2026-12-18 사용자 결정 — 전체는 merge 줄에서 한 번). 위에서 '전체'(mode 'full')로
+//   판정된 PR은 아래 select의 related(고친 파일마다 관련 시험 + 넓게 걸리는 파일은 대표 시험)만 돈다. mode 'full'은 '영향이 넓음' 표시로 남는다.
 // - 화면 사진 시험(visual-baseline.spec.mjs, 주요 화면 약 20개 × PC·폰)은 PR에서 '화면 파일'을 고쳤을 때만 돈다(CI-사진시험좁히기,
-//   2026-12-09 사용자 결정). 전체(mode 'full')여도 화면 파일이 없으면 사진 시험만 빼고 나머지는 그대로 전체다(결과의 visual·fullSpecs).
+//   2026-12-09 사용자 결정). mode 'full'이어도 화면 파일이 없으면 related에 사진 시험을 넣지 않는다(결과의 visual).
 // - 사용 지도(CI-사용지도, 2026-12-09 사용자 결정, 요청 #3852 2번): 전체가 된 이유가 '공용 부품(많은 파일이 함께 씀)'·'공용 부품의 속'·
 //   '관련 시험을 못 찾음'이면, 가장 최근 성공한 main 전체 시험의 사용 지도(scripts/ci/e2e-usage.mjs)에서 그 파일을 실제로 불러온
 //   시험만 고른다(+ 이름으로 부르는 시험·SCREEN_SPECS·시험이 node에서 import하는 경우·지도 뒤에 생긴 시험). 지도가 없거나·덜 모였거나·
@@ -28,8 +30,8 @@
 //       반복 대상의 실제 시험 수(playwright --list)로 갈래를 정한다. out.json = {repeat:[{spec,filter,shard,total,timeout}], notes:[…]}.
 //       spec-diff-file(`git diff -U0 base...head -- 'tests/app-e2e/*.spec.mjs'`)을 주면 고친 시험만 반복한다(아래 narrowRepeat).
 //       목록을 못 얻으면 실패(종료 코드 1).
-//   node scripts/ci/e2e-select.mjs --plan <out.json> <draft:true|false>
-//       PR 한 번의 화면 시험 칸 출력(GITHUB_OUTPUT 줄: e2e·full·deferred·shards·specs). 초안이면 전체를 미룬다(아래 prPlan).
+//   node scripts/ci/e2e-select.mjs --plan <out.json> [<github-output-file>]
+//       PR 한 번의 화면 시험 칸 출력(GITHUB_OUTPUT 줄: e2e·full·shards·specs). PR은 늘 관련 시험만(아래 prPlan).
 //   node scripts/ci/e2e-select.mjs --has <out.json> <spec>...
 //       고른 결과에 주어진 시험 파일 중 하나라도 들어가면(또는 전체면) 'true', 아니면 'false'를 찍는다.
 import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
@@ -48,6 +50,10 @@ export const MAX_SHARDS = 16;
 export const TARGET_SHARD_SECONDS = 600;
 // 시험 파일 몇 개를 갈래 하나에 맡길지(전체가 아니면 갈래 수 = 올림(파일 수 / 이 값), 1~24).
 export const SPECS_PER_SHARD = 6;
+// 영향이 넓은 파일(mode 'full')을 고친 PR이 늘 함께 도는 대표 시험: 시작·화면 열기·공용 동작 기준표. 나머지 전체는 merge 줄이 본다(CI-PR관련만).
+export const WIDE_SPECS = ['screen-open-once.spec.mjs', 'standard-interactions.spec.mjs', 'startup-performance.spec.mjs'];
+// 영향이 넓은 파일 하나를 이름으로 부르는 시험이 이보다 많으면(거의 모든 시험이 쓰는 도구 등) 이름 대응은 쓰지 않고 대표 시험만 돈다.
+export const WIDE_MAX_SPECS = 40;
 // 이보다 많은 앱 파일이 (첫 화면 사슬·공용 부품을 빼고) 바로 부르는 파일은 공용 부품으로 보고 전체를 돌린다.
 export const SHARED_FAN_IN = 12;
 
@@ -85,6 +91,7 @@ export const SCREEN_SPECS = [
   [/^app\/photos?[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']],
   [/^app\/brief-[^/]+\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 브리핑 룸
   [/^app\/reading[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 저장한 글
+  [/^app\/(life|note-wardrobe)[^/]*\.(m?js|css)$/, ['life-tab.spec.mjs', 'life-wardrobe.spec.mjs', 'life-plants.spec.mjs']], // LIFE-L1·L2·L3: [생활] 화면 틀·습관·옷장·식물 칸
   [/^app\/(outside-statements|news-clipping)[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 읽을 거리
   [/^app\/recs[^/]*\.(m?js|css)$/, ['reading-recommend.spec.mjs']], // 읽기 › 추천(READ-추천 ③)
   [/^app\/google-tasks[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 할 일
@@ -103,6 +110,8 @@ export const SPEC_WEIGHT = new Map([['width-layout.spec.mjs', 48]]);
 // 고쳐도 기준표 시험을 돌린다(모양 파일은 화면 파일이 import로 부르지 않아 위 표·부르는 관계로는 찾지 못한다).
 export const SCREEN_VIEWS = new Map([
   ['standard-interactions.spec.mjs', ['basket', 'library', 'files', 'photos', 'brief', 'reading', 'outside', 'tasks']],
+  ['life-tab.spec.mjs', ['habits', 'wardrobe', 'plants']],
+  ['life-plants.spec.mjs', ['plants']],
 ]);
 // app/view-loader.js의 routeStyles 표에서 화면 이름 → 그 화면 모양 파일들.
 export function routeStylesOf(text = '') {
@@ -589,16 +598,9 @@ export function nodeImportsOf(testFiles, appFiles, staticImporters = buildStatic
 // usage: scripts/ci/e2e-usage.mjs usageState()의 결과(없으면 지도 없음 = 전과 같음).
 export function select(changed, appFiles, testFiles, usage = null) {
   const reasons = [];
-  // 사진 시험 포함 여부: 고친 파일 중에 화면 파일이 있을 때만(전체일 때 결과의 visual·fullSpecs로 workflow가 따른다).
+  // 사진 시험 포함 여부: 고친 파일 중에 화면 파일이 있을 때만(결과의 visual, mode 'full'이면 related에도 반영).
   const visualDepsSet = visualDeps(testFiles);
   const visual = changed.some(f => isVisualFile(f, testFiles, visualDepsSet));
-  const full = reason => {
-    const out = {mode: 'full', specs: [], visual, reasons: [...reasons, reason]};
-    // 화면 파일이 없으면 전체에서 사진 시험만 뺀 목록(파일 하나씩). 있으면 이 필드 없음 = 폴더 통째(사진 포함).
-    if (!visual) out.fullSpecs = [...testFiles.keys()].filter(f => /^tests\/app-e2e\/[^/]+\.spec\.mjs$/.test(f) && f !== VISUAL_SPEC).sort();
-    out.shards = shardsFor(out);
-    return out;
-  };
   const importers = buildImporters(appFiles);
   const staticImporters = buildStaticImporters(appFiles);
   const specs = specTexts(testFiles);
@@ -651,46 +653,47 @@ export function select(changed, appFiles, testFiles, usage = null) {
     return {hits, reason: `${file}: ${why} → 사용 지도로 시험 ${hits.size}개(지도 ${fromMap}${fresh.length ? `·지도 뒤 새 시험 ${fresh.length}` : ''})`};
   };
   const picked = new Set();
-  for (const file of changed) {
-    if (FULL_PATTERNS.some(re => re.test(file))) return full(`${file}: 공용 부품·시험 도구·workflow`);
-    if (IGNORE_PATTERNS.some(re => re.test(file))) { reasons.push(`${file}: 화면 시험 무관`); continue; }
+  // 파일 하나 → 관련 시험을 picked에 더한다. 영향이 넓어 전체 감이면 그 이유 글을 돌려준다.
+  const pick = file => {
+    if (FULL_PATTERNS.some(re => re.test(file))) return `${file}: 공용 부품·시험 도구·workflow`;
+    if (IGNORE_PATTERNS.some(re => re.test(file))) { reasons.push(`${file}: 화면 시험 무관`); return ''; }
     if (file.startsWith(SPEC_DIR + '/')) {
       if (file.endsWith('.spec.mjs')) {
         if (testFiles.has(file)) { picked.add(file); reasons.push(`${file}: 고친 시험`); }
         else reasons.push(`${file}: 지운 시험`);
-        continue;
+        return '';
       }
       // 기준 사진(<시험>.spec.mjs-snapshots/…png)을 고치면 그 시험(DESIGN-검증하네스 ③).
       const snap = file.match(/^(.+\.spec\.mjs)-snapshots\//);
       if (snap) {
         if (testFiles.has(snap[1])) { picked.add(snap[1]); reasons.push(`${file}: 기준 사진`); }
         else reasons.push(`${file}: 지운 시험의 기준 사진`);
-        continue;
+        return '';
       }
       // fixture 등 시험 안 다른 파일: 그것을 부르는 시험.
       const hits = [...specs].filter(([, text]) => text.includes(basename(file))).map(([s]) => s);
-      if (!hits.length) return full(`${file}: 부르는 시험을 못 찾음`);
+      if (!hits.length) return `${file}: 부르는 시험을 못 찾음`;
       hits.forEach(s => picked.add(s));
       reasons.push(`${file}: 시험 ${hits.length}개`);
-      continue;
+      return '';
     }
-    if (!file.startsWith('app/')) continue; // 문서·서버·다른 도구: 화면 시험 무관(전과 같음)
+    if (!file.startsWith('app/')) return ''; // 문서·서버·다른 도구: 화면 시험 무관(전과 같음)
     const why = sharedWhy(file);
     // 첫 화면 사슬·첫 화면이 바로 부르는 파일·앱 시작 때 붙는 파일은 늘 전체(모든 시험이 부른다). 많이 쓰는 공용 부품은 사용 지도로.
     const always = f => FULL_PATTERNS.some(re => re.test(f)) || indexRefs.has(f) || startupRefs.has(f);
-    if (why && always(file)) return full(`${file}: ${why}`);
+    if (why && always(file)) return `${file}: ${why}`;
     let viaUsage = why ? fromUsage(file, why) : null;
     if (!viaUsage) {
       const owner = sharedOwner(file);
       // 첫 화면 사슬·시작 파일의 속은 늘 전체(OPS-시험선택구멍), 많이 쓰는 공용 부품의 속만 사용 지도로.
-      if (owner && always(owner)) return full(`${file}: 공용 부품 ${owner}의 속(정적 import)`);
+      if (owner && always(owner)) return `${file}: 공용 부품 ${owner}의 속(정적 import)`;
       if (owner) viaUsage = fromUsage(file, `공용 부품 ${owner}의 속(정적 import)`);
     }
     if (viaUsage) {
-      if (viaUsage.full) return full(viaUsage.full);
+      if (viaUsage.full) return viaUsage.full;
       viaUsage.hits.forEach(s => picked.add(s));
       reasons.push(viaUsage.reason);
-      continue;
+      return '';
     }
     // 앱 파일들은 서로 돌아가며 부르는 곳이 많아(바구니 ↔ 자료실 ↔ 노트 등) 끝까지 따라가면 모두가 걸린다.
     // 그래서 바로 부르는 파일 한 층만 본다(그 파일을 부르는 화면의 시험).
@@ -703,10 +706,10 @@ export function select(changed, appFiles, testFiles, usage = null) {
     for (const name of names) for (const s of screenSpecsFor(name, testFiles, routeStyles)) hits.add(s);
     if (!hits.size) {
       const v = fromUsage(file, '관련 시험을 못 찾음');
-      if (v.full) return full(v.full);
+      if (v.full) return v.full;
       v.hits.forEach(s => picked.add(s));
       reasons.push(v.reason);
-      continue;
+      return '';
     }
     hits.forEach(s => picked.add(s));
     // MAIN-고침(#3910): 이름으로 찾은 시험만 고르면 파일 이름을 부르지 않고 화면을 여는 시험이 빠진다(글 보기 ⋯ 메뉴 시험).
@@ -714,37 +717,45 @@ export function select(changed, appFiles, testFiles, usage = null) {
     const mapped = usage?.ok && usage.knows(file) ? usage.specsOf(file).filter(s => testFiles.has(s) && !hits.has(s)) : [];
     mapped.forEach(s => picked.add(s));
     reasons.push(`${file}: 시험 ${hits.size}개${mapped.length ? ` + 사용 지도 +${mapped.length}` : ''}`);
+    return '';
+  };
+  // 영향이 넓은 파일의 관련 시험(PR용): 이름으로 부르는 시험(너무 많으면 뺌)·화면 공용 시험·대표 시험.
+  const pickWide = file => {
+    const named = specsFor(new Set([file]), specs);
+    if (named.size <= WIDE_MAX_SPECS) named.forEach(s => picked.add(s));
+    screenSpecsFor(file, testFiles, routeStyles).forEach(s => picked.add(s));
+    for (const n of WIDE_SPECS) if (testFiles.has(`${SPEC_DIR}/${n}`)) picked.add(`${SPEC_DIR}/${n}`);
+    return named.size > WIDE_MAX_SPECS ? `이름으로 부르는 시험 ${named.size}개는 너무 많아 대표 시험만` : `이름으로 부르는 시험 ${named.size}개 + 대표 시험`;
+  };
+  const wide = [];
+  for (const file of changed) {
+    const why = pick(file);
+    if (why) wide.push({why, note: pickWide(file)});
+  }
+  if (wide.length) {
+    // 화면 파일을 고쳤을 때만 사진 시험을 넣는다(CI-사진시험좁히기).
+    if (visual && testFiles.has(VISUAL_SPEC)) picked.add(VISUAL_SPEC);
+    const related = [...picked].sort();
+    return {mode: 'full', specs: [], related, visual, reasons: [...reasons, ...wide.map(w => `${w.why} (PR은 ${w.note}, 전체는 merge 줄에서)`)], shards: shardsFor({mode: 'some', specs: related})};
   }
   const out = picked.size ? {mode: 'some', specs: [...picked].sort(), visual: picked.has(VISUAL_SPEC), reasons} : {mode: 'none', specs: [], visual: false, reasons};
   out.shards = shardsFor(out);
   return out;
 }
 
-// CI-초안관련만(2026-12-09 사용자 결정, 요청 #3852 1번): 초안(draft) PR은 관련 시험만, 전체 시험은 준비됨 때 한 번.
-// - none → 시험 없음(초안이든 아니든).
-// - some → 고른 관련 시험(초안이든 아니든 같은 목록 — 초안 때 통과한 결과는 준비됨 때와 같은 판정).
-// - full + 초안 → 화면 시험을 미룬다(deferred). 결과 칸 browser-e2e는 '대기'로 실패해 통과로 보이지 않는다.
-// - full + 준비됨 → 전체(화면 파일을 안 고쳤으면 사진 시험만 뺀 전체 목록, CI-사진시험좁히기).
-export function prPlan(sel, {draft}) {
-  const off = {e2e: 'false', full: 'false', deferred: 'false', shards: '[1]', specs: ''};
-  const range = n => JSON.stringify(Array.from({length: n}, (_, i) => i + 1));
-  if (sel.mode === 'none') return {...off, note: '화면 시험 필요 없음(앱·시험과 상관없는 변경)'};
-  if (sel.mode === 'some') {
-    const specs = sel.specs.join(' ');
-    if (!specs) throw new Error('some인데 고른 시험이 없음');
-    return {e2e: 'true', full: 'false', deferred: 'false', shards: range(Math.max(1, sel.shards || 1)), specs, note: `관련 시험만 ${sel.specs.length}개${draft ? '(초안)' : ''}`};
-  }
-  if (sel.mode === 'full') {
-    if (draft) return {...off, deferred: 'true', note: '초안 PR: 전체 화면 시험은 준비됨으로 바꿀 때 한 번 돈다(지금은 미룸 — browser-e2e는 대기로 실패)'};
-    const narrow = sel.visual === false;
-    const specs = narrow ? (sel.fullSpecs || []).join(' ') : 'tests/app-e2e';
-    if (!specs) throw new Error('full인데 시험 목록이 비었음');
-    return {e2e: 'true', full: 'true', deferred: 'false', shards: range(MAX_SHARDS), specs, note: narrow ? '전체(화면 사진 시험 제외: 화면 파일을 고치지 않은 PR)' : '전체'};
-  }
-  throw new Error(`unknown selection mode: ${sel.mode}`);
+// CI-PR관련만(2026-12-18 사용자 결정): PR은 초안이든 준비됨이든 관련 시험만 돈다. 전체는 merge 줄(merge_group)에서 한 번,
+// 그리고 main push·하루 한 번·수동 실행(workflow가 정함). 그 전 규칙(CI-초안관련만, 2026-12-09)의 '준비됨 때 전체 한 번'을 대신한다.
+// - none → 시험 없음. some → 고른 관련 시험. full(영향이 넓음) → related(관련 시험 + 대표 시험).
+export function prPlan(sel) {
+  if (sel.mode === 'none') return {e2e: 'false', full: 'false', shards: '[1]', specs: '', note: '화면 시험 필요 없음(앱·시험과 상관없는 변경)'};
+  if (!['some', 'full'].includes(sel.mode)) throw new Error(`unknown selection mode: ${sel.mode}`);
+  const list = (sel.mode === 'full' ? sel.related : sel.specs) || [];
+  if (!list.length) throw new Error(`${sel.mode}인데 고른 시험이 없음`);
+  const shards = JSON.stringify(Array.from({length: Math.max(1, sel.shards || 1)}, (_, i) => i + 1));
+  return {e2e: 'true', full: 'false', shards, specs: list.join(' '), note: `관련 시험만 ${list.length}개${sel.mode === 'full' ? '(영향이 넓은 변경 — 전체는 merge 줄에서 한 번)' : ''}`};
 }
 
-export const planOutputLines = plan => ['e2e', 'full', 'deferred', 'shards', 'specs'].map(k => `${k}=${plan[k]}`).join('\n') + '\n';
+export const planOutputLines = plan => ['e2e', 'full', 'shards', 'specs'].map(k => `${k}=${plan[k]}`).join('\n') + '\n';
 
 // CI-main연속merge(2026-12-09 사용자 결정, 요청 #3852 4번): app-e2e-check.yml의 concurrency를 그대로 옮긴 계산(시험이 workflow 글과 맞춰 본다).
 // - PR: PR 번호 한 줄, 새 push가 옛 실행을 취소.
@@ -819,9 +830,8 @@ function main(argv) {
   }
   if (argv[0] === '--plan') {
     const sel = JSON.parse(readFileSync(argv[1], 'utf8'));
-    if (!['true', 'false'].includes(argv[2])) throw new Error('--plan <out.json> <true|false>');
-    const plan = prPlan(sel, {draft: argv[2] === 'true'});
-    if (argv[3]) writeFileSync(argv[3], planOutputLines(plan), {flag: 'a'});
+    const plan = prPlan(sel);
+    if (argv[2]) writeFileSync(argv[2], planOutputLines(plan), {flag: 'a'});
     console.log(plan.note);
     return;
   }
@@ -843,9 +853,9 @@ function main(argv) {
   const sel = select(changed, appFiles, testFiles, usage);
   sel.usage = usage.note;
   writeFileSync(outFile, JSON.stringify(sel, null, 2));
-  console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards} visual=${sel.visual}${sel.fullSpecs ? ` fullSpecs=${sel.fullSpecs.length}(사진 시험 뺌)` : ''}`);
+  console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards} visual=${sel.visual}${sel.related ? ` related=${sel.related.length}` : ''}`);
   for (const r of sel.reasons) console.log(`- ${r}`);
-  for (const s of sel.specs) console.log(`  ${s}`);
+  for (const s of sel.related || sel.specs) console.log(`  ${s}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));

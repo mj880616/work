@@ -23,6 +23,7 @@ import {copyButtonHtml, copySummary} from './summary-copy.js';
 import {copyText} from './copy-text.js';
 import {esc, newLinkBox, linkBoxHtml, openOrgPicker, saveLinkBox, orgName} from './feed-link.js';
 import {askConfirm} from './small-notice.js';
+import {quickAct} from './quick-act.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {bindRowSwipe, EDIT, DELETE} from './row-swipe.js';
 import {paintMarks, bindMarks, sourceMarks, markActions, loadHighlights, onHighlights, noteFromSelection, revealMark} from './text-highlights.js';
@@ -121,7 +122,10 @@ function startReads(from, today) {
   const pick = names => Promise.all(names.map(n => got[n])).then(vals => Object.fromEntries(names.map((n, i) => [n, vals[i]])));
   return {first:pick(LOAD_PLAN.first), later:pick(LOAD_PLAN.later.filter(n => n !== 'senders')), senders:got.senders};
 }
-async function load() {
+// DEBT-RENDER ①: 읽는 중인 읽기는 다시 보내지 않는다(inFlight). 첫 읽기는 모듈을 불러올 때 시작하고 그 약속이 첫 그림 약속이다(맨 아래).
+let inFlight = null;
+function load() { const p = loadNow(); inFlight = p; p.finally(() => { if (inFlight === p) inFlight = null; }); return p; }
+async function loadNow() {
   const owner = scopeOf(rt), me = ++run; if (!state.loaded) paint();
   const today = kstDay(), first = firstWindow(today), from = state.from && state.from < first.from ? state.from : first.from;
   const reads = startReads(from, today), pinsWas = state.pins; // 읽는 사이 화면에서 바꾼 고정은 덮지 않는다(같은 목록일 때만 바꿈)
@@ -922,23 +926,24 @@ async function roomCore(room, folder, archived, text, current, isUndo = false, r
   if (repin && pinned) void fillPinLines();
   return true;
 }
-// TG-방고정: 방 고정·풀기. 서버에 저장된 뒤 화면을 바꾸고 되돌리기 줄을 건다(보관·폴더와 같은 방식).
-async function pinCore(room, on, text, current, isUndo = false) {
-  const prev = roomRow(room), saved = await setRoomPin(room, on, rt); if (!current()) return false;
-  if (!saved.ok) {
-    state.status = PIN_FAIL[saved.error] || PIN_FAIL.REFUSED;
-    if (saved.error === 'UNAVAILABLE') state.pinReady = false;
-    if (saved.error === 'UNKNOWN' || saved.error === 'GONE' || saved.error === 'ARCHIVED') void load();
-    return false;
-  }
-  const rooms = new Map(state.rooms); rooms.set(room, {...prev, pinned_at:on ? (saved.pinned_at || prev.pinned_at || new Date().toISOString()) : null});
-  applyRooms(rooms);
-  if (isUndo) { state.status = '되돌렸어요.'; undo = null; }
-  else { state.status = ''; setUndo(text, () => guarded(c => pinCore(room, !on, '', c, true))); }
-  if (on) void fillPinLines();
-  return true;
+// 요청 3885번(바로 반영): [고정]·[고정 풀기]는 누르면 화면부터 바꾸고 서버 저장은 뒤에서 한다(공용 quick-act). 거절·실패하면 원래 모양으로 되돌리고 '저장하지 못했어요 [다시 시도]'.
+function pinRoom(room, on, isUndo = false) {
+  const owner = scopeOf(rt), prev = roomRow(room), was = prev.pinned_at || null, at = on ? (was || new Date().toISOString()) : null;
+  if (on === !!was) return Promise.resolve(false);
+  const put = value => { if (owner !== scopeOf(rt)) return; const rooms = new Map(state.rooms); rooms.set(room, {...roomRow(room), pinned_at:value}); applyRooms(rooms); paint(); };
+  let code = '';
+  if (isUndo) { state.status = '되돌렸어요.'; undo = null; } else { state.status = ''; setUndo(on ? '고정했어요' : '고정을 풀었어요', () => pinRoom(room, !on, true)); }
+  const job = quickAct({key:`tg:pin:${room}`, apply:() => { put(at); if (on) void fillPinLines(); }, revert:() => put(was),
+    send:async () => { const saved = await setRoomPin(room, on, rt); if (!saved.ok) { code = saved.error || ''; throw new Error(code || 'REFUSED'); } if (saved.pinned_at && owner === scopeOf(rt) && isPinned(room) && on) put(saved.pinned_at); }});
+  return job.then(r => {
+    if (!r.ok && owner === scopeOf(rt)) {
+      undo = null; state.status = code && code !== 'REFUSED' ? PIN_FAIL[code] || '' : '';
+      if (code === 'UNAVAILABLE') state.pinReady = false;
+      if (['UNKNOWN', 'GONE', 'ARCHIVED'].includes(code)) void load(); else paint();
+    }
+    return r.ok;
+  });
 }
-const pinRoom = (room, on) => guarded(current => pinCore(room, on, on ? '고정했어요' : '고정을 풀었어요', current));
 // NEWS-모두에게열기: [뉴스방으로]·[뉴스방에서 빼기]. 판정·거절은 서버(app_feed_room_news — 텔레그램 허용 작업공간 주인, 그룹·채널만, 가족 방 거절).
 // 화면은 서버가 받아 준 뒤에만 표시를 바꾼다. 1:1 방에는 단추를 두지 않는다(서버도 거절).
 const NEWS_FAIL = {...ROOM_FAIL, NEWS_KIND:'1:1 대화방은 뉴스방으로 정할 수 없어요.', NEWS_FAMILY:'가족 방은 뉴스방으로 정할 수 없어요.', UNAVAILABLE:'뉴스방은 아직 준비 중이에요.'};
@@ -1299,7 +1304,9 @@ bind();
 window.addEventListener('kptu:view-changed', e => {
   if (e.detail?.view === 'telegram') {
     void loadHighlights().catch(() => {}); // 원문 밑줄(S53-5) — 읽히면 onHighlights가 칠한다
-    if (!state.loaded || state.owner !== scopeOf(rt)) void load(); else { paint(); void refreshAsks(); }
+    // 방금 불러오며 읽은 첫 들어오기(KPTUViewLoader.justLoaded)는 요청·봤음을 다시 읽지 않는다 — 같은 읽기로 한 번 더 그리지 않게.
+    if (!state.loaded || state.owner !== scopeOf(rt)) { if (!inFlight) void load(); }
+    else { paint(); if (!window.KPTUViewLoader?.justLoaded?.('telegram')) void refreshAsks(); }
     // 다시 들어오면 주소에 방별·열린 방을 다시 적는다(새로고침 제자리).
     if (state.loaded && byNow() === 'room') window.KPTURouter?.setPlace?.('telegram', {by:'room', room:state.rsel || null});
     return;
@@ -1307,7 +1314,7 @@ window.addEventListener('kptu:view-changed', e => {
   layer = null; shelfLayer = null; editLayer = null; state.link = null; state.sedit = null; state.sman = null; state.fedit = null; state.se = null; closeSwipe(); state.mode = 'live'; menu.close?.(null, true); pmenu.close?.(null, true); rmenu.close?.(null, true); fmenu.close?.(null, true); femenu.close?.(null, true);
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'telegram', name:null}}));
 });
-window.addEventListener('kptu:session-changed', () => { run++; layer = null; shelfLayer = null; editLayer = null; undo = null; clearTimeout(undoTimer); state = fresh(); if (view()) paint(); });
+window.addEventListener('kptu:session-changed', () => { run++; inFlight = null; layer = null; shelfLayer = null; editLayer = null; undo = null; clearTimeout(undoTimer); state = fresh(); if (view()) paint(); });
 pc.addEventListener?.('change', () => { if (view() && !view().classList.contains('hidden')) { if (pc.matches && layer) { const l = layer; layer = null; l.close(); } paint(); } });
 paint();
 // ORG-주요인물: 담당조직 [주요 인물] 탭의 텔레그램 줄이 부른다. 그 방·날 상세를 열고(item이 있으면 그 소식 원문을 펼침).
@@ -1320,3 +1327,6 @@ async function showDay(room, day, item = '', {highlight = ''} = {}) {
   return true;
 }
 window.KPTUTelegramFeed = {reload:() => load(), show:showDay};
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 목록과 늦게 오는 재료(요청·꼬리표·봤음 — fillLater)를 모두 받아 그린 뒤 화면이 보인다.
+// view-loader.js screen()이 이 약속을 기다린다(상한 FIRST_PAINT_MS를 넘으면 열고, 그때는 받은 뒤 한 번 더 그린다).
+window.__KPTU_TELEGRAM_READY__ = load().then(() => laterWait);

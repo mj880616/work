@@ -1,0 +1,594 @@
+// LIFE-L3 생활 › 식물(요청 4634·4187번, 설계 docs/design/life-tab.md 3-2절, 확정 docs/design/approved/life-tab.md 3번, 기록 모양 = 노트 기록 C① '날짜 머리 + 사진 크게').
+// #plantsView 안 [data-life-plants] 자리의 유일한 상태 주인·renderer. 계산은 life-plants-model.mjs·note-timeline-model.mjs, 서버 길은 life-plants-data.js(식물 = 노트 그대로, 기록 = app_note_timeline).
+// - 목록: 장소 칩 한 줄(전체 n · 장소 n) + [＋ 새 식물] + 사진 카드(폰 2열·폴드 3열·PC 4열) + 카드 아래 '물 n일 전' [물]. 자료를 다 받은 뒤 한 번 그린다(첫 그림 약속 __KPTU_PLANTS_READY__, view-loader screen()).
+// - 한 그루: 폰은 목록 자리에, PC는 오른쪽 칸. 사진 → 이름 → 한 줄 → [물 줬음] [＋ 기록] → 상태 칩 → 더 적기 → 기록(날짜 머리 + 사진 크게). 칸은 그 자리에서 고치면 화면부터, 서버는 뒤에서(quick-act, 실패하면 되돌림).
+// - 뒤로가기: 판(bottom-sheet) → 고르기 → 한 그루 → 앞 화면, 한 겹씩. 기기 저장 없음(새 사진 미리보기는 화면 메모리).
+import {plantFolder, plantItems, placeChips, placeOptions, plantProp, placeOf, factsOf, numberOf, waterText, lastWater, lastMeasure, stateChips, newPlantInput, PLANT_MARKS, PLANT_DEF, PLACE, STARTED, STATE, KIND, ISSUE} from './life-plants-model.mjs';
+import {readPlants, createPlant, readLogSummary, moveFirst} from './life-plants-data.js';
+import {readNoteFolders} from './note-folders-data.js';
+import {listNoteTimeline, addNoteTimeline, editNoteTimeline, trashNoteTimeline, restoreNoteTimeline} from './note-timeline-data.js';
+import {groupByDay, dayHead, entryBody, entryLine, markOf, notePhotoFiles, seoulDay} from './note-timeline-model.mjs';
+import {markIconHtml} from './note-timeline-icons.mjs';
+import {effectiveProps, setValue, TEXT_MAX} from './note-props-model.mjs';
+import {firstPhoto} from './note-wardrobe-model.mjs';
+import {noteFolderId, noteLineTitle} from './note-tree.mjs';
+import {saveNoteProps, renameNoteTitle, readNoteDoc} from './basket-data.js';
+import {trashSubnotes} from './basket-record-delete.js';
+import {photoElement, uploadDiaryPhoto, shrinkPhoto, ownerScope} from './diary-data.js';
+import {takeLifeOpen} from './basket-note-tasks.js';
+import {quickAct, freshRead} from './quick-act.js';
+import {openBottomSheet, closeBottomSheet} from './bottom-sheet.js';
+import {openRowMenu, appMenuPoint} from './row-menu.js';
+import {openPhotoView} from './photo-view.js';
+import {createBackLayer, createSelectMode} from './select-mode.js';
+import {bindSelectKeys, bindEscClear} from './select-keys.js';
+import {bindMarquee} from './marquee-select.js';
+import {sbActHtml, sbAllHtml, sbCloseHtml} from './select-bar-model.mjs';
+import {fitSelectBar, bindSelectBarMenu} from './select-bar.js';
+import {LONG_PRESS_MS, LONG_PRESS_MOVE} from './photo-longpress.js';
+import {rowDotsShown, mouseOnly, anyMouse} from './input-kind.mjs';
+import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
+import {iconSvg} from './tree-icons.js';
+import {notify} from './small-notice.js';
+import * as lock from './feature-lock.js';
+
+const VIEW = 'plants', EMPTY = '아직 식물이 없어요', EMPTY_HINT = '위 [＋ 새 식물]로 사진부터 넣어요';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const isImage = f => !!f && /^image\//.test(f.type || '');
+const ico = (name, cls = 'lw-act-ico') => markIconHtml(name, cls);
+const numText = (n, unit = '') => (typeof n === 'number' ? `${n.toLocaleString('ko-KR', {maximumFractionDigits: 10})}${unit}` : '');
+
+export function mountPlants(el, rt = window.KPTURuntime) {
+  const S = {phase: 'idle', folders: [], notes: [], place: null, open: null, fresh: [], seq: 0, scope: '', water: new Map(), size: new Map(), logs: new Map(), tl: 'ok', picked: null, boot: false};
+  const previews = new Map(), photos = new Map(); // 식물 id → 방금 고른 사진(이번 접속 미리보기) / 'id:파일:크기' → 이미 만든 사진 요소
+  const lines = new Map();                        // 식물 하나의 서버 쓰기 줄(판 확인이 서로 부딪히지 않게 한 번에 하나)
+  el.innerHTML = '<div class="lw lp"><div class="lw-list" data-lw-list></div><div class="lw-detail" data-lw-detail hidden></div></div><input type="file" accept="image/*" hidden data-lw-file>';
+  const list = el.querySelector('[data-lw-list]'), detail = el.querySelector('[data-lw-detail]'), filePick = el.querySelector('[data-lw-file]'), frame = el.querySelector('.lw');
+  const router = () => window.KPTURouter, here = () => router()?.current === VIEW;
+  const layer = createBackLayer('plants-open', {onBack: () => { if (S.open) shut({fromBack: true}); }});
+  const pick = createSelectMode({layer: 'plants-select', onBack: () => drawList()});
+  const today = () => seoulDay();
+
+  // ---------- 읽기 ----------
+  const root = () => plantFolder(S.folders);
+  const folderOf = note => noteFolderId(note, S.folders);
+  const noteOf = id => S.notes.find(n => n.id === id) || null;
+  const propsOf = () => { const r = root(); return r ? effectiveProps(r.id, S.folders) : []; };
+  const hidden = note => lock.noteHidden(note);
+  function takeSummary(rows) {
+    if (rows === null) { S.tl = 'missing'; S.water = new Map(); S.size = new Map(); return; }
+    S.tl = 'ok'; S.water = lastWater(rows);
+    const by = new Map(); for (const r of rows) (by.get(r.note_id) || by.set(r.note_id, []).get(r.note_id)).push(r);
+    S.size = new Map([...by].map(([id, list]) => [id, lastMeasure(list)]).filter(([, m]) => m));
+  }
+  async function readAll() {
+    const got = await freshRead(() => readPlants(rt)), rows = await readLogSummary(got.notes.map(n => n.id), rt).catch(() => undefined);
+    return {got, rows};
+  }
+  async function load({quiet = false} = {}) {
+    const seq = ++S.seq, scope = ownerScope(rt);
+    if (S.scope !== scope) reset(scope);
+    if (S.phase !== 'ready' && !quiet) { S.phase = 'loading'; drawList(); }
+    try {
+      const [{got, rows}] = await Promise.all([readAll(), lock.ready()]);
+      if (seq !== S.seq || scope !== ownerScope(rt)) return;
+      S.folders = got.folders; S.notes = got.notes; S.phase = 'ready'; S.picked = got.picked;
+      if (rows !== undefined) takeSummary(rows);
+    } catch {
+      if (seq !== S.seq || scope !== ownerScope(rt)) return;
+      if (S.phase !== 'ready') { S.phase = 'fail'; draw(); return; }
+      notify('식물을 다시 읽지 못했어요', {error: true, record: false});
+    }
+    if (S.open && !noteOf(S.open)) shut();
+    draw();
+  }
+  // 열 곳(찾기에서 온 한 그루·마지막에 보던 한 그루)은 화면이 보인 뒤에만 연다(보이기 전에 뒤로가기 층을 쌓지 않음).
+  function resolveOpen() {
+    const asked = takeLifeOpen(rt), want = asked || (S.open ? null : router()?.place?.(VIEW)?.plant);
+    if (want && noteOf(want)) { if (asked) S.place = null; show(want, {focus: !!asked}); return; }
+    if (asked) notify('식물을 찾지 못했어요. 휴지통에 있을 수 있어요', {error: true, record: false});
+    if (S.picked) { notify(`식물 폴더 ${S.picked.total}개 중 ${S.picked.name}를 생활에서 관리해요`, {record: false}); S.picked = null; }
+  }
+  function reset(scope = '') {
+    S.scope = scope; S.phase = 'idle'; S.folders = []; S.notes = []; S.place = null; S.open = null; S.fresh = []; S.water = new Map(); S.size = new Map(); S.logs = new Map(); S.tl = 'ok';
+    pick.stop(); for (const url of previews.values()) URL.revokeObjectURL(url);
+    previews.clear(); photos.clear(); lines.clear();
+  }
+
+  // ---------- 그리기: 목록 ----------
+  function items() {
+    const r = root(); if (!r) return [];
+    const rows = plantItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf, place: S.place});
+    const at = n => { const i = S.fresh.indexOf(n.id); return i < 0 ? S.fresh.length : i; };
+    return S.fresh.length ? [...rows].sort((a, b) => at(a) - at(b)) : rows; // 방금 넣은 식물은 맨 앞(이번 접속)
+  }
+  const picHtml = note => {
+    if (previews.has(note.id)) return `<span class="lw-photo"><img alt="" src="${esc(previews.get(note.id))}"></span>`;
+    return firstPhoto(note) ? `<span class="lw-photo" data-lw-photo="${esc(note.id)}"></span>` : markIconHtml('sprout', 'lw-ico');
+  };
+  const waterTextOf = id => (S.tl === 'missing' ? '' : waterText(S.water.get(id) || null, today()));
+  function cardHtml(note) {
+    const locked = hidden(note), name = locked ? '잠김' : noteLineTitle(note), props = propsOf(), on = pick.active ? pick.has(note.id) : S.open === note.id;
+    const sub = locked ? '' : factsOf(note, props, today()).join(' · '), no = locked ? '' : numberOf(note, props);
+    const dots = !pick.active && !locked && rowDotsShown({touchPath: true}) ? `<button type="button" class="icon-btn lw-more" data-lw-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
+    const done = S.water.get(note.id) === today();
+    const foot = locked || S.tl === 'missing' || pick.active ? '' : `<div class="lp-foot"><span class="lp-last" data-lp-last="${esc(note.id)}">${esc(waterTextOf(note.id))}</span><button type="button" class="row-act lp-water" data-lp-water="${esc(note.id)}" aria-pressed="${done}" aria-label="${esc(name)} 물 줬음">${ico('drop')}물</button></div>`;
+    return `<div class="lw-card lp-card${on ? ' is-on' : ''}" data-lw-card="${esc(note.id)}"${locked ? ' data-lw-locked' : ''}>${dots}<button type="button" class="row-act lw-open" data-lw-open="${esc(note.id)}"${pick.active ? ` aria-pressed="${on}"` : on ? ' aria-current="true"' : ''}>`
+      + `<span class="lw-pic">${locked ? markIconHtml('sprout', 'lw-ico') : picHtml(note)}</span><span class="lw-name"><span class="lw-t">${esc(name)}</span>${no ? `<span class="lp-no">${esc(no)}</span>` : ''}</span><span class="lp-sub">${esc(sub) || '&nbsp;'}</span></button>${foot}</div>`;
+  }
+  const pickable = rows => rows.filter(n => !hidden(n)).map(n => n.id);
+  function headHtml(shown) {
+    if (pick.active) {
+      const ids = pickable(shown), all = ids.length > 0 && ids.every(id => pick.has(id));
+      return `<div class="kptu-selbar" data-lw-bar role="toolbar" aria-label="선택한 식물">${sbCloseHtml('data-lw-pick-close')}<span class="kptu-sb-count" role="status">${pick.size}개 선택</span><span class="kptu-sb-acts">${sbAllHtml({attrs: 'data-lw-pick-all', on: all})}${sbActHtml({attrs: `data-lw-pick-delete${pick.size ? '' : ' disabled'}`, icon: 'trash', label: '삭제', danger: true})}</span></div>`;
+    }
+    const r = root(), chips = r && S.notes.length ? placeChips({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}) : [];
+    return `<div class="lw-head"><div class="lw-chips" role="group" aria-label="장소">${chips.map(c => `<button type="button" class="ds-chip" data-lw-kind="${esc(c.id ?? '')}" aria-pressed="${c.id === S.place}">${esc(c.name)} ${c.count}</button>`).join('')}</div>`
+      + '<button type="button" class="row-act lw-add" data-lw-new>＋ 새 식물</button></div>';
+  }
+  function drawList() {
+    if (S.phase === 'loading' || S.phase === 'idle') { list.innerHTML = waitHtml({rows: 3, h: 96}); return; }
+    if (S.phase === 'fail') { list.innerHTML = failHtml({retry: 'data-lw-retry'}); return; }
+    const r = root();
+    if (S.place && !(r && placeChips({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}).some(c => c.id === S.place))) S.place = null;
+    const rows = items();
+    pick.prune(pickable(rows));
+    const chipsAt = list.querySelector('.lw-chips')?.scrollLeft || 0;
+    const held = list.contains(document.activeElement) ? document.activeElement.closest('[data-lw-open],[data-lw-kind],[data-lp-water]') : null;
+    const back = held?.matches('[data-lw-open]') ? `[data-lw-open="${CSS.escape(held.dataset.lwOpen)}"]` : held?.matches('[data-lp-water]') ? `[data-lp-water="${CSS.escape(held.dataset.lpWater)}"]` : held ? `[data-lw-kind="${CSS.escape(held.dataset.lwKind)}"]` : '';
+    const body = rows.length ? `<div class="lw-grid" role="group" aria-label="식물 ${rows.length}그루">${rows.map(cardHtml).join('')}</div>` : emptyHtml(S.notes.length ? '이 장소의 식물 없음' : EMPTY, {hint: S.notes.length ? '' : EMPTY_HINT});
+    list.innerHTML = headHtml(rows) + body;
+    const chipBox = list.querySelector('.lw-chips'); if (chipBox) chipBox.scrollLeft = chipsAt;
+    for (const slot of list.querySelectorAll('[data-lw-photo]')) fillPhoto(slot, noteOf(slot.dataset.lwPhoto), 'small');
+    const bar = list.querySelector('[data-lw-bar]');
+    if (bar) { bindSelectBarMenu(bar, {rows: () => [...pick.items || []].map(id => cardEl(id)).filter(Boolean), count: () => pick.size}); fitSelectBar(bar); }
+    if (back) list.querySelector(back)?.focus({preventScroll: true});
+  }
+  function fillPhoto(slot, note, size) {
+    const file = note && firstPhoto(note); if (!file) return;
+    const key = `${note.id}:${file.drive_file_id}:${size}`;
+    let pic = photos.get(key);
+    if (!pic || pic.isConnected) { pic = photoElement({id: note.id}, file, size, {rt, label: noteLineTitle(note), link: false, retry: size === 'large'}); photos.set(key, pic); }
+    slot.replaceChildren(pic);
+  }
+  const cardEl = id => list.querySelector(`[data-lw-card="${CSS.escape(id)}"]`);
+  // 물 한 줄·물 단추 눌림만 맞춘다(카드를 다시 만들지 않아 이어 누르는 동안 손가락 자리가 흔들리지 않는다).
+  function syncWater(id) {
+    const done = S.water.get(id) === today(), card = cardEl(id);
+    const last = card?.querySelector('[data-lp-last]'); if (last) last.textContent = waterTextOf(id);
+    card?.querySelector('[data-lp-water]')?.setAttribute('aria-pressed', String(done));
+    if (S.open === id) syncDetail(noteOf(id));
+  }
+
+  // ---------- 그리기: 한 그루 ----------
+  const fieldRow = (label, inner) => `<div class="lw-field"><span class="lw-label">${esc(label)}</span><span class="lw-value">${inner}</span></div>`;
+  const selectHtml = (attr, value, options, label) => `<select ${attr} aria-label="${esc(label)}"><option value="">비어 있음</option>${options.map(o => `<option value="${esc(o.id)}"${o.id === value ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+  function propHtml(p, note) {
+    const v = note.props?.[p.id], attr = `data-lw-prop="${esc(p.id)}"`;
+    if (p.type === 'select' || p.type === 'status') return selectHtml(attr, v, p.options || [], p.name);
+    if (p.type === 'date') return `<input type="date" ${attr} value="${esc(v || '')}" max="${today()}" aria-label="${esc(p.name === STARTED ? '들인 날' : p.name)}">`;
+    return `<input type="text" ${attr} value="${esc(v || '')}" maxlength="${TEXT_MAX}" placeholder="비어 있음" aria-label="${esc(p.name)}" autocomplete="off">`;
+  }
+  function detailHtml(note) {
+    const props = propsOf(), by = n => plantProp(props, n);
+    const chips = stateChips(props), state = by(STATE), more = [by(PLACE), by(STARTED), by(KIND), by(ISSUE), state].filter(Boolean);
+    return `<div class="lw-top"><button type="button" class="icon-btn" data-lw-back aria-label="목록으로">‹</button><span class="lw-top-name"></span><button type="button" class="icon-btn" data-lw-more="${esc(note.id)}" data-ctx="area" aria-label="이 식물 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></div>`
+      + '<div data-lw-hero></div>'
+      + `<input type="text" class="lw-title" data-lw-title value="${esc(noteLineTitle(note))}" maxlength="200" aria-label="이름" autocomplete="off">`
+      + '<p class="lw-facts" data-lw-facts></p>'
+      + `<div class="lw-acts">${S.tl === 'missing' ? '' : `<button type="button" class="row-act" data-lp-water-open>${ico('drop')}물 줬음</button><button type="button" class="row-act" data-lp-rec-new>${ico('note')}＋ 기록</button>`}</div>`
+      + (state && chips.length ? fieldRow('상태', `<span class="lw-seasons" role="group" aria-label="상태">${chips.map(o => `<button type="button" class="ds-chip" data-lp-state="${esc(o.id)}" aria-pressed="false">${esc(o.name)}</button>`).join('')}</span>`) : '')
+      + `<details class="lw-more-box"><summary>더 적기 · 장소·들인 날·종류</summary>${more.map(p => fieldRow(p.name === STARTED ? '들인 날' : p.name, propHtml(p, note))).join('')}</details>`
+      + (S.tl === 'missing' ? '' : '<p class="lw-sec">기록</p><div class="lp-log" data-lp-log></div>');
+  }
+  function drawDetail() {
+    const note = S.open ? noteOf(S.open) : null, on = !!note && S.phase === 'ready';
+    frame.classList.toggle('has-detail', on); detail.hidden = !on;
+    if (!on) { detail.replaceChildren(); delete detail.dataset.lwId; return; }
+    if (detail.dataset.lwId !== note.id) { detail.innerHTML = detailHtml(note); detail.dataset.lwId = note.id; detail.scrollTop = 0; void loadLog(note.id); }
+    syncDetail(note);
+  }
+  // 열린 한 그루의 값만 맞춘다(칸을 다시 만들지 않아 쓰던 글·초점이 남는다). 글 쓰는 칸은 초점이 없을 때만 바꾼다.
+  function syncDetail(note) {
+    if (!note || detail.dataset.lwId !== note.id) return;
+    const hero = detail.querySelector('[data-lw-hero]'), photo = firstPhoto(note), look = previews.get(note.id) || photo?.drive_file_id || 'none';
+    if (hero.dataset.look !== look) {
+      hero.dataset.look = look;
+      const inner = previews.has(note.id) ? `<span class="lw-photo"><img alt="${esc(noteLineTitle(note))}" src="${esc(previews.get(note.id))}"></span>` : photo ? '<span class="lw-photo" data-lw-big></span>' : '';
+      hero.innerHTML = inner ? `<button type="button" class="row-act lw-hero" data-lw-photo-set aria-label="사진 바꾸기">${inner}</button>` : `<button type="button" class="row-act lw-hero is-empty" data-lw-photo-set>${iconSvg('camera', {size: 18})} 사진 넣기</button>`;
+      const big = hero.querySelector('[data-lw-big]'); if (big) fillPhoto(big, note, 'large');
+    }
+    const props = propsOf(), size = S.size.get(note.id);
+    detail.querySelector('[data-lw-facts]').innerHTML = [numberOf(note, props), ...factsOf(note, props, today()), S.tl === 'missing' ? '' : waterTextOf(note.id), size ? `키 ${numText(size.cm, 'cm')}` : '']
+      .filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
+    const wbtn = detail.querySelector('[data-lp-water-open]'); wbtn?.setAttribute('aria-pressed', String(S.water.get(note.id) === today()));
+    const state = plantProp(props, STATE, 'status');
+    for (const b of detail.querySelectorAll('[data-lp-state]')) b.setAttribute('aria-pressed', String(!!state && note.props?.[state.id] === b.dataset.lpState));
+    const put = (input, value) => { if (input && input !== document.activeElement && input.value !== value) input.value = value; };
+    put(detail.querySelector('[data-lw-title]'), noteLineTitle(note));
+    for (const input of detail.querySelectorAll('[data-lw-prop]')) put(input, String(note.props?.[input.dataset.lwProp] ?? ''));
+    drawLog(note.id);
+  }
+  function draw() { drawList(); drawDetail(); }
+
+  // ---------- 기록(한 그루 화면 아래) ----------
+  async function loadLog(id) {
+    if (S.tl === 'missing') return;
+    try {
+      const rows = await listNoteTimeline(id, rt);
+      if (rows === null) { S.tl = 'missing'; draw(); return; }
+      S.logs.set(id, rows); touchSummary(id); drawLog(id); if (here()) syncWater(id);
+    } catch { if (S.open === id) { S.logs.set(id, S.logs.get(id) || []); drawLog(id); notify('기록을 불러오지 못했어요.', {error: true, record: false}); } }
+  }
+  function touchSummary(id) {
+    const rows = S.logs.get(id) || [], day = lastWater(rows).get(id), size = lastMeasure(rows);
+    if (day) S.water.set(id, day); else S.water.delete(id);
+    if (size) S.size.set(id, size); else S.size.delete(id);
+  }
+  const setLog = (id, fn) => { S.logs.set(id, fn(S.logs.get(id) || [])); touchSummary(id); drawLog(id); syncWater(id); };
+  function itemHtml(note, row) {
+    const marks = (row.marks || []).map(k => { const m = markOf(PLANT_DEF, k), n = row.nums?.[k]; return `<span class="lp-mark${m.warn ? ' is-warn' : ''}" data-lp-mark="${esc(k)}">${markIconHtml(m.icon, 'lw-act-ico')}${esc(m.label)}${typeof n === 'number' ? ` <b>${esc(numText(n, m.unit || ''))}</b>` : ''}</span>`; }).join('');
+    const memo = row.memo ? `<p class="lp-memo">${esc(row.memo)}</p>` : '';
+    return `<div class="lp-item" data-lp-item="${esc(row.id)}" tabindex="0" aria-label="${esc(entryLine(row, PLANT_DEF) || '기록')}"><div class="lp-top"><span class="lp-marks">${marks}</span>`
+      + `<button type="button" class="icon-btn lp-more" data-lp-more="${esc(row.id)}" aria-label="기록 메뉴" aria-haspopup="true"><span class="more-dots" aria-hidden="true">⋯</span></button></div>${memo}`
+      + (row.photo_files?.length ? `<div class="lp-photos" data-lp-photos="${esc(row.id)}"></div>` : '') + '</div>';
+  }
+  function drawLog(id) {
+    const box = detail.querySelector('[data-lp-log]'), note = noteOf(id); if (!box || !note || S.open !== id) return;
+    const rows = S.logs.get(id);
+    if (!rows) { box.innerHTML = waitHtml({rows: 1, h: 48}); return; }
+    const groups = groupByDay(rows), key = JSON.stringify([id, rows.map(r => [r.id, r.version]), notePhotoFiles(note).map(f => f.drive_file_id)]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = groups.length ? groups.map(g => `<section class="lp-day" data-lp-day="${esc(g.day)}"><h4 class="lp-day-head">${esc(dayHead(g.day))}</h4>${g.rows.map(r => itemHtml(note, r)).join('')}</section>`).join('') : emptyHtml('아직 기록이 없어요');
+    const files = new Map(notePhotoFiles(note).map(f => [f.drive_file_id, f]));
+    for (const holder of box.querySelectorAll('[data-lp-photos]')) {
+      const row = rows.find(r => r.id === holder.dataset.lpPhotos); if (!row) continue;
+      const figs = (row.photo_files || []).map(fid => files.get(fid)).filter(Boolean).map(file => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'lp-photo'; b.dataset.lpPhoto = file.drive_file_id;
+        b.setAttribute('aria-label', `${file.file_name || '사진'} 크게 보기`);
+        b.append(photoElement(note, file, 'large', {label: file.file_name || '기록 사진', rt, link: false})); return b;
+      });
+      holder.replaceChildren(...figs);
+      if (!figs.length) holder.innerHTML = '<span class="lp-gone">붙인 사진이 빠졌어요.</span>';
+    }
+  }
+  function openPhoto(btn) {
+    const id = S.open, note = noteOf(id), rows = S.logs.get(id) || []; if (!note) return;
+    const files = new Map(notePhotoFiles(note).map(f => [f.drive_file_id, f])), order = [];
+    for (const g of [...groupByDay(rows)].reverse()) for (const r of [...g.rows].reverse()) for (const fid of r.photo_files || []) if (files.has(fid) && !order.includes(fid)) order.push(fid);
+    const file = files.get(btn.dataset.lpPhoto); if (file) openPhotoView({row: note, file, files: order.map(fid => files.get(fid)), trigger: btn, rt});
+  }
+  const recBody = day => ({day, marks: ['water'], nums: {}, memo: null, photo_files: []});
+
+  // ---------- 물 줬음 ----------
+  function water(id) {
+    const note = noteOf(id), day = today(); if (!note || S.tl === 'missing') return;
+    if (S.water.get(id) === day) { notify('오늘 물 준 기록이 이미 있어요', {record: false, actions: [{label: '빼기', run: ({close}) => { close(); void unwater(id); }}]}); return; }
+    const had = S.water.get(id) ?? null, temp = {id: `tmp-${Date.now()}`, note_id: id, day, marks: ['water'], nums: {}, memo: null, photo_files: [], source: 'app', version: 1, created_at: new Date().toISOString(), deleted_at: null};
+    const act = quickAct({key: `plant:${id}:water`, apply: () => { S.water.set(id, day); if (S.logs.has(id)) setLog(id, rows => [temp, ...rows]); else syncWater(id); },
+      revert: () => { if (had) S.water.set(id, had); else S.water.delete(id); if (S.logs.has(id)) setLog(id, rows => rows.filter(r => r.id !== temp.id)); else syncWater(id); },
+      send: async () => { const saved = await addNoteTimeline(id, recBody(day), rt); if (S.logs.has(id)) setLog(id, rows => rows.some(r => r.id === temp.id) ? rows.map(r => r.id === temp.id ? saved : r) : rows.some(r => r.id === saved.id) ? rows : [saved, ...rows]); return saved; }});
+    notify(`물 줬어요 · ${noteLineTitle(note)}`, {record: true, undo: async () => {
+      const done = await act; if (!done?.ok || !done.value) return false;
+      await trashNoteTimeline(done.value.id, rt);
+      if (S.logs.has(id)) setLog(id, rows => rows.filter(r => r.id !== done.value.id)); else { if (had) S.water.set(id, had); else S.water.delete(id); syncWater(id); }
+      return true;
+    }});
+  }
+  // 오늘 물 기록 빼기(휴지통으로). 기록 줄을 서버에서 다시 읽어 오늘 물 줄만 옮긴다.
+  async function unwater(id) {
+    try {
+      const rows = await listNoteTimeline(id, rt); if (rows === null) return;
+      const mine = rows.filter(r => r.day === today() && r.marks?.length === 1 && r.marks[0] === 'water' && !r.memo && !r.photo_files?.length);
+      const hit = mine[0] || rows.find(r => r.day === today() && r.marks?.includes('water')); if (!hit) { await refreshWater(id); return; }
+      await trashNoteTimeline(hit.id, rt); S.logs.set(id, rows.filter(r => r.id !== hit.id)); touchSummary(id); drawLog(id); syncWater(id);
+      notify('오늘 물 기록을 뺐어요', {record: false});
+    } catch { notify('물 기록을 빼지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); }
+  }
+  async function refreshWater(id) { try { const rows = await listNoteTimeline(id, rt); if (rows) { S.logs.set(id, rows); touchSummary(id); drawLog(id); syncWater(id); } } catch { /* 다음에 열 때 다시 읽는다 */ } }
+
+  // ---------- 열기·닫기 ----------
+  let scrollAt = 0;
+  function show(id, {focus = true} = {}) {
+    const note = noteOf(id); if (!note) return;
+    if (hidden(note)) { draw(); lock.askNotes(); return; }
+    if (!S.open) scrollAt = window.scrollY;
+    S.open = id; layer.sync(true); router()?.setPlace?.(VIEW, {plant: id}); draw();
+    if (detail.offsetWidth >= frame.offsetWidth - 1) window.scrollTo(0, 0);
+    if (focus) detail.querySelector('[data-lw-back]')?.focus({preventScroll: true});
+  }
+  function shut({fromBack = false} = {}) {
+    const id = S.open; if (!id) return;
+    flushField();
+    S.open = null; layer.close({fromBack}); if (!fromBack) void layer.settled().then(() => { if (here() && !S.open) router()?.setPlace?.(VIEW, {}); });
+    if (!here()) { drawDetail(); return; }
+    draw(); window.scrollTo(0, scrollAt); cardEl(id)?.querySelector('[data-lw-open]')?.focus({preventScroll: true});
+  }
+  const flushField = () => { const a = document.activeElement; if (a && detail.contains(a) && a.matches('input,textarea,select')) a.blur(); };
+
+  // ---------- 고치기(화면부터, 서버는 뒤에서) ----------
+  const patchNote = (id, fn) => { S.notes = S.notes.map(n => n.id === id ? fn(n) : n); if (here()) draw(); };
+  function inLine(id, job) { const run = (lines.get(id) || Promise.resolve()).then(job); lines.set(id, run.catch(() => {})); return run; }
+  const merge = (id, row) => { if (row) S.notes = S.notes.map(n => n.id === id ? {...n, updated_at: row.updated_at || n.updated_at, ...(row.attachments ? {attachments: row.attachments} : {})} : n); };
+  function setProps(id, patch) {
+    const note = noteOf(id); if (!note) return;
+    const before = Object.fromEntries(Object.keys(patch).map(k => [k, note.props?.[k] ?? null]));
+    const apply = values => patchNote(id, n => ({...n, props: Object.entries(values).reduce((p, [k, v]) => setValue(p, k, v), n.props)}));
+    void quickAct({key: `plant:${id}:props`, apply: () => apply(patch), revert: () => apply(before),
+      send: () => inLine(id, async () => {
+        const now = noteOf(id); if (!now) return null;
+        let row;
+        try { row = await saveNoteProps(id, {props: now.props, version: now.updated_at}, rt); }
+        catch (error) {
+          if (error?.code !== 'note_changed') throw error;
+          const fresh = await readNoteDoc(id, rt); if (!fresh) throw error;
+          row = await saveNoteProps(id, {props: Object.keys(patch).reduce((p, k) => setValue(p, k, now.props?.[k] ?? null), fresh.props), version: fresh.updated_at}, rt);
+        }
+        merge(id, row); return row;
+      })});
+  }
+  function setTitle(id, title) {
+    const before = noteOf(id)?.title; if (!title || title === before) { drawDetail(); return; }
+    void quickAct({key: `plant:${id}:title`, apply: () => patchNote(id, n => ({...n, title})), revert: () => patchNote(id, n => ({...n, title: before})),
+      send: () => inLine(id, async () => { const row = await renameNoteTitle(id, title, rt); merge(id, row); return row; })});
+  }
+
+  // ---------- 사진 ----------
+  let photoFor = null;
+  const askPhoto = id => { photoFor = id; filePick.value = ''; filePick.click(); };
+  filePick.addEventListener('change', () => { const file = filePick.files?.[0]; if (file && photoFor) setPhoto(photoFor, file); });
+  function dropPreview(id) { const url = previews.get(id); if (url) { previews.delete(id); URL.revokeObjectURL(url); } }
+  // 새 사진을 노트에 붙여 대표(맨 앞)로 한다. 옛 사진은 기록이 쓸 수 있어 그대로 둔다.
+  function setPhoto(id, file) {
+    if (!noteOf(id)) return;
+    if (!isImage(file)) { notify('사진 파일만 넣을 수 있어요', {error: true, record: false}); return; }
+    dropPreview(id); const url = URL.createObjectURL(file); previews.set(id, url); draw();
+    void inLine(id, async () => {
+      const row = await readNoteDoc(id, rt); if (!row) throw new Error('missing');
+      const sent = await uploadDiaryPhoto(row, await shrinkPhoto(file), {rt, source: file, ownEnd: true, isCurrent: () => S.scope === ownerScope(rt)});
+      merge(id, sent.added ? await moveFirst(id, sent.added.drive_file_id, rt) : await readNoteDoc(id, rt));
+    }).then(() => { if (previews.get(id) === url) { dropPreview(id); if (here()) draw(); } }, () => {
+      if (previews.get(id) === url) dropPreview(id); if (here()) draw();
+      notify('사진을 올리지 못했어요', {error: true, record: false, actions: [{label: '다시 시도', run: ({close}) => { close(); setPhoto(id, file); }}]});
+    });
+  }
+
+  // ---------- 지우기 ----------
+  async function remove(ids) {
+    const gone = ids.filter(noteOf); if (!gone.length) return;
+    const before = S.notes; pick.stop(); S.notes = S.notes.filter(n => !gone.includes(n.id)); if (gone.includes(S.open)) shut(); else draw();
+    await Promise.all(gone.map(id => lines.get(id)));
+    const result = await trashSubnotes(gone, {rt, text: n => `식물 ${n}그루를 휴지통으로 옮겼어요.`}).catch(() => ({status: 'failed', ids: []}));
+    const left = gone.filter(id => !result.ids.some(x => x.toLowerCase() === id.toLowerCase()));
+    if (!left.length || result.status === 'stale') return;
+    S.notes = before.filter(n => left.includes(n.id) || S.notes.some(m => m.id === n.id)); if (here()) draw();
+    notify(result.message || '식물을 삭제하지 못했어요. 다시 시도해 주세요.', {error: true, record: false});
+  }
+
+  // ---------- 메뉴 ----------
+  function plantMenu(trigger, id, at = null) {
+    const note = noteOf(id); if (!note || hidden(note)) return;
+    openRowMenu(trigger, {key: `plant:${id}`, label: noteLineTitle(note), at, row: cardEl(id), items: [{id: 'photo', label: firstPhoto(note) ? '사진 바꾸기' : '사진 넣기', icon: 'upload'}, {id: 'delete', label: '삭제', last: true}],
+      run: act => { if (act === 'photo') askPhoto(id); else void remove([id]); }});
+  }
+  function recMenu(trigger, rowId, at = null) {
+    const id = S.open, row = (S.logs.get(id) || []).find(r => r.id === rowId); if (!row) return;
+    openRowMenu(trigger, {key: `plantrec:${rowId}`, label: '기록 메뉴', at, row: trigger.closest?.('[data-lp-item]') || null, items: [{id: 'edit', label: '수정'}, {id: 'delete', label: '삭제', sep: true, last: true}],
+      run: act => { if (act === 'edit') openRecord(row, trigger); else void trashRec(id, row); }});
+  }
+  async function trashRec(id, row) {
+    try {
+      await trashNoteTimeline(row.id, rt); setLog(id, rows => rows.filter(r => r.id !== row.id));
+      notify('기록을 휴지통으로 옮겼어요.', {label: '기록 삭제', undo: async () => { const back = await restoreNoteTimeline(row.id, rt); setLog(id, rows => [back, ...rows.filter(r => r.id !== back.id)]); }});
+    } catch (e) { notify(e?.message || '기록을 휴지통으로 옮기지 못했어요.', {error: true, record: false}); }
+  }
+
+  // ---------- 사진 고르기·끌어 놓기(두 판이 함께 쓴다) ----------
+  function dropFiles(panel, take) {
+    panel.addEventListener('dragover', e => { if ([...e.dataTransfer?.types || []].includes('Files')) e.preventDefault(); });
+    panel.addEventListener('drop', e => { const file = [...e.dataTransfer?.files || []].find(isImage) || e.dataTransfer?.files?.[0]; if (!file) return; e.preventDefault(); e.stopPropagation(); take(file); });
+  }
+
+  // ---------- [＋ 새 식물] 판 ----------
+  function openNew(trigger) {
+    const r = root(), props = r ? propsOf() : [], places = placeOptions(props), F = {file: null, url: '', place: '', busy: false};
+    const html = `<form class="lw-form" data-ls-form><div class="bottom-sheet-head lw-form-head"><b>새 식물</b><button type="button" class="icon-btn" data-ls-close aria-label="닫기">✕</button><button type="submit" class="primary" data-ls-save disabled>저장</button></div>`
+      + `<div class="lw-pick"><span class="lw-pick-pic" data-ls-pic>${iconSvg('camera', {size: 28})}</span><span class="lw-pick-acts">${mouseOnly() ? '' : '<button type="button" class="row-act" data-ls-photo="camera">사진 찍기</button>'}<button type="button" class="row-act" data-ls-photo="file">사진 선택</button></span>`
+      + '<input type="file" accept="image/*" capture="environment" hidden data-ls-file="camera"><input type="file" accept="image/*" hidden data-ls-file="file"></div>'
+      + `<label class="lw-field"><span class="lw-label">이름</span><input type="text" data-ls-name maxlength="200" placeholder="예: 몬스테라" autocomplete="off" enterkeyhint="done"></label>`
+      + `<div class="lw-field"><span class="lw-label">장소</span><span class="lw-value lw-chips" role="group" aria-label="장소">${places.map((o, i) => `<button type="button" class="ds-chip" data-ls-place="${i}" aria-pressed="false">${esc(o.name)}</button>`).join('')}<input type="text" data-ls-place-in maxlength="40" placeholder="${places.length ? '직접 입력' : '예: 집 거실'}" aria-label="장소 직접 입력" autocomplete="off" enterkeyhint="done"></span></div>`
+      + `<label class="lw-field"><span class="lw-label">들인 날</span><input type="date" data-ls-day value="${today()}" max="${today()}" aria-label="들인 날"></label><p class="lw-form-say" data-ls-say role="status"></p></form>`;
+    const sheet = openBottomSheet({id: 'lifePlantSheet', className: 'lw-sheet', label: '새 식물', html, trigger, host: document.querySelector('#appView') || document.body, onClick: b => click(b), onClose: () => { if (F.url) URL.revokeObjectURL(F.url); }});
+    const p = sheet.panel, q = s => p.querySelector(s), name = q('[data-ls-name]'), save = q('[data-ls-save]'), placeIn = q('[data-ls-place-in]');
+    const ready = () => { save.disabled = F.busy || !name.value.trim(); };
+    const press = () => { for (const b of p.querySelectorAll('[data-ls-place]')) b.setAttribute('aria-pressed', String(places[+b.dataset.lsPlace]?.name === F.place)); };
+    const take = file => {
+      if (!isImage(file)) { q('[data-ls-say]').textContent = '사진 파일만 넣을 수 있어요.'; return; }
+      if (F.url) URL.revokeObjectURL(F.url);
+      F.file = file; F.url = URL.createObjectURL(file); q('[data-ls-say]').textContent = '';
+      const img = document.createElement('img'); img.alt = '선택한 사진'; img.src = F.url; q('[data-ls-pic]').replaceChildren(img);
+    };
+    function click(b) {
+      if (b.matches('[data-ls-close]')) { void sheet.close(); return; }
+      if (b.dataset.lsPhoto) { const input = q(`[data-ls-file="${b.dataset.lsPhoto}"]`); input.value = ''; input.click(); return; }
+      if (b.dataset.lsPlace) { const n = places[+b.dataset.lsPlace].name; F.place = F.place === n ? '' : n; placeIn.value = ''; press(); }
+    }
+    for (const input of p.querySelectorAll('[data-ls-file]')) input.addEventListener('change', () => { if (input.files?.[0]) take(input.files[0]); });
+    dropFiles(p, take);
+    placeIn.addEventListener('input', () => { F.place = placeIn.value; press(); });
+    name.addEventListener('input', ready);
+    q('[data-ls-form]').addEventListener('submit', async e => {
+      e.preventDefault(); if (F.busy) return;
+      let input; try { input = newPlantInput({name: name.value, place: F.place, day: q('[data-ls-day]').value}, today()); } catch (error) { q('[data-ls-say]').textContent = error.message; return; }
+      F.busy = true; ready(); q('[data-ls-say]').textContent = '';
+      const scope = ownerScope(rt);
+      try {
+        const got = await createPlant(S.folders, input, rt);
+        if (scope !== ownerScope(rt)) return;
+        const file = F.file, id = got.note.id;
+        S.folders = got.folders; S.notes = [got.note, ...S.notes]; S.fresh = [id, ...S.fresh]; S.phase = 'ready'; S.place = null;
+        await sheet.close({focus: false});
+        if (file) setPhoto(id, file); else draw();
+        cardEl(id)?.querySelector('[data-lw-open]')?.focus({preventScroll: true});
+        void load({quiet: true}); // 서버가 붙인 번호(P-00n)를 받는다
+        notify(`식물을 넣었어요 · ${input.title}`, {record: false, actions: [{label: '열기', run: ({close}) => { close(); show(id); }}]});
+      } catch {
+        F.busy = false; ready(); q('[data-ls-say]').textContent = '저장하지 못했어요. 다시 눌러 주세요.';
+        const again = await readNoteFolders(rt).catch(() => null); if (again?.ready && scope === ownerScope(rt)) S.folders = again.folders;
+      }
+    });
+    name.focus({preventScroll: true});
+  }
+
+  // ---------- [＋ 기록]·수정 판 ----------
+  function openRecord(row = null, trigger = null) {
+    const id = S.open, note = noteOf(id); if (!note || S.tl === 'missing') return;
+    const marks = PLANT_MARKS.filter(m => !m.hidden), on = new Set(row?.marks || []), had = new Set(row?.photo_files || []), nums = row?.nums || {};
+    const html = `<form class="lw-form" data-lr-form novalidate><div class="bottom-sheet-head lw-form-head"><b>${row ? '기록 수정' : '기록'}</b><button type="button" class="icon-btn" data-lr-close aria-label="닫기">✕</button><button type="submit" class="primary" data-lr-save>저장</button></div>`
+      + `<label class="lw-field"><span class="lw-label">날짜</span><input type="date" data-lr-day value="${esc(row?.day || today())}" max="${today()}" min="2000-01-01" aria-label="날짜"></label>`
+      + `<div class="lw-field"><span class="lw-label">표시</span><span class="lw-value lw-chips" role="group" aria-label="표시">${marks.map(m => `<button type="button" class="ds-chip${m.warn ? ' is-warn' : ''}" data-lr-mark="${esc(m.key)}" aria-pressed="${on.has(m.key)}">${markIconHtml(m.icon, 'lw-act-ico')}${esc(m.label)}</button>`).join('')}</span></div>`
+      + marks.filter(m => m.num).map(m => `<label class="lw-field" data-lr-num-row="${esc(m.key)}"${on.has(m.key) ? '' : ' hidden'}><span class="lw-label">${esc(m.label)}</span><span class="lw-unit"><input type="text" inputmode="decimal" data-lr-num="${esc(m.key)}" value="${esc(typeof nums[m.key] === 'number' ? String(nums[m.key]) : '')}" aria-label="${esc(m.label)}(${esc(m.unit || '')})" autocomplete="off"><em>${esc(m.unit || '')}</em></span></label>`).join('')
+      + `<label class="lw-field"><span class="lw-label">코멘트</span><textarea data-lr-memo data-autogrow rows="2" maxlength="1000" aria-label="코멘트" placeholder="비어 있음">${esc(row?.memo || '')}</textarea></label>`
+      + `<div class="lp-pickbar"><span class="lw-label">사진</span><button type="button" class="row-act" data-lr-add>＋ 사진 더하기</button></div><div class="lp-picks" role="group" aria-label="사진 선택" data-lr-picks></div><input type="file" accept="image/*" hidden data-lr-file><p class="lw-form-say" data-lr-say role="alert"></p></form>`;
+    const sheet = openBottomSheet({id: 'lifeRecSheet', className: 'lw-sheet', label: row ? '기록 수정' : '기록', html, trigger, host: document.querySelector('#appView') || document.body, onClick: b => click(b)});
+    const p = sheet.panel, q = s => p.querySelector(s), picks = q('[data-lr-picks]');
+    let busy = false; const chosen = new Set(had);
+    const paintPicks = () => {
+      const fresh = noteOf(id) || note;
+      picks.replaceChildren(...notePhotoFiles(fresh).map(file => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'lp-pick'; b.dataset.lrPick = file.drive_file_id;
+        b.setAttribute('aria-pressed', String(chosen.has(file.drive_file_id))); b.setAttribute('aria-label', file.file_name || '사진');
+        b.append(photoElement(fresh, file, 'small', {label: file.file_name || '사진', rt, link: false})); return b;
+      }));
+    };
+    paintPicks();
+    function click(b) {
+      if (b.matches('[data-lr-close]')) { void sheet.close(); return; }
+      if (b.matches('[data-lr-add]')) { const input = q('[data-lr-file]'); input.value = ''; input.click(); return; }
+      if (b.dataset.lrMark) { const turn = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(turn)); const rowEl = q(`[data-lr-num-row="${b.dataset.lrMark}"]`); if (rowEl) { rowEl.hidden = !turn; if (turn) rowEl.querySelector('input')?.focus({preventScroll: true}); } return; }
+      if (b.dataset.lrPick) { const k = b.dataset.lrPick; if (!chosen.delete(k)) chosen.add(k); b.setAttribute('aria-pressed', String(chosen.has(k))); }
+    }
+    // 사진 더하기: 이 식물 노트에 올린 뒤 그 사진을 고른 채로 둔다(기록 사진은 노트에 붙은 사진만 가리킴).
+    async function addPhoto(file) {
+      if (!isImage(file)) { q('[data-lr-say]').textContent = '사진 파일만 넣을 수 있어요.'; return; }
+      q('[data-lr-say]').textContent = '사진을 올리는 중이에요…'; busy = true;
+      try {
+        const done = await inLine(id, async () => {
+          const doc = await readNoteDoc(id, rt), sent = await uploadDiaryPhoto(doc, await shrinkPhoto(file), {rt, source: file, ownEnd: true, isCurrent: () => S.scope === ownerScope(rt)});
+          merge(id, {updated_at: doc.updated_at, attachments: sent.attachments}); merge(id, await readNoteDoc(id, rt)); return sent.added?.drive_file_id || null;
+        });
+        if (done) chosen.add(done); paintPicks(); q('[data-lr-say]').textContent = '';
+      } catch { q('[data-lr-say]').textContent = '사진을 올리지 못했어요. 다시 시도해 주세요.'; } finally { busy = false; }
+    }
+    q('[data-lr-file]').addEventListener('change', e => { if (e.target.files?.[0]) void addPhoto(e.target.files[0]); });
+    dropFiles(p, file => void addPhoto(file));
+    q('[data-lr-form]').addEventListener('submit', async e => {
+      e.preventDefault(); if (busy) return;
+      const input = {day: q('[data-lr-day]').value, marks: [...p.querySelectorAll('[data-lr-mark][aria-pressed="true"]')].map(b => b.dataset.lrMark),
+        nums: Object.fromEntries([...p.querySelectorAll('[data-lr-num]')].map(i => [i.dataset.lrNum, i.value])), memo: q('[data-lr-memo]').value, photos: [...chosen]};
+      let body; try { body = entryBody(input, {today: today(), def: PLANT_DEF, photoIds: notePhotoFiles(noteOf(id) || note).map(f => f.drive_file_id)}); } catch (error) { q('[data-lr-say]').textContent = error.message; return; }
+      busy = true; q('[data-lr-save]').disabled = true;
+      try {
+        const saved = row ? await editNoteTimeline(row, body, rt) : await addNoteTimeline(id, body, rt);
+        setLog(id, rows => row ? rows.map(r => r.id === saved.id ? saved : r) : [saved, ...rows]);
+        await sheet.close({focus: false}); notify(row ? '기록을 수정했어요.' : '기록을 더했어요.', {record: false});
+      } catch (error) {
+        busy = false; q('[data-lr-save]').disabled = false; q('[data-lr-say]').textContent = error?.message || '기록을 저장하지 못했어요.';
+        if (error?.code === 'timeline_changed') void loadLog(id);
+      }
+    });
+    q('[data-lr-memo]')?.focus({preventScroll: true});
+  }
+
+  // ---------- 누르기 ----------
+  const idsNow = () => pickable(items());
+  function pickTap(id, e) {
+    if (hidden(noteOf(id))) return;
+    if (!pick.active) pick.start();
+    if (e.shiftKey) pick.range(idsNow(), id); else pick.toggle([id]);
+    if (!pick.size) pick.stop(); drawList();
+  }
+  list.addEventListener('click', e => {
+    const b = e.target.closest?.('button'); if (!b || !list.contains(b)) return;
+    if (b.matches('[data-lw-retry]')) { void load(); return; }
+    if (b.matches('[data-lw-new]')) { openNew(b); return; }
+    if (b.dataset.lpWater) { water(b.dataset.lpWater); return; }
+    if (b.hasAttribute('data-lw-kind')) { const id = b.dataset.lwKind || null; S.place = id === S.place ? null : id; drawList(); return; }
+    if (b.matches('[data-lw-pick-close]')) { pick.stop(); drawList(); return; }
+    if (b.matches('[data-lw-pick-all]')) { const ids = idsNow(); pick.items = ids.every(id => pick.has(id)) ? new Set() : new Set(ids); drawList(); return; }
+    if (b.matches('[data-lw-pick-delete]')) { void remove([...pick.items || []]); return; }
+    if (b.dataset.lwMore) { plantMenu(b, b.dataset.lwMore); return; }
+    if (b.dataset.lwOpen) { if (pick.active || e.ctrlKey || e.metaKey || e.shiftKey) pickTap(b.dataset.lwOpen, e); else show(b.dataset.lwOpen); }
+  });
+  list.addEventListener('contextmenu', e => {
+    const card = e.target.closest?.('[data-lw-card]'); if (!card) return;
+    if (e.pointerType === 'touch') { e.preventDefault(); return; }
+    const at = appMenuPoint(e, card, {rowOnly: true}); if (!at) return;
+    e.preventDefault(); plantMenu(card, card.dataset.lwCard, at);
+  });
+  // 손가락 꾹 누르기 = 고르기. 움직이면 취소, 뗄 때 따라오는 누름은 삼킨다.
+  let hold = null, held = false;
+  const dropHold = () => { clearTimeout(hold?.timer); hold = null; };
+  list.addEventListener('pointerdown', e => {
+    dropHold(); held = false;
+    const card = e.pointerType === 'touch' && e.isPrimary && !e.target.closest('[data-lw-more],[data-lp-water]') ? e.target.closest('[data-lw-card]') : null; if (!card || card.hasAttribute('data-lw-locked')) return;
+    hold = {x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; held = true; try { navigator.vibrate?.(10); } catch { /* 진동 없음 */ } pick.hold([card.dataset.lwCard]); drawList(); }, LONG_PRESS_MS)};
+  });
+  window.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > LONG_PRESS_MOVE) dropHold(); }, {passive: true});
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, dropHold);
+  window.addEventListener('click', e => { if (!held) return; held = false; if (list.contains(e.target) || !e.target.isConnected) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  bindMarquee(el, {enabled: () => here() && S.phase === 'ready' && anyMouse() && !S.open, blank: t => !t.closest('button,input,select,textarea,a,[data-lw-card],[data-menu-sub-tabs]'), items: () => [...list.querySelectorAll('[data-lw-card]:not([data-lw-locked])')], keyOf: x => x.dataset.lwCard,
+    live: () => list, anchor: () => list, begin: add => (add ? pick.items || [] : []), onChange: set => { pick.items = set.size ? new Set(set) : null; drawList(); }});
+  bindSelectKeys(el, {
+    all: () => { const ids = idsNow(); if (!ids.length) return false; pick.items = new Set(ids); drawList(); return true; },
+    delete: () => { const at = document.activeElement?.closest?.('[data-lw-card]')?.dataset.lwCard, ids = pick.size ? [...pick.items] : at ? [at] : []; if (!ids.length) return false; void remove(ids); return true; },
+  }, {active: e => here() && !detail.contains(e.target)});
+  bindEscClear(() => { if (!here()) return false; if (pick.active) { pick.stop(); drawList(); return true; } if (S.open) { shut(); return true; } return false; });
+  list.addEventListener('keydown', e => {
+    const now = e.target.closest?.('[data-lw-open]'); if (!now || e.ctrlKey || e.metaKey || e.altKey) return;
+    const cards = [...list.querySelectorAll('[data-lw-open]')], cols = getComputedStyle(list.querySelector('.lw-grid')).gridTemplateColumns.split(' ').length;
+    const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols}[e.key]; if (!step) return;
+    const next = cards[cards.indexOf(now) + step]; if (next) { e.preventDefault(); next.focus(); }
+  });
+  detail.addEventListener('click', e => {
+    const b = e.target.closest?.('button'), id = S.open; if (!b || !id) return;
+    if (b.matches('[data-lw-back]')) shut();
+    else if (b.matches('[data-lw-photo-set]')) askPhoto(id);
+    else if (b.matches('[data-lp-water-open]')) water(id);
+    else if (b.matches('[data-lp-rec-new]')) openRecord(null, b);
+    else if (b.dataset.lwMore) plantMenu(b, id);
+    else if (b.dataset.lpMore) recMenu(b, b.dataset.lpMore);
+    else if (b.dataset.lpPhoto) openPhoto(b);
+    else if (b.dataset.lpState) { const prop = plantProp(propsOf(), STATE, 'status'); if (prop) setProps(id, {[prop.id]: noteOf(id)?.props?.[prop.id] === b.dataset.lpState ? null : b.dataset.lpState}); }
+  });
+  detail.addEventListener('contextmenu', e => {
+    const item = e.target.closest?.('[data-lp-item]'); if (!item || e.pointerType === 'touch') return;
+    const at = appMenuPoint(e, item, {rowOnly: true}); if (!at) return; e.preventDefault(); recMenu(item, item.dataset.lpItem, at);
+  });
+  detail.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches('input')) { e.preventDefault(); e.target.blur(); return; }
+    const item = e.target.closest?.('[data-lp-item]');
+    if (item && e.target === item && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); recMenu(item.querySelector('[data-lp-more]') || item, item.dataset.lpItem); }
+  });
+  detail.addEventListener('change', e => {
+    const t = e.target, id = detail.dataset.lwId, note = noteOf(id); if (!note) return;
+    if (t.matches('[data-lw-title]')) { const title = t.value.replace(/\s+/g, ' ').trim(); if (!title) t.value = noteLineTitle(note); else setTitle(id, title); return; }
+    const prop = propsOf().find(p => p.id === t.dataset.lwProp); if (!prop) return;
+    setProps(id, {[prop.id]: t.value.trim() || null});
+  });
+
+  window.addEventListener('kptu:basket-notes-restored', () => { if (S.phase === 'ready') { if (here()) void load({quiet: true}); else S.phase = 'idle'; } });
+  window.addEventListener('kptu:feature-lock-changed', () => { if (here() && S.phase === 'ready') { if (S.open && hidden(noteOf(S.open))) shut(); draw(); } });
+  window.addEventListener('kptu:session-changed', () => { reset(''); if (here()) void load(); });
+  window.addEventListener('kptu:view-changed', e => { if (e.detail?.view === VIEW || !S.open && !pick.active) return; S.open = null; pick.stop(); drawDetail(); void closeBottomSheet({focus: false}); });
+
+  // 첫 그림 약속: 화면 불러오기(view-loader screen())가 이 약속을 기다린 뒤에야 화면을 보인다. 그래서 처음 보일 때 목록은 받은 자료로 한 번에 그려져 있다.
+  const ready = load().then(() => { S.boot = true; });
+  return {ready, enter() { if (S.boot) { S.boot = false; resolveOpen(); draw(); return; } void load({quiet: S.phase === 'ready'}).then(resolveOpen); }};
+}
+
+const box = document.querySelector('#plantsView [data-life-plants]');
+const mounted = box ? mountPlants(box) : null;
+window.__KPTU_PLANTS_READY__ = mounted?.ready;
+export const enterPlants = () => mounted?.enter();

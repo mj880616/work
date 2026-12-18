@@ -3,9 +3,10 @@
 // 폰 412·펼친 폴드 690은 그대로 막대. 창 폭이 바뀌면(폴드 펼침·창 크기) 같은 판정으로 넣고 뺀다. 서버는 흉내(자료는 예시).
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 
 const current = page => page.evaluate(() => window.KPTURouter?.current);
-const navRow = (page, item) => page.locator(`#appView > .app-nav [data-nav-sub="read"] [data-read-bar-item="${item}"]`);
+const navRow = (page, item) => page.locator(`#appView > .app-nav [data-nav-sub="note"] [data-read-bar-item="${item}"]`);
 const bar = page => page.locator('[data-read-bar]');
 const pick = page => page.locator('[data-read-pick]:visible');
 
@@ -40,13 +41,13 @@ for (const width of [1280, 884]) test(`PC 틀 ${width}: 네 화면(읽을 거리
     await expect.poll(() => current(page)).toBe(view);
     await none();
   }
-  // 왼쪽 아래 줄로 저장한 글·밑줄·메모·읽을 거리.
-  for (const [item, view, tab] of [['saved', 'reading', null], ['marks', 'reading', 'marks'], ['memos', 'reading', 'memos'], ['feed', 'arsenal', null]]) {
+  // 왼쪽 아래 줄로 저장한 글·밑줄·메모·보드·달력·노트·읽을 거리.
+  for (const [item, view, nv] of [['saved', 'reading', null], ['marks', 'basket', 'highlight'], ['board', 'basket', 'board'], ['calendar', 'basket', 'calendar'], ['note', 'basket', 'folder'], ['feed', 'arsenal', null]]) {
     // '읽을 거리' = 마지막으로 고른 읽을 거리 칸(아스날). 그 줄이 안 보이는 폭(884)은 칸 머리 [읽기]가 맡는다(첫 하위 화면).
     if (await navRow(page, item).isVisible()) await navRow(page, item).click();
-    else { await page.locator('#appView > .app-nav .nav-btn[data-menu-id="read"]').click(); await expect.poll(() => current(page)).toMatch(/^(outside|recs|arsenal)$/); await none(); continue; }
+    else { await page.locator('#appView > .app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click(); await expect.poll(() => current(page)).toMatch(/^(outside|recs|arsenal)$/); await none(); continue; }
     await expect.poll(() => current(page)).toBe(view);
-    await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(tab);
+    await expect.poll(() => new URL(page.url()).searchParams.get('nv')).toBe(nv);
     await none();
   }
   // 막대 몫 끝 여백이 남지 않는다(PC 틀에는 막대가 없으므로).
@@ -55,13 +56,13 @@ for (const width of [1280, 884]) test(`PC 틀 ${width}: 네 화면(읽을 거리
   expect(errors).toEqual([]);
 });
 
-for (const width of [412, 690]) test(`폰 틀 ${width}: 아래 막대 네 칸은 그대로(하단바 바로 위)`, async ({ page }) => {
+for (const width of [412, 690]) test(`폰 틀 ${width}: 아래 막대 여섯 칸은 그대로(하단바 바로 위)`, async ({ page }) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width, height: 860 });
   await openHome(page, { query: '?view=outside' });
   await expect.poll(() => current(page)).toBe('outside');
   await expect(bar(page)).toBeVisible();
-  await expect(bar(page).locator('.ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+  await expect(bar(page).locator('.ds-seg-btn')).toHaveText(NOTE_CELLS);
   const b = await bar(page).boundingBox(), tabs = await page.locator('#appView > .mobile-tabs').boundingBox();
   expect(b.y + b.height).toBeLessThanOrEqual(tabs.y + 0.5);
   expect(b.y + b.height).toBeGreaterThan(tabs.y - 4);
@@ -70,14 +71,14 @@ for (const width of [412, 690]) test(`폰 틀 ${width}: 아래 막대 네 칸은
 test('창 폭이 바뀌면(폴드 펼침 690 → PC 1280 → 폰 412) 막대를 빼고 다시 넣는다', async ({ page }) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 690, height: 860 });
-  await openHome(page, { query: '?view=reading&tab=marks' });
-  await expect.poll(() => current(page)).toBe('reading');
+  await openHome(page, { query: '?view=reading&tab=marks' }); // 옛 주소 = 노트 안 [밑줄·메모]
+  await expect.poll(() => current(page)).toBe('basket');
   await expect(bar(page)).toBeVisible();
-  await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText(['밑줄']);
+  await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText(['밑줄·메모']);
   await page.setViewportSize({ width: 1280, height: 860 });
   await expect(bar(page)).toHaveCount(0);
   await expect(navRow(page, 'marks')).toBeVisible();
   await page.setViewportSize({ width: 412, height: 860 });
   await expect(bar(page)).toBeVisible();
-  await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText(['밑줄']);
+  await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText(['밑줄·메모']);
 });

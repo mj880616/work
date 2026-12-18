@@ -14,7 +14,8 @@ import {iconNode} from './tree-icons.js';
 import {waitEl, waitInlineEl, emptyEl} from './wait-state.js';
 import {renderFilterChips} from './filter-chips.js';
 import {placeAnchored, clearAnchored, followAnchor} from './anchored-popup.js';
-import {requestBasketNote, requestNoteDocOpen, requestTaskOpen} from './basket-note-tasks.js';
+import {LIFE_VIEWS, lifeFolderMap} from './life-folders.mjs';
+import {requestBasketNote, requestNoteDocOpen, requestTaskOpen, requestLifeOpen} from './basket-note-tasks.js';
 import {requestLibraryDocument, requestLibrarySelection} from './basket-library-send.js';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {notify} from './small-notice.js';
@@ -293,9 +294,32 @@ function noteLocked(item) {
   if (!meta) { noteAsk.add(item.id); return true; }
   return lock.noteHidden({metadata: meta});
 }
+// LIFE-L2(요청 4634, 확정 6번 '찾기에는 생활 표시로 남아 누르면 생활 화면'): 생활이 관리하는 폴더(옷장) 안 노트인지. 폴더 표는 노트 결과가 처음 그려질 때 한 번 읽고,
+// 그런 폴더가 하나도 없는 사람은 더 읽지 않는다. 노트의 폴더는 위 noteMeta를 같이 쓴다.
+let lifeMap = null, lifeRun = null;
+function noteLife(item) {
+  if (item.source !== 'note' || item.kind !== 'note') return null;
+  if (!lifeMap) { void loadLife(); return null; }
+  if (!lifeMap.size) return null;
+  const meta = noteMeta.get(item.id);
+  if (!meta) { noteAsk.add(item.id); return null; }
+  return lifeMap.get(meta.folder_id) || null;
+}
+function loadLife() {
+  return lifeRun ||= (async () => {
+    const mine = noteSeq;
+    try {
+      const {readNoteFolders} = await import('./note-folders-data.js');
+      const got = await readNoteFolders(window.KPTURuntime);
+      if (mine !== noteSeq) return;
+      lifeMap = got.ready ? lifeFolderMap(got.folders) : new Map();
+      if (lifeMap.size && state.groups) paintAll();
+    } catch { lifeMap = new Map(); } finally { lifeRun = null; }
+  })();
+}
 window.addEventListener('kptu:feature-lock-changed', () => { if (state.groups) paintAll(); });
-window.addEventListener('kptu:basket-notes-restored', () => { noteMeta.clear(); noteSeq++; });
-window.addEventListener('kptu:session-changed', () => { resetFolders(); noteMeta.clear(); noteSeq++; });
+window.addEventListener('kptu:basket-notes-restored', () => { noteMeta.clear(); noteSeq++; lifeMap = null; });
+window.addEventListener('kptu:session-changed', () => { resetFolders(); noteMeta.clear(); noteSeq++; lifeMap = null; });
 function rowNode(item, key, where) {
   const row = el('div', 'gs-row'); row.setAttribute('role', 'option'); row.id = `gsOpt-${where}-${++optionSeq}`;
   const k = `${item.source}:${item.id}`; row.dataset.gsKey = k; rowsByKey.set(k, item);
@@ -305,6 +329,7 @@ function rowNode(item, key, where) {
   if (noteLocked(item)) { row.dataset.gsLocked = ''; row.dataset.lockHere = 'notes'; head.append(el('span', 'gs-row-title', '잠김'), el('span', 'lk-open', '풀기')); main.append(head); row.append(main); return row; }
   head.append(marked(item.title, state.words, 'gs-row-title'));
   if (item.state && STATE_LABEL[item.state]) head.append(el('span', `gs-state gs-state-${item.state}`, STATE_LABEL[item.state]));
+  if (noteLife(item)) head.append(el('span', 'row-tail gs-row-folder', '생활'));
   if (item.source === 'document') { const f = docFolder.get(item.id); if (f) { const tail = el('span', 'row-tail gs-row-folder'); tail.append(iconNode('folder', {className: 'gs-folder-ico'}), ` ${f}`); head.append(tail); } else if (f === undefined) folderAsk.add(item.id); }
   main.append(head);
   const meta = [dateLabel(item), placeLabel(item)].filter(Boolean).join(' · ');
@@ -344,7 +369,10 @@ function activate(option) {
 
 // ---------- 원본 열기(source 기준, 각 화면의 기존 여는 함수) ----------
 let opening = 0;
-function openItem(item) { return openView(openTarget(item)); }
+function openItem(item) {
+  const life = noteLife(item);
+  return openView(life ? {view: LIFE_VIEWS[life], life: item.id} : openTarget(item));
+}
 async function openView(target) {
   if (!target) return;
   const mine = ++opening, find = {words: [...state.words], also: [...state.also]}; // 창을 닫기 전에 찾은 낱말을 받아 둔다
@@ -356,7 +384,8 @@ async function openView(target) {
     if (mine !== opening) return;
     // NAV-원문열기나머지(S56-14): 다른 화면으로 가는 길은 모두 라우터 openFrom 한 길 — 그 화면이 처음 여는 상세(겹·창)가 같은 기록 칸을 써서
     // 뒤로가기 한 번이면 검색을 연 화면 그 자리로 돌아온다.
-    if (target.view === 'basket') {
+    if (target.life) { requestLifeOpen(target.life); await r.openFrom(target.view); }
+    else if (target.view === 'basket') {
       if (target.note === 'doc') requestNoteDocOpen(target.id); else requestBasketNote(target.id);
       await r.openFrom('basket');
     } else if (target.view === 'library') { requestLibraryDocument(target.id); await r.openFrom('library'); }

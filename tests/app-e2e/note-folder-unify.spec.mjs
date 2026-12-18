@@ -9,6 +9,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { start as startFiles, openFiles } from './helpers/files-server.mjs';
+import { noteViewOpen } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -48,7 +49,7 @@ async function notesServer(page, width) {
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 4');
   return { errors, prefs };
 }
-const view = (page, name) => page.locator(`.nv-switch [data-note-view="${name}"]`).click();
+const view = (page, name) => noteViewOpen(page, name); // MENU125b
 
 // 폴더 줄 하나의 계산된 모양: 줄 단추 높이·이름 글자 크기·폴더 그림 폭·이름과 개수 사이(개수는 이름 바로 뒤)·상자 안인지.
 const look = row => row.evaluate(el => {

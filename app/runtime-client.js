@@ -199,7 +199,7 @@
   function checkRequestSession(expectedSessionEpoch){
     if(expectedSessionEpoch!=null&&expectedSessionEpoch!==sessionEpoch)throw new RuntimeError('로그인 상태가 바뀌어 요청을 중단했습니다.',{code:'session_changed',retryable:false});
   }
-  async function apiRequest(path,{method='GET',body=null,prefer='',auth=true,headers={},timeoutMs=config.timeoutMs,refreshSession=true,expectedSessionEpoch=null,keepalive=false}={}){
+  async function apiRequest(path,{method='GET',body=null,prefer='',auth=true,headers={},timeoutMs=config.timeoutMs,refreshSession=true,expectedSessionEpoch=null,keepalive=false,readOnly=false}={}){
     checkRequestSession(expectedSessionEpoch);
     if(auth&&refreshSession){
       let ensured;
@@ -259,7 +259,8 @@
     }
     // Publish only successful write metadata, never source text or response content.
     // Subscribers cannot change the original save result. Ignore stale-account writes.
-    if(auth&&requestEpoch===sessionEpoch&&['POST','PUT','PATCH','DELETE'].includes(method.toUpperCase())&&data?.ok!==false&&!data?.error&&!(prefer.includes('return=representation')&&Array.isArray(data)&&!data.length)){
+    // readOnly: POST로 보내지만 읽기만 하는 함수(휴지통 목록 app_trash_list)는 저장으로 알리지 않는다.
+    if(auth&&!readOnly&&requestEpoch===sessionEpoch&&['POST','PUT','PATCH','DELETE'].includes(method.toUpperCase())&&data?.ok!==false&&!data?.error&&!(prefer.includes('return=representation')&&Array.isArray(data)&&!data.length)){
       const rows=body instanceof FormData?[]:(Array.isArray(body)?body:[body]);
       const fields=[...new Set(rows.flatMap(row=>row&&typeof row==='object'?Object.keys(row):[]))];
       const linked=(body instanceof FormData&&!!body.get('project_id'))||!!data?.document?.project_id||rows.some(row=>row?.project_id||row?.links?.some(link=>link.project_id))||data?.links?.some?.(link=>link.project_id);

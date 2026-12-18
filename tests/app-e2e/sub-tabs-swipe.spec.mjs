@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { openReadPlace } from './helpers/shell-navigation.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 
 // V89-SW1 P1(결정 장부): 폰 하위 탭 줄은 좌우로 밀어 옆 탭으로 간다(공용 tab-swipe.js). 손짓은 실제 터치(CDP Input.dispatchTouchEvent)로 넣는다. 가짜 서버·합성 자료만 쓴다.
 // RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기](읽을 거리·추천·저장한 글·아스날)는 하위 탭·[글|밑줄|메모]·
 // [저장한 글] 칩 모두 밀어도 그대로(눌러서만 옮김). 켜고 끄는 판정은 menu-model.mjs의 tabSwipe 한 곳. [파일] 하위 탭 밀기와 줄 밀기는 그대로.
 test.use({ hasTouch: true });
 
-const PANEL = { files: '#filesView', library: '#libraryView', outside: '#outsideView', recs: '#recsView', reading: '#readingView', arsenal: '#arsenalView' };
+const PANEL = { photos: '#photosView', files: '#filesView', library: '#libraryView', outside: '#outsideView', recs: '#recsView', reading: '#readingView', arsenal: '#arsenalView' };
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 
 async function swipe(page, view, dx, { at = null } = {}) {
@@ -38,7 +39,7 @@ test('P1 [읽기] 폰 412(RSW1·RTB2): 추천·저장한 글·아스날 어디�
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=recs');
   await expect(page.locator('[data-menu-sub-tabs]')).toHaveCount(0);
-  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(4);
+  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(NOTE_CELLS.length);
   for (const v of ['recs', 'reading', 'arsenal']) {
     if (v !== 'recs') { await openReadPlace(page, v); await expect.poll(() => view(page)).toBe(v); }
     const before = await url(page);
@@ -92,13 +93,17 @@ test('P1 하위 탭 밀기: 가로 스크롤 칸·입력 칸·글 쓰는 칸·�
   await expect.poll(() => view(page)).toBe('files');
 });
 
-test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 드라이브, 맨 끝·맨 앞에서 그대로(FILETAB: [업무 자료 | 드라이브]), 뒤로가기', async ({ page }) => {
+test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 드라이브, 맨 끝·맨 앞에서 그대로(FILETAB·MENU125: [업무 자료 | 드라이브 | 사진]), 뒤로가기', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=library');
   await swipe(page, 'library', -140);
   await expect.poll(() => view(page)).toBe('files');
-  await swipe(page, 'files', -140); // 맨 끝(드라이브)
-  await expectStays(page, 'files');
+  await swipe(page, 'files', -140); // MENU125: 다음은 [사진]
+  await expect.poll(() => view(page)).toBe('photos');
+  await swipe(page, 'photos', -140); // 맨 끝(사진)
+  await expectStays(page, 'photos');
+  await page.goBack();
+  await expect.poll(() => view(page)).toBe('files');
   await page.goBack();
   await expect.poll(() => view(page)).toBe('library');
   await page.goForward();

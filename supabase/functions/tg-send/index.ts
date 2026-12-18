@@ -4,6 +4,7 @@
 // 셋 중 하나라도 없으면 찾기·보내기·연결은 TG_NOT_READY로 닫힌다(상태 보기만 됨).
 import { createTgSendHandler } from "./handler.ts";
 import { connectGramjs } from "./telegram.ts";
+import { FCM_SECRET_NAME } from "../_shared/fcm-send.ts";
 import { withWebCors } from "../_shared/web-cors.ts";
 
 const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
@@ -16,6 +17,7 @@ Deno.serve(withWebCors(createTgSendHandler({
     apiId: Deno.env.get("TG_API_ID") || "",
     apiHash: Deno.env.get("TG_API_HASH") || "",
     sessionKey: Deno.env.get("TG_SEND_SESSION_KEY") || "",
+    fcm: Deno.env.get(FCM_SECRET_NAME) || "", // 폰 알림(phone-push와 같은 비밀값)
   },
   connect: connectGramjs,
   waitUntil: (p) => {

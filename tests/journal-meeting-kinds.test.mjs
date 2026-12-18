@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // JOURNAL-회의종류표시: 회의 종류 키 맞추기·거르기·목록 바꾸기·내 프로필 칸 읽기/쓰기. Fake names only.
 const mod = import('../app/journal-meeting-kinds.js');
-import {OPERATOR_LIST, OPERATOR_ENTRIES, OLD_FIXED} from './fixtures/operator-meeting-words.mjs';
+import {OPERATOR_LIST, OPERATOR_ENTRIES, OLD_FIXED, NARROWED_LIST} from './fixtures/operator-meeting-words.mjs';
 const weekly = import('../app/journal-weekly.js');
 
 test('종류 키: series_name(없으면 title)에서 띄어쓰기를 빼고 소문자로 — app/team.js meetingNameKey와 같은 규칙', async () => {
@@ -67,6 +67,21 @@ test('운영자 결과 불변: 적용 뒤 운영자 목록으로 거른 결과 =
   for (const series_name of names) for (const title of ['', '노조 상집 44차', '가상 교섭']) {
     const meeting = {series_name, title};
     assert.equal(m.reportsMeeting(meeting, after), old(meeting), JSON.stringify(meeting));
+  }
+});
+
+// WEEKWORD-집행위좁히기(요청 #4731): '*집행위*' → '*본부집행위*' 뒤의 목록(migration 20261218200000 원문에서 읽음).
+test('본부집행위는 계속 빠지고 협의체 집행위원회는 보고된다', async () => {
+  const m = await mod, meeting = (series_name, title = '') => ({series_name, title});
+  assert.deepEqual(m.parseKinds([...NARROWED_LIST]), [...NARROWED_LIST], '좁힌 목록도 기존 CHECK 모양 그대로 읽힌다');
+  assert.equal(NARROWED_LIST.length, OPERATOR_LIST.length);
+  for (const name of ['가상협의회 집행위원회', '가상협의회 집행위 3차', '가상연대 집행 위원회']) {
+    assert.equal(m.reportsMeeting(meeting(name), OPERATOR_LIST), false, `좁히기 전: ${name}`);
+    assert.equal(m.reportsMeeting(meeting(name), NARROWED_LIST), true, name);
+    assert.equal(m.reportsMeeting(meeting(null, name), NARROWED_LIST), true, name);
+  }
+  for (const name of ['본부집행위', '본부 집행위 42차', '가상 본부 집행위원회', '궤도 집행국 회의', '가상 상집 45차', '가상 중집', '상무집행위원회', '중앙 집행 위원회']) {
+    assert.equal(m.reportsMeeting(meeting(name), NARROWED_LIST), false, name);
   }
 });
 
@@ -180,4 +195,20 @@ test('주간보고 초안 복사: 뺀 종류의 회의는 글에도 없다', asy
 test('주간 정리: 회의를 못 읽으면 지금처럼 못 읽음 표시(거르기와 무관)', async () => {
   const w = (await weekly).weeklySummary({...base, materials:{...sources, meetings:{status:'failed'}}, kinds:DEFAULT}).meetings;
   assert.deepEqual(w.failed, ['meetings']); assert.deepEqual(w.items, []);
+});
+test('요청 4726 늘 빼기 목록: 낱말·이름 항목 만들기, 어느 항목에 걸렸나, 하나씩 더하고 지우기', async () => {
+  const m = await import('../app/journal-meeting-kinds.js'), meet = name => ({series_name:name});
+  assert.equal(m.ruleEntry('word', ' 가상 집행위 '), '*가상집행위*');
+  assert.equal(m.ruleEntry('name', '가상 정례 모임'), '가상정례모임');
+  for (const bad of ['', '회', 'a*b', '가,나']) assert.equal(m.ruleEntry('word', bad), '');
+  const list = ['가상정례모임', '*집행위*'];
+  assert.equal(m.ruleOf(meet('가상 협의체 집행위원회'), list), '*집행위*');
+  assert.equal(m.ruleOf(meet('가상 정례 모임'), list), '가상정례모임');
+  assert.equal(m.ruleOf(meet('가상 간담회'), list), '');
+  // 까닭이 있는 회의 = 주간 보고에서 빠지는 회의(reportsMeeting)와 늘 같다.
+  for (const n of ['가상 협의체 집행위원회', '가상 정례 모임', '가상 간담회', '']) assert.equal(!!m.ruleOf(meet(n), list), !m.reportsMeeting(meet(n), list));
+  assert.deepEqual(m.withRuleEntry(list, '*집행위*', false), ['가상정례모임']);
+  assert.deepEqual(m.withRuleEntry(list, '*집행위*', true), list);
+  assert.equal(m.withRuleEntry(Array.from({length:100}, (_, i) => `k${i}`), '*새낱말*', true), null);
+  assert.equal(m.ruleText('*집행위*'), '집행위');
 });

@@ -267,25 +267,23 @@ test('library secondary action does not open its card, while card body opens the
   await expect(page).toHaveURL(/library-upload-failure-fixture\.html$/);
 });
 
-test('revoked Google Drive token starts reconnect through the canonical function entry and keeps the record',async({page})=>{
+test('a rejected move to trash brings the row back and never asks for a Drive reconnect',async({page})=>{
+  // TRASH-자료실자료 ③: [휴지통으로]는 서버 표시만 바꾸고 Drive를 부르지 않는다(Drive 다시 연결 길은 위 'drive auth failure…' 올리기 시험이 지킨다).
   await page.goto(`${appOrigin}/tests/app-e2e/library-upload-failure-fixture.html`);
-  await page.evaluate(()=>{window.__documentActionError='Token has been expired or revoked.'});
+  await page.evaluate(()=>{
+    window.__documentActionError='모의 거절';window.__trashSends=[];
+    const api=window.KPTURuntime.api;window.KPTURuntime.api=async(path,opts={})=>{if(path==='/functions/v1/document-actions')window.__trashSends.push(opts.body);return api(path,opts)};
+  });
   const dialogs=[];
   page.on('dialog',async dialog=>{dialogs.push(dialog.message());await dialog.accept()});
   await revealLibraryRow(page,'doc-1');await openRowMenuOn(page.locator('[data-lu-document="doc-1"]').first(),'[data-lu-menu]');
   await page.locator('[data-lu-delete="doc-1"]').click();
-  // LIB-바로지우기: 묻지 않고 줄이 빠지고 '지웠어요 · 되돌리기'. 창을 숨기면(자료실을 떠나는 것과 같은 길) 기다리지 않고 보낸다.
-  await expect(page.locator('[data-lu-document="doc-1"]')).toHaveCount(0);
-  expect(dialogs).toEqual([]);
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden});
-  // 서버가 Drive 만료로 거절 → 줄을 되살리고 작은 알림, 그다음 Drive 다시 연결을 한 번 묻는다(같은 공용 입구).
-  // 다시 연결은 공용 작은 확인창으로 묻는다(브라우저 기본 창은 끝까지 없음).
-  expect(await answerAsk(page,true)).toContain('Google Drive 연결이 만료됐습니다');
-  expect(dialogs).toEqual([]);
-  await expect.poll(()=>page.evaluate(()=>window.__driveReconnectCalls.at(-1))).toEqual({action:'drive-start'});
-  await expect(page).toHaveURL(/#drive-auth$/);
+  await expect.poll(()=>page.evaluate(()=>window.__trashSends)).toEqual([{action:'delete-many',document_ids:['doc-1']}]);
+  await expect(page.getByText('저장하지 못했어요')).toBeVisible();
   await expect(page.locator('[data-lu-document="doc-1"]')).toBeVisible();
-  await expect(page.locator('#kptuNotice.error .kptu-notice-text')).toHaveText('삭제하지 못해 목록에 되살렸어요.');
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  expect(dialogs).toEqual([]);
+  expect(await page.evaluate(()=>window.__driveReconnectCalls)).toEqual([]);
 });
 
 

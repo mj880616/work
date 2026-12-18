@@ -3,9 +3,10 @@ import { routeMemos } from './helpers/memo-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { readRows } from './helpers/read-switch.mjs';
 import { openParts } from './helpers/now-detail-parts.mjs';
+import { NOTE_CELLS } from './helpers/note-view.mjs';
 // S48-27 OUTSIDE-글상세·관심환류 ③④(docs/design/outside-statements.md 12절, 요청함 11/01 23:12, 명진 결정 23:14·23:16):
 // 메뉴 'News' 하나(S51-17 P5 이름 바꿈) + 탭 [전체] [사회운동] [언론] [보관](S51-8, 마지막 탭 서버 기억 news_tab), 글 줄 전체 누름 → 상세
 // (꼬리 줄·요약·시사점(주요 문장·나와의 연관 접기)·원문 전체·함께 볼 것(접기) + [☆ 별표] [메모] [관심 없음] … [원래 사이트 ↗], S51-14 P4c; S67-09 [보관] 단추는 별표로 합침),
@@ -111,7 +112,7 @@ async function openNow(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
+  } else await clickView(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
 }
 const root = page => page.locator('#outsideRoot');
@@ -128,7 +129,7 @@ for (const width of [412, 884, 1280]) {
     await expect(page.locator('.nav-btn[data-view="news"], #mobileMenu [data-view="news"]')).toHaveCount(0);
     // RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄은 없고 [읽기] 아래 막대(read-bottom-bar.spec.mjs).
     await expect(root(page).getByRole('tab')).toHaveCount(0);
-    await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
+    await expect(readRows(page)).toHaveText(NOTE_CELLS); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (width > 760) await expect(detail(page).locator('.nd-title')).toHaveText('[성명] 가상 철도 민영화 반대'); // [전체]에서 맨 위 글을 한 번 연 뒤 탭을 옮긴다
     await pickNowGroup(page, 'movement');
@@ -409,9 +410,11 @@ for (const query of ['?view=news', '?view=outside', '?view=now']) {
     await nowServer(page);
     await expect(page.locator('#outsideView')).toBeVisible({ timeout: 20000 });
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
-    // NAV-파일·읽기합침: 칸 머리 [읽기]가 이 화면(page), 하위 줄 [읽을 거리]는 [일정]의 [달력]처럼 같은 화면 줄(true).
-    await expect(page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true })).toHaveAttribute('aria-current', 'true');
+    // MENU125: 칸 머리 [노트]는 노트 화면이라 묶음 머리로 켜지기만 하고(active), 이 화면의 현재 쪽 표시(page)는 그 아래 [읽을 거리] 줄 하나다.
+    const head = page.locator('#appView>.app-nav .nav-btn[data-menu-id="note"]');
+    await expect(head).toHaveClass(/active/);
+    await expect(head).not.toHaveAttribute('aria-current', /.+/);
+    await expect(page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (query === '?view=now') await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('news');
     expect(errors).toEqual([]);

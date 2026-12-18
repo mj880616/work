@@ -1,7 +1,7 @@
 import {waitHtml, waitInlineHtml, emptyHtml, failHtml} from './wait-state.js';
 import {HEAD_MARK_HTML} from './head-mark.mjs'; // S67-64 UI-윗줄한줄: 폰 윗줄 맨 앞 WORK ON 아이콘(공용 글자)
 // JOURNAL-일지 2단계(업무일지): the [일지] side of the schedule tab (?view=journal). This module is the only renderer of
-// #journalRoot: the week's day-number row (Monday to Sunday, ‹ › moves a week, a green dot on days with a line — J4 ①)
+// #journalRoot: the week's day-number row (Monday to Sunday, ‹ › moves a week)
 // → the chosen day: "오늘 한 줄" on top, then that day's materials (일정·끝낸 할 일·조직 소식·회의·행사 결과 — JOURNAL-일지카드정리,
 // then 프로젝트 소식·할 일 예정·자료실 새 자료·공유 페이지 — JOURNAL-주간보고허브),
 // gathered on screen and never stored. [주간 정리]'s [복사] (beside [주간보고 한글 파일 만들기], journal-hwpx.js) copies the week as
@@ -52,18 +52,21 @@ import {requestBasketNoteFrom, requestNoteDocFrom, requestTaskOpen, takeBasketRe
 import {flashRecord, orgRecordSelector} from './record-flash.js';
 import {scopeKey, hasLines, keepLines} from './work-scope-model.mjs';
 import {requestLibraryDocument} from './basket-library-send.js';
-import {readKinds, changeKind} from './journal-meeting-kinds.js';
+import {readKinds, changeKind, changeRule} from './journal-meeting-kinds.js';
 import {mountHomeSummary} from './home-summary.js';
 import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
 import {forgetLine} from './home-forget-line.js';
 import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '습관' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
 import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보기(요청 4214): [하루] 맨 아래 '다시 볼 밑줄' 한 줄(home-resurface.js가 유일한 renderer)
 import {applyHomeCells} from './home-cells.mjs'; // HOME-줄마다두칸(요청 3949): 폴드 펼침 [하루] 칸을 줄마다 두 칸씩 짝짓는 자리 계산 한 곳
+import {createTodaySheet} from './home-today-sheet.js'; // HOME-오늘한장 TODAY-1: 일정 칸 아래 습관·기억할 것·못 한 것·요일 줄·잊지 말기 입구(줄 틀만, 그리는 때는 renderSchedule)
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
+import {urgentLine, readUrgentPromises} from './home-urgent-model.mjs'; // HOME-급한것(요청 4510): 홈 맨 위 '급한 것' 한 줄 계산은 이 모델 하나
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
 import {myFeaturesOrNull} from './my-features.js';
 import {notify} from './small-notice.js';
+import {lastWeekOf, homeLineDay as reviewLineDay} from './my-review-model.mjs'; // MY-주간월간정리 1단계: [하루] '지난주 돌아보기' 한 줄(일·월요일만)
 import {sendEvents, sendDone} from './home-day-picks-model.mjs';
 import {RECORD_ONE_FROM} from './record-window-model.mjs'; // ORG/BIZ-기록하나로: 전환 주부터 보고 표 = 창 부품(옛 주는 옛 화면 그대로)
 import {keepMenus} from './anchored-menu.js';
@@ -112,7 +115,7 @@ const length = text => [...String(text ?? '')].length;
 //   주간 쪽 내용·확정 막대·동작은 그대로이고, 그 위 큰 탭 줄은 org-biz-tabs.js가 그린다(머리 아이콘·찾기는 폰 머리줄과 겹쳐 주간 쪽에서 뺀다, journal.css).
 root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-day-title" data-journal-title aria-live="polite"></b><div class="journal-week-nav"><button type="button" class="icon-btn" data-journal-prev aria-label="이전 주">‹</button><div class="journal-days" data-journal-days role="group" aria-label="이번 주 날짜"></div><button type="button" class="icon-btn" data-journal-next aria-label="다음 주">›</button><button type="button" class="secondary" data-journal-today>이번 주</button></div><button type="button" class="journal-find" data-journal-find aria-label="전체 검색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg></button></div>
 <p class="journal-status" data-journal-status role="status" aria-live="polite"></p>
-<div class="journal-repeat" data-journal-repeat hidden></div>
+<div class="journal-urgent" data-journal-urgent hidden></div>
 <section class="journal-day" data-journal-day>
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
@@ -129,14 +132,21 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-materials" data-journal-materials></div>
 </div>
 <div class="journal-resurface" data-journal-resurface hidden></div>
-<div class="journal-forget-end-slot" data-journal-forget-end></div>
 </section>
 <section class="journal-weekly" data-journal-weekly-root aria-labelledby="journalWeeklyTitle" hidden><h3 id="journalWeeklyTitle" class="a11y-only" tabindex="-1" data-journal-weekly-title></h3><div class="journal-weekly-body" data-journal-weekly></div></section>`;
 const $ = selector => root.querySelector(selector);
 // HOME-업무일지홈: 잊지 말기 숫자(메뉴 '홈' 표시)·그날 첫 찾기(home-summary.js). 화면에 그리는 것은 없다.
 const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || root, rt});
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 6절 가안): 고른 날의 '습관' 한 줄. 칸 끄기('repeat')면 그리지도 읽지도 않는다.
-const repeatLine = mountHomeRepeat({host:$('[data-journal-repeat]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
+// HOME-오늘한장 TODAY-1(사용자 결정 8): 습관 줄은 '오늘 한 장' 칸 2번 자리(일정 바로 아래). 줄의 자리(요소)는 여기서 한 번 만들고 칸이 붙인다.
+const repeatHost = document.createElement('div'); repeatHost.className = 'journal-repeat'; repeatHost.dataset.journalRepeat = ''; repeatHost.hidden = true;
+const reviewSlot = document.createElement('div'); reviewSlot.className = 'journal-review-slot'; reviewSlot.dataset.journalReview = ''; reviewSlot.hidden = true;
+const forgetSlot = document.createElement('div'); forgetSlot.className = 'journal-forget-end-slot'; forgetSlot.dataset.journalForgetEnd = '';
+// 기억할 것 값이 온 때: 칸이 그 값을 기다리던 중이면 그때 한 번 그린다(이미 그린 뒤면 부품이 그 줄의 값만 채운다).
+let sheetOn = false, remindLate = false, remindTimer = 0;
+const sheet = createTodaySheet({rt, isOff:id => homeCardOff(id), onHide:id => hideHomeCard(id), repeatHost, reviewSlot, forgetSlot,
+  onRemind:() => { if (sheetOn && $('[data-journal-schedule] [data-journal-sheet-wait]')) renderSchedule(currentCard()); }});
+const repeatLine = mountHomeRepeat({host:repeatHost, rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
 window.addEventListener(HOME_OFF_EVENT, () => repeatLine.render(selected, {hidden:mode === 'week'}));
 // READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md): 오늘이면 매일 '다시 볼 밑줄' 한 줄. 칸 끄기('resurface')면 그리지도 읽지도 않는다.
 const resurfaceLine = mountHomeResurface({host:$('[data-journal-resurface]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('resurface')});
@@ -319,7 +329,7 @@ function renderWeek() {
     if (day === today) { button.setAttribute('aria-current', 'date'); button.classList.add('ds-today'); }
     button.setAttribute('aria-pressed', String(day === selected)); button.classList.toggle('ds-day-sel', day === selected);
     button.setAttribute('aria-label', `${longDay(day)}${line ? ', 한 줄 있음' : ''}`);
-    button.innerHTML = `<span class="journal-weekday" aria-hidden="true">${WEEKDAYS[weekday]}</span><span class="journal-num ds-day-num${day === today ? ' ds-today-num' : ''}" aria-hidden="true">${seoulParts(day).day}</span>${line ? '<span class="journal-dot" data-journal-dot aria-hidden="true"></span>' : ''}`;
+    button.innerHTML = `<span class="journal-weekday" aria-hidden="true">${WEEKDAYS[weekday]}</span><span class="journal-num ds-day-num${day === today ? ' ds-today-num' : ''}" aria-hidden="true">${seoulParts(day).day}</span>`;
     return button;
   }));
 }
@@ -464,9 +474,6 @@ function renderTasksNow(card) {
   const box = document.createElement('section');
   box.className = 'journal-group journal-task-col'; box.dataset.journalGroup = 'todo';
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
-  // STAB-main간헐(S73-135): 칸은 잊지 말기 숫자를 기다리지 않는다. 칸 맨 아래 '잊지 말기 n ›' 줄은 폰 틀에서는 하단 탭 위 고정 띠(position:fixed),
-  // PC 틀에서는 보이지 않아(journal.css) 칸 높이에 들지 않는다. 전에는 숫자를 받을 때까지 칸 전체가 2줄 기다림 모양이었다가 목록으로 바뀌며
-  // 아래 '오늘 한 일'·홈 맨 아래 입구를 밀었다. 숫자는 받은 뒤 줄만 붙인다(아래 HOME_ASKS_EVENT — 고정 띠라 아무 줄도 밀지 않음).
   const waiting = part.loading;
   // HOME-기한지남펼침: 머리 숫자는 그날 할 일만 센다(기한 지난 것 수는 그 목록 자기 머리 줄에).
   const count = waiting ? '' : String((part.todo || []).length);
@@ -477,17 +484,8 @@ function renderTasksNow(card) {
     const items = part.todo || [];
     if (items.length) { const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...items.map(item => taskRow(item, {pending:true}))); box.append(ul); }
     else if (!part.failed) { const note = dayRangeNote('todo', selected, range); box.insertAdjacentHTML('beforeend', emptyHtml(note || '없음')); }
-    // 기한 지난 것(HOME-기한지남펼침): 접지 않는다 — 작은 머리 줄 '기한 지난 것 N' + 그 아래 줄들.
-    if (part.overdue?.length) {
-      const late = document.createElement('div');
-      late.className = 'journal-overdue'; late.dataset.journalOverdue = '';
-      late.setAttribute('role', 'group'); late.setAttribute('aria-labelledby', 'journalOverdueHead');
-      const lateHead = document.createElement('p'); lateHead.className = 'journal-overdue-head'; lateHead.id = 'journalOverdueHead'; lateHead.dataset.journalOverdueHead = '';
-      lateHead.textContent = `기한 지난 것 ${part.overdue.length}`;
-      const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...part.overdue.map(item => taskRow(item, {pending:true})));
-      late.append(lateHead, ul); box.append(late);
-    }
-    const forget = homeAsksKnown() ? forgetLine(homeAsks()) : null; if (forget) box.append(forget);
+    // HOME-오늘한장 TODAY-1(사용자 결정 2·4): 기한 지난 할 일은 이 칸이 아니라 '오늘 한 장'의 '못 한 것' 줄(오늘을 볼 때)로 옮겼다(같은 것을 두 군데 그리지 않음).
+    // '잊지 말기 n' 줄도 '오늘 한 장' 끝 입구 하나뿐이다(폰 하단바 위 띠 없음 — 사용자 결정 7).
   }
   const after = document.createElement('div');
   partNotes(after, {...part, key:'tasks', label:'할 일', items:[...(part.todo || []), ...(part.done || [])]});
@@ -538,15 +536,25 @@ function renderScheduleBody(card) {
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 일정' : '그날 일정'}</h4><small class="journal-head-count" data-journal-events-count>${part.loading ? '' : part.items.length}</small></span><button type="button" class="journal-schedule-cal" data-journal-calendar aria-label="이 날 달력 보기">달력 ›</button>`;
   body.append(head);
-  host.replaceChildren(body);
+  // HOME-오늘한장: '오늘 한 장'(sheet.el, 습관 줄이 들어 있다)은 떼었다 붙이지 않는다 — 떼면 넘친 습관 칩 줄의 옆 밀림이 0으로 돌아가
+  // 열린 습관 입력 칸이 누른 이름에서 떨어진다(1280 끝 칩). 그 앞 내용만 새로 그린다.
+  for (const kid of [...host.children]) if (kid !== sheet.el) kid.remove();
+  host.prepend(body);
   bindScheduleMenu(host);
-  if (part.loading) { body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); return; }
+  // HOME-오늘한장 TODAY-1(설계 3-4): 오늘을 볼 때 이 칸은 일정·할 일·기억할 것 값이 다 온 뒤 한 번 그린다(줄 수가 그 뒤에 바뀌지 않게).
+  // 기억할 것만 1.5초 넘게 늦으면 그 줄을 '…'로 그리고 값만 나중에 채운다(home-today-sheet.js). 그 전까지는 칸 전체가 기다림 모양 하나.
+  const today = selected === todayKey(), tasksWait = today && card.tasks.loading;
+  const remindWait = today && !part.loading && !tasksWait && !sheet.remindReady() && !remindLate;
+  if (remindWait && !remindTimer) remindTimer = setTimeout(() => { remindTimer = 0; remindLate = true; if ($('[data-journal-schedule] [data-journal-sheet-wait]')) renderSchedule(currentCard()); }, 1500);
+  if (part.loading || tasksWait || remindWait) { sheet.el.remove(); body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); body.lastElementChild?.setAttribute('data-journal-sheet-wait', ''); return; }
   if (part.items.length) { const ul = document.createElement('ul'); ul.className = 'journal-events'; ul.append(...part.items.map(eventRow)); body.append(ul); }
   else if (!part.failed) body.insertAdjacentHTML('beforeend', emptyHtml('없음', {attrs: 'data-journal-events-empty'}));
   partNotes(body, part);
   // S49-12: 앞으로 다가오는 큰 일(D-n)은 그날 일정이 아니므로 일정 목록·'없음' 아래에 '다가오는 일' 작은 이름표와 따로 둔다.
   const dday = ddayLine();
-  if (dday) host.append(dday);
+  if (dday) host.insertBefore(dday, sheet.el.parentNode === host ? sheet.el : null);
+  const sheetEl = sheet.paint({today, missed:today && !card.tasks.failed ? (card.tasks.overdue || []) : today ? [] : null, taskRow});
+  if (host.lastElementChild !== sheetEl) host.append(sheetEl);
 }
 // HOME-업무일지홈: 옛 홈 '주요 일정' D-day 칩(사업영역 주요 일정, 오늘부터 3개)은 오늘을 볼 때 그날 일정 칸 맨 위 한 줄. 3일 안은 진한 테두리.
 // 달력에 이어진 것은 그 일정 수정 창(event-open.js), 아니면 그 사업영역 창. 못 읽거나 없으면 줄 없음.
@@ -567,6 +575,58 @@ window.addEventListener('kptu:calendar-changed', () => {
   if (!$('[data-journal-schedule]')) return;
   for (const key of ['events', 'upcoming', 'milestones']) if (materials[key]?.status === 'ok') void loadGroup(key, undefined, undefined, true);
 });
+// HOME-급한것(요청 4510·4696, 고른 안 docs/design/approved/home-urgent.md): 홈(오늘) 맨 위 한 줄 `지남 n · 오늘 마감 n · 약속 지남 n ▾`. 급한 것이 없으면 줄 자체를 그리지 않는다. 일정은 아래 '오늘 일정' 카드에만.
+// 누르면 그 자리에서 항목이 펼쳐지고, 항목 줄은 아래 할 일 칸과 같은 줄(○ 끝냄·글 = 열기·⋯ 메뉴, taskRow)이다. 새 카드 없음.
+// 처음 그리기: 할 일·원장 약속을 다 받을 때까지는 같은 높이의 빈 줄만 두고, 다 받은 뒤 한 번에 그린다(숫자가 0→2로 바뀌는 깜박임 없음).
+// 할 일을 못 받았으면 '급한 것 없음'이라고 말하지 않고 확인 못 함 한 줄. 약속을 못 받으면 그 칸만 뺀다. 펼친 약속은 한 줄씩 보기만(열기·고치기 없음).
+// 펼침 여부는 이 화면 메모리(urgentOpen) — 항목을 열었다 뒤로 오면 그대로. (서버 저장은 view_prefs 칸 추가 = DB 변경이라 이 PR 범위 밖.)
+let urgentOpen = false, urgentPromises = {key:'', status:'loading', count:0, at:0};
+function ensureUrgentPromises() {
+  const today = todayKey(), key = `${ownerScope(rt)}:${today}`;
+  if (urgentPromises.key === key && (urgentPromises.status === 'loading' || Date.now() - urgentPromises.at < 60000)) return;
+  // 같은 날 다시 읽을 때는 옛 숫자를 그대로 두고(깜박임 없음) 뒤에서 새로 읽는다.
+  urgentPromises = urgentPromises.key === key ? {...urgentPromises, at:Date.now()} : {key, status:'loading', count:0, at:Date.now()};
+  const workspaceId = rt.context.read()?.workspace?.id;
+  void readUrgentPromises({rt, workspaceId, today}).then(got => {
+    if (urgentPromises.key !== key) return;
+    const changed = got.status !== urgentPromises.status || got.count !== urgentPromises.count;
+    urgentPromises = {key, ...got, at:Date.now()};
+    if (changed && $('[data-journal-urgent]')) renderUrgent(currentCard());
+  });
+}
+function renderUrgent(card) {
+  const host = $('[data-journal-urgent]'); if (!host) return;
+  const show = mode === 'day' && selected === todayKey();
+  host.hidden = !show;
+  if (!show) return;
+  ensureUrgentPromises();
+  const line = urgentLine({tasks:card.tasks, promises:urgentPromises, today:todayKey()});
+  if (!line.ready) { host.setAttribute('aria-busy', 'true'); host.innerHTML = '<div class="journal-urgent-line is-wait" data-journal-urgent-wait aria-hidden="true"></div>'; return; }
+  host.removeAttribute('aria-busy');
+  const tasksFailed = !!card.tasks.failed;
+  if (line.empty && !tasksFailed) { host.hidden = true; host.replaceChildren(); return; } // 급한 것 없음: 줄 자체를 그리지 않는다
+  const wrap = document.createElement('div'); wrap.className = 'journal-urgent-box';
+  const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'journal-urgent-line'; toggle.dataset.journalUrgentToggle = '';
+  toggle.setAttribute('aria-controls', 'journalUrgentList');
+  const bits = [];
+  if (tasksFailed) bits.push('<span class="journal-urgent-part">급한 것을 확인하지 못했어요</span>');
+  else for (const part of line.parts) bits.push(`<span class="journal-urgent-part${part.late ? ' is-late' : ''}" data-journal-urgent-part="${part.key}">${esc(part.label)} ${esc(part.text)}</span>`);
+  toggle.innerHTML = `<span class="journal-urgent-parts">${bits.join('<span class="journal-urgent-dot" aria-hidden="true"> · </span>')}</span><span class="journal-urgent-caret" aria-hidden="true"></span>`;
+  const list = document.createElement('div'); list.id = 'journalUrgentList'; list.className = 'journal-urgent-list'; list.dataset.journalUrgentList = '';
+  const ul = document.createElement('ul'); ul.className = 'journal-items';
+  for (const item of line.items) {
+    if (item.key === 'promise' || item.key === 'promise-more') { const li = document.createElement('li'); li.className = 'journal-item journal-urgent-promise'; li.dataset.journalUrgentItem = item.key; li.innerHTML = `<div class="journal-item-body"><span class="journal-item-open">${esc(item.text)}</span></div>`; ul.append(li); continue; }
+    const li = taskRow({id:item.id, text:item.text, task:item.task, open:item.open}, {pending:true}); li.dataset.journalUrgentItem = item.key;
+    if (item.dayText && item.key === 'over') li.querySelector('.journal-item-body')?.insertAdjacentHTML('beforeend', `<small class="journal-urgent-late" data-journal-urgent-late>${esc(item.dayText)}</small>`);
+    ul.append(li);
+  }
+  list.append(ul);
+  setUrgentOpen(toggle, list, urgentOpen && line.items.length > 0);
+  toggle.disabled = line.items.length === 0;
+  wrap.append(toggle, list);
+  host.replaceChildren(wrap);
+}
+function setUrgentOpen(toggle, list, open) { toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); list.hidden = !open; toggle.classList.toggle('is-open', open); }
 function renderDay() {
   opens = new Map(); openSeq = 0;
   const card = currentCard();
@@ -574,6 +634,7 @@ function renderDay() {
   resurfaceLine.render(selected, {hidden:mode === 'week'});
   renderSchedule(card);
   renderTasks(card);
+  renderUrgent(card); // 항목 줄이 opens 열쇠를 받아야 하므로 위 칸들이 그려진 같은 차례 안에서
   const host = $('[data-journal-materials]');
   // ORG/BIZ-기록하나로 O-4 ②(JOURNAL-이번주보고표 결정 11/09): 전환 주(RECORD_ONE_FROM)부터는 [하루]에 ④ 주간보고 재료를 그리지 않는다
   // (보고는 [주간 정리]·담당조직 전체 표·사업 보고에서). 그 앞 주(옛 보고)는 예전 주간보고 재료 그대로.
@@ -584,7 +645,37 @@ function renderDay() {
   host.replaceChildren(...blocks);
   fitAll(host); // UI-줄입력늘어나기: 고쳐서 넣을 한 줄 칸은 글 전체가 보이게
   renderFill();
+  renderReviewLine();
 }
+// MY-주간월간정리 1단계(설계 docs/design/my-week-month.md 5절 B): 오늘이 일요일·월요일이고 오늘을 보고 있을 때만 [하루] 카드 맨 아래(잊지 말기 입구 바로 위) 가는 한 줄
+// '지난주 돌아보기 · 12월 1주 ›'. 날짜만으로 정하므로 서버를 기다리지 않고 처음부터 최종 모양(자리 밀림 없음). 끄기는 홈 칸 끄기(home_off 'review').
+// 누르면 지난주 노트를 맞추고(없으면 만들고, 주가 끝난 뒤 첫 열기에 굳힘) 노트 화면에서 연다.
+let reviewBusy = false;
+function renderReviewLine() {
+  const slot = reviewSlot; // HOME-오늘한장: '오늘 한 장' 칸 안 요일 줄 자리(칸이 붙인다)
+  const today = todayKey(), show = selected === today && reviewLineDay(today) && !homeCardOff('review');
+  const want = show ? lastWeekOf(today) : null, key = want ? want.from : '';
+  if (slot.dataset.week === key && slot.childElementCount === (want ? 1 : 0)) return;
+  slot.dataset.week = key;
+  slot.hidden = !want; // 빈 자리는 칸 사이 틈도 만들지 않게 아예 숨김(카드 맨 위 빈 띠 없음)
+  if (!want) { slot.replaceChildren(); return; }
+  const row = document.createElement('div'); row.className = 'journal-review-line'; row.dataset.homeReview = want.from;
+  row.innerHTML = `<button type="button" class="row-act journal-review-go" data-home-review-open aria-label="지난주 돌아보기 열기 — ${want.name}"><span class="journal-review-name">지난주 돌아보기</span><span class="journal-review-week">${want.name}</span><span class="journal-forget-go" aria-hidden="true">›</span></button><button type="button" class="icon-btn journal-review-off" data-home-off-hide="review" aria-label="'지난주 돌아보기' 줄 끄기">×</button>`;
+  row.querySelector('[data-home-review-open]').addEventListener('click', async event => {
+    const button = event.currentTarget; if (reviewBusy) return;
+    reviewBusy = true; button.disabled = true; button.setAttribute('aria-busy', 'true');
+    try {
+      const [{ensureWeekNote}, tasks, open] = await Promise.all([import('./my-review-data.js'), import('./basket-note-tasks.js'), import('./source-open.js')]);
+      const {note} = await ensureWeekNote(want.from, rt);
+      // 다른 화면에서 노트 열기의 공용 길: 머리 '‹ 홈', 뒤로가기 한 번 = 홈(UI-돌아가기머리줄).
+      tasks.requestNoteDocFrom(note.id, {view:'home', id:'review'}, rt); await open.openOnScreen('basket');
+    } catch (error) { notify(error?.message || '돌아보기를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+    finally { reviewBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
+  });
+  row.querySelector('[data-home-off-hide]').addEventListener('click', () => hideHomeCard('review'));
+  slot.replaceChildren(row);
+}
+window.addEventListener(HOME_OFF_EVENT, () => renderReviewLine());
 // HOME-하루채우기: 고른 날·그 주 일정(사진 정렬의 일정 시간)·②·③ 서버 결과를 세 칸에 넘긴다.
 // HOME-오늘사진빨리(2026-11-10): '오늘 사진' 자리·사진 읽기는 [하루]를 그릴 때 함께 시작한다(앱이 보이기를 기다리지 않음).
 // ②·③ 서버 부탁(syncDayPicks)만 첫 화면 받기와 겹치지 않게 앱이 보인 뒤에 시작한다.
@@ -700,6 +791,7 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   weekModel.titles = hwpx?.formTitles?.() ?? null; // ⑤-3b: 절 제목 = '내 양식' 글(아직 모르면 null — 읽히면 onBase 로 다시 그림)
   lastWeekModel = weekModel;
   weekModel.scheduleView = hwpx?.scheduleView?.(start) ?? null; // S52-31: 5. 주요 일정 줄 제자리 고치기(열린 줄·표 아래 한 줄)
+  weekModel.handEdit = W.handEditing?.('calendar', start) ?? ''; // 요청 4729: 직접 쓴 줄 [수정] 상자도 그 줄 자리에
   // S67-30: 5. 주요 일정 줄 [수정] 칸 열기·닫기·저장됨은 그 칸만 다시 그린다(위쪽 칸을 새로 끼우면 브라우저가 화면 자리를 다시 잡아 위로 튐).
   // S67-31: 1. 1) 임원 배정 요청 줄 [수정]·[+ 추가] 칸 열기·닫기·저장도 같은 방식으로 그 칸만(only 'ask').
   if (W.renderWeekly(host, weekModel, esc, orgUi, execUi, memoryUi, fileUi, {only}) === true) {
@@ -738,7 +830,10 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
 }
 function paintCalendarHand(host, weekModel, part = 'calendar') {
   const aiLead = part === 'calendar' && weekModel.calendar?.rows?.length ? [{text:'제목 다듬기', data:'journalScheduleAi', aria:`${weekModel.titles?.calendar ?? ''} 제목 다듬기`.trim(), disabled:!!weekModel.scheduleView?.aiBusy}] : [];
-  slotPaint(W.paintHandLines, host.querySelector(`[data-journal-hand-slot="${part}"]`), {part, model:weekModel, start, rt, onSaved:draftSaved(start), lead:aiLead});
+  const slot = host.querySelector(`[data-journal-hand-slot="${part}"]`), args = {part, model:weekModel, start, rt, onSaved:draftSaved(start), lead:aiLead};
+  // 5. 주요 일정은 [수정] 상자가 표의 그 줄 자리에 열리므로 표까지 한 번에 다시 그린다(달력 일정 줄 [수정]과 같은 길). 참고 메모는 그 자리만.
+  if (part === 'calendar') W.paintHandLines(slot, {...args, redraw:() => renderWeekly_({refreshBox:false, only:'calendar'})});
+  else slotPaint(W.paintHandLines, slot, args);
 }
 // 칸 하나를 그리는 모듈에 '그 칸만 다시 그리기'를 redraw로 넘긴다(같은 자리·같은 재료로 다시 부름).
 function slotPaint(paint, slot, args) { const go = () => paint(slot, {...args, redraw:go}); go(); }
@@ -946,8 +1041,8 @@ function paintWindow(host, model) {
   const workspaceId = rt.context.read()?.workspace?.id;
   if (!weekWin || weekWin.workspaceId !== workspaceId) {
     const openSource = ({org, record}, trigger) => void openOriginal({type:'org', org, record:record || null}, trigger);
-    weekWin = RW.view.createRecordWindow({rt, workspaceId, week:start, openSource, repaint:() => { if (oldMissing()) { redrawFlow(); return; } drawWindow(); redrawOrgText(); }, say:winSay(winMsg, winSlot)});
-    siteWin = RW.view.createRecordWindow({rt, workspaceId, week:start, section:'site', openSource, repaint:() => paintSites(), say:text => { siteMsg = {text, error:false}; status.textContent = text; }}); // 3. 2) 칸은 표가 아니라 상태 한 줄을 화면 맨 위 상태 줄로
+    weekWin = RW.view.createRecordWindow({rt, workspaceId, week:start, openSource, onDraft:orgTextSaved, repaint:() => { if (oldMissing()) { redrawFlow(); return; } drawWindow(); redrawOrgText(); }, say:winSay(winMsg, winSlot)});
+    siteWin = RW.view.createRecordWindow({rt, workspaceId, week:start, section:'site', openSource, onDraft:orgTextSaved, repaint:() => paintSites(), say:text => { siteMsg = {text, error:false}; status.textContent = text; }}); // 3. 2) 칸은 표가 아니라 상태 한 줄을 화면 맨 위 상태 줄로
   }
   syncWin(weekWin); syncWin(siteWin);
   if (oldMissing()) return false; // 옛 주인데 옛 표가 없으면(404) 예전처럼 그 주 임시저장 칸 줄
@@ -1002,7 +1097,7 @@ function paintBizWeekly(host) {
 // 둘 다 그 주를 다 읽었을 때만(일정 포함) 준다 — 아니면 null(한글 상자가 '읽는 중' 안내 후 만들지 않음).
 function fileWindow() {
   if (!isRecordWeek(start) || !RW || !weekWin || !siteWin || weekWin.week !== start || siteWin.week !== start || !weekWin.fileReady() || !siteWin.fileReady()) return null;
-  const lines = (c, id) => c.fileLines(id).map(RW.view.lineText);
+  const lines = (c, id) => c.fileLines(id).flatMap(RW.view.lineTexts);
   return {orgs:new Map(winOrgs.map(o => [o.id, lines(weekWin, o.id)])), sites:new Map(winOrgs.map(o => [o.id, lines(siteWin, o.id)])), snapshot:() => [...weekWin.snapshotRows(), ...siteWin.snapshotRows()]};
 }
 // BIZ-기록하나로 B-4 ①: 한글 파일 2. 1) = 이 화면 2. 1) 사업요약 창(지금 상황 + 담당)이 그 주에 그린 그대로. 상자가 아직 없으면 '읽는 중'.
@@ -1016,11 +1111,13 @@ function draftSaved(week) { return row => { if (week !== start) return; material
 // 주간 정리 전체를 새로 끼우지 않고(끼우면 쓰던 칸이 문서에서 잠깐 빠져 초점·커서·한글 조합이 끊기고 화면이 튐) 그 자리만 새 판으로 맞춘다(바뀐 칸만).
 // 표 줄이 쓰이는 곳(한글 파일·사진)은 materials.weekDraft 를 그때 읽고(bizDetailFile), 한글 파일 상자는 같은 판으로 맞춘다(sync).
 function detailSaved(week) { return row => { if (week !== start) return; materials.weekDraft = {status:'ok', items:{missing:false, row}}; paintDetailSlot(); hwpx?.sync(week, row); }; }
+// 조직 보고 [요약|원문]을 고른 뒤(요청 4728): 글은 창이 이미 다시 그렸으니 이 화면이 들고 있는 그 주 판과 한글 파일 상자만 맞춘다.
+function orgTextSaved(week, row) { if (week !== start) return; materials.weekDraft = {status:'ok', items:{missing:false, row}}; hwpx?.sync(week, row); }
 function paintDetailSlot(host = $('[data-journal-weekly]'), weekModel = null) {
   const slot = host?.querySelector('[data-journal-weekly-detail-slot]');
   if (mode !== 'week' || !W || !slot || !isRecordWeek(start)) return; // 그 자리가 지금 없으면 그릴 것도 없다(다음 그리기가 새 판으로)
   const model = weekModel ?? W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory});
-  slotPaint(W.paintDetailTables, slot, {model, meetings:materials.meetings?.status === 'ok' && Array.isArray(materials.meetings.items) ? materials.meetings.items : [], start, rt, onSaved:detailSaved(start)});
+  slotPaint(W.paintDetailTables, slot, {model, meetings:materials.meetings?.status === 'ok' && Array.isArray(materials.meetings.items) ? materials.meetings.items : [], start, rt, onSaved:detailSaved(start), rules:kinds.status === 'ok' ? kinds.list : null, setRule:setMeetingRule});
 }
 // 한글 파일 상자가 임시저장을 쓴 뒤 돌려준 판: 글(draft)이 화면이 이미 그린 판과 같으면(방금 화면에서 저장한 것을 상자가 맞춰 다시 쓴 것 등) 전체를 다시 그리지 않는다.
 // 상자 쪽 상태(일정 고침·기억)로 그리는 5. 주요 일정 칸만 그 칸 자리에서 다시(S67-30 길 — 위쪽 칸은 그대로라 화면이 움직이지 않음), 2. 2) 표는 바뀐 칸만.
@@ -1057,7 +1154,7 @@ const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCarry: (week, items) 
   onFlow: () => redrawFlow(),
   // V93-PF1(요청 3880): 상자는 getWeek()를 그릴 때마다 여러 번 부르고 대부분 주(start)·그 주 행만 쓴다 — 주 기록 모델(weeklySummary, 그 주 자료
   // 전체를 날마다 가르는 계산)은 model을 읽을 때만 만든다(값은 전과 같음).
-  getWeek: () => { let model; return {start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, biz:bizFile, detail:bizDetailFile,
+  getWeek: () => { let model; return {start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, winReady:async () => { await Promise.all([weekWin?.whenRead?.(), siteWin?.whenRead?.()]); return fileWindow(); }, biz:bizFile, detail:bizDetailFile,
     get model() { return model ??= W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory}); }}; }});
 // 묶음을 한 번 부른다. 하루 화면(첫 화면)에서는 앱이 보인 뒤까지 기다려 첫 화면 받기와 겹치지 않게 한다.
 function weeklyKit() {
@@ -1080,6 +1177,7 @@ function renderMode() {
   root.dataset.journalMode = mode;
   days.hidden = mode === 'week';
   $('[data-journal-day]').hidden = mode === 'week';
+  if (mode === 'week') { const u = $('[data-journal-urgent]'); if (u) u.hidden = true; }
   if (mode === 'week') { repeatLine.render(selected, {hidden:true}); resurfaceLine.render(selected, {hidden:true}); }
   $('[data-journal-weekly-root]').hidden = mode !== 'week';
 }
@@ -1505,7 +1603,9 @@ const redraw = () => { renderDay(); renderWeekly_(); };
 const groupOf = id => taskById(id)?.status === 'completed' ? 'done' : 'todo';
 // After a line was changed or removed the focus would be lost with the redrawn row: it goes to the row's new place, else the heading.
 function focusAfter(id, group) {
-  const target = root.querySelector(`[data-journal-group="${group}"] [data-journal-task="${CSS.escape(id)}"] .journal-item-open`) || root.querySelector(`[data-journal-group="${group}"] > h4`);
+  // 할 일 줄은 '오늘 할 일' 칸 또는 '오늘 한 장'의 '못 한 것'(data-journal-group="missed")에 있다.
+  const groups = group === 'todo' ? '[data-journal-group="todo"], [data-journal-group="missed"]' : `[data-journal-group="${group}"]`;
+  const target = root.querySelector(`:is(${groups}) [data-journal-task="${CSS.escape(id)}"] .journal-item-open`) || root.querySelector(`[data-journal-group="${group}"] > h4`);
   if (!target) return;
   if (target.tagName === 'H4') target.tabIndex = -1;
   target.focus({preventScroll:true});
@@ -1522,6 +1622,12 @@ const taskLine = createTaskInline({menuId:'journalTaskMenu', historyKey:'kptuJou
   },
   saved:(id, task) => { patchTask(id, {...task}); redraw(); focusAfter(id, 'todo'); },
   removed:(id, task) => { materials.tasks = {status:'ok', items:materials.tasks.items.filter(t => t.id !== id)}; redraw(); focusAfter('', task.status === 'completed' ? 'done' : 'todo'); },
+  // 요청 3885: 기한 바꾸기·지우기는 줄이 먼저 바뀐다 — 서버가 거절하면 줄을 원래 모양으로 돌려놓는다.
+  restored:(id, task) => {
+    const items = materials.tasks?.items || [];
+    materials.tasks = {status:'ok', items:items.some(t => t.id === id) ? items.map(t => t.id === id ? {...t, ...task} : t) : [...items, task]};
+    redraw(); focusAfter(id, groupOf(id));
+  },
   reopenedText:task => dueDay(task) ? '다시 할 일로 돌려놨어요.' : '다시 할 일로 돌려놨어요. 기한이 없어 이 화면에는 안 보여요.'});
 // A task changed somewhere else while this screen is shown (the editor window opened by [고치기]): read the tasks again, quietly.
 let refreshSeq = 0;
@@ -1538,21 +1644,21 @@ window.addEventListener('kptu:google-tasks-changed', () => { if (!selfBusy && wi
 // NAV-잊지말기홈맨아래: 홈 내용 맨 아래 늘 있는 입구 '잊지 말기 n ›'(0이면 '잊지 말기 ›'). 자리(칸 높이)는 처음부터 잡혀 있고(journal.css),
 // 숫자를 받은 뒤 한 번에 채운다. 숫자가 바뀌면 같은 부품으로 바꾼다. 그리는 곳은 여기 하나, 숫자 주인은 home-asks.js 하나.
 function paintForgetEnd() {
-  const slot = $('[data-journal-forget-end]');
-  if (!slot) return;
-  const line = homeAsksKnown() ? forgetLine(homeAsks(), {end:true}) : null, old = slot.firstElementChild;
+  const slot = forgetSlot; // HOME-오늘한장: '오늘 한 장' 칸 맨 끝(칸이 붙인다)
+  const line = homeAsksKnown() ? forgetLine(homeAsks()) : null, old = slot.firstElementChild;
   if (old && line && old.dataset.homeForgetEnd === line.dataset.homeForgetEnd) return;
   slot.replaceChildren(...(line ? [line] : []));
 }
 paintForgetEnd();
 window.addEventListener(HOME_ASKS_EVENT, paintForgetEnd);
-// HOME-잊지말기한줄: 숫자가 바뀌면 이미 그린 칸의 맨 아래 한 줄만 같은 부품으로 붙이거나 바꾼다(할 일 줄은 그대로 — 칸 높이에 들지 않는 줄).
-window.addEventListener(HOME_ASKS_EVENT, () => {
-  const box = $('[data-journal-tasks] > [data-journal-group="todo"]');
-  if (!box) return;
-  if (!homeAsksKnown() || box.querySelector(':scope > [data-wait]')) return;
-  const line = forgetLine(homeAsks()), old = box.querySelector(':scope > [data-home-forget]');
-  if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) box.append(line);
+// HOME-오늘한장 TODAY-1: 칸을 끄거나 켜면(이 줄 끄기·내 프로필 '홈 칸') 일정 칸을 다시 그린다. 기억할 것을 다시 켰으면 서버에서 다시 읽는다.
+// 화면 기억이 처음 준비될 때도 이 알림이 오므로, 오늘 한 장 줄의 켜고 끔이 실제로 바뀐 때만 다시 그린다(그대로면 일정 줄을 다시 만들지 않음).
+let sheetOffKey = '';
+const sheetOff = () => ['today_remind', 'today_missed'].filter(id => homeCardOff(id)).join(',');
+window.addEventListener(HOME_OFF_EVENT, () => {
+  const now = sheetOff(), changed = now !== sheetOffKey; sheetOffKey = now;
+  if (!changed || mode === 'week' || !$('[data-journal-schedule] .journal-schedule-head')) return;
+  sheet.refreshRemind(); renderSchedule(currentCard());
 });
 
 // MTG-기록겹침거르기 4단계: [주간 정리]를 열 때 이 주에 보이는 줄의 겹침 표를 읽고, 판정이 없고 이어질 만한 짝만 서버 AI(overlap_check)에 물은 뒤
@@ -1592,6 +1698,17 @@ async function toggleKind(key, hide, name) {
     if (result.ok) { kinds = {status:'ok', list:result.list}; status.textContent = hide ? `'${name}' 종류는 앞으로 주간 보고에서 빼요.` : `'${name}' 종류를 주간 보고에 다시 올려요.`; }
     else status.textContent = '저장하지 못했어요. 다시 시도해 주세요.';
     renderDay(); renderWeekly_();
+  } finally { kindsBusy = false; }
+}
+// 요청 4726: 2) 세부 내용의 '늘 빼기 목록'에서 낱말·이름 하나를 더하거나 지운다(같은 서버 칸). 반환 true = 저장됨.
+async function setMeetingRule(entry, on, beforeDraw = () => {}) {
+  if (kindsBusy || kinds.status !== 'ok') return false;
+  const scope = ownerScope(rt); kindsBusy = true;
+  try {
+    const result = await changeRule(entry, on, rt);
+    if (scope !== ownerScope(rt) || !result.ok) return false;
+    kinds = {status:'ok', list:result.list}; beforeDraw(); renderDay(); renderWeekly_();
+    return true;
   } finally { kindsBusy = false; }
 }
 // ---- S46-22 제안 [×]·학습: 이번 주 picks 는 그 주 행(materials.weekDraft), 지난 주들은 weekly-picks.js 가 읽어 둔다. ----
@@ -1892,6 +2009,7 @@ root.addEventListener('click', event => {
   // 브라우저는 한 번 받기에 실패한 모듈을 같은 페이지에서 다시 받지 않는다 → 앱의 다른 화면 받기 실패와 같이 다시 연다(주소에 [주간 정리]가 남아 그 화면으로).
   if (button.matches('[data-journal-kit-retry]')) { location.reload(); return; }
   if (button.matches('[data-journal-open]')) { const target = opens.get(button.dataset.journalOpen); if (target) void openOriginal(target, button); return; }
+  if (button.matches('[data-journal-urgent-toggle]')) { urgentOpen = button.getAttribute('aria-expanded') !== 'true'; setUrgentOpen(button, $('[data-journal-urgent-list]'), urgentOpen); return; }
   if (button.matches('[data-journal-complete]')) return void taskLine.complete(button.dataset.journalComplete, button);
   if (button.matches('[data-journal-task-menu]')) return taskLine.openMenu(button);
   if (button.matches('[data-journal-diary-open]')) { void openDiaryDay(selected); return; }
@@ -1947,6 +2065,8 @@ function enter(detail, want = 'day') {
   const switched = mode !== want, fromSide = switched && !away; away = false;
   if (switched) { mode = want; }
   if (want === 'day') homeTop?.enter();
+  // HOME-오늘한장(사용자 결정 6): 홈에 새로 들어올 때마다 줄은 모두 접힌 채, 기억할 것은 다시 읽는다. 뒤로가기로 돌아올 때는 보던 그대로.
+  if (want === 'day' && !(back && ['popstate', 'back'].includes(detail?.source))) { sheet.reset(); remindLate = false; sheetOn = true; sheet.refreshRemind(); }
   takeBasketReturn(view, rt); // an update/note opened from here has done its job once this screen shows again
   if (back && back.owner === ownerScope(rt) && back.mode === want && back.start === start && back.day === selected && ['popstate', 'back'].includes(detail?.source)) {
     if (renderedMode === mode) renderMode(); else render();

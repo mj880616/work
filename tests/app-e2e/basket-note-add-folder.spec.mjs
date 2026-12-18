@@ -5,6 +5,7 @@ import { folderSheet, sheetRow, sheetGo, pickInSheet } from './helpers/folder-sh
 import { openNoteBlankMenu, noteBlankPoint } from './helpers/note-blank-menu.mjs';
 import { closeNote } from './helpers/note-close.mjs';
 import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
+import { noteViewOpen } from './helpers/note-view.mjs';
 
 // NOTE-추가폴더표시 → NOTE-탐색기 (2026-10-28) → NQ1(2026-12-09, 노트 입력 줄 없앰): a NEW note goes into the entered folder
 // (folder ⋯ [이 폴더로 들어가기]); the big write window's [폴더 ▾] shows it and can pick another (the shared folder sheet).
@@ -204,8 +205,8 @@ test('PC right-click on the empty list area opens the head menu with [새 노트
 // (보드 보기는 [배경색]이 있으면 그 아래 — 이 시험의 보드는 이름 없는 판이라 [배경색]이 없다.)
 for (const width of [1280, 412]) for (const v of ['list', 'board', 'tag', 'comment', 'highlight', 'calendar']) test(`${v} view blank-spot menu has [새 노트] that opens the same window ${width}`, async ({ page }) => {
   const f = await fixture(page, width);
-  await page.locator(`[data-note-view="${v}"]`).first().click();
-  await expect(page.locator(`[data-note-view="${v}"]`).first()).toHaveAttribute('aria-pressed', 'true');
+  await noteViewOpen(page, v); // MENU125b: 보드·달력·밑줄·메모는 [노트] 안 칸
+  await expect(page.locator('[data-note-list]')).toHaveAttribute('data-notes-view', v);
   await openNoteBlankMenu(page);
   await expect(page.locator('#noteDocMenu [data-nx-new-note]')).toHaveText('새 노트');
   await expect(page.locator('#noteDocMenu [data-nx-form-new]')).toHaveCount(0);
