@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { openParts } from './helpers/now-detail-parts.mjs';
 // HLS1(요청 3946번, 사용자 2026-12-09): 읽을 거리 글 아래 AI '요약'·'시사점' 칸에서도 본문처럼 글을 골라 형광펜을 칠하고 메모를 단다.
 // 실제 앱 CSS로 띄운 읽을 거리 글에서(서버는 흉내 — app_news_highlights·app_memos만 기억, 글은 모두 가상):
@@ -79,7 +79,7 @@ async function openArticle(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside');
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click();
+  } else await clickView(page, 'outside');
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await root(page).locator(`[data-os-list] [data-nw-key="outside:${KO}"] .now-open`).click();

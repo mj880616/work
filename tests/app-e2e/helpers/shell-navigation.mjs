@@ -76,12 +76,12 @@ export async function clickView(page,view){
   // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
   // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
   // NAV-파일안브리핑(2026-11-29): [브리핑 룸](brief)도 [파일] 아래 하위 줄 셋째. 옛 판 화면([메뉴] 창에 브리핑 룸 칸이 있는 main 기준 페이지)은 아래 [메뉴] 창 길 그대로.
-  const SUB_GROUP={files:'files',library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
+  const SUB_GROUP={files:'files',library:'files',brief:'files',outside:'note',recs:'note',reading:'note',arsenal:'note',photos:'files'};
   // RLN1(2026-12-10): PC 왼쪽 메뉴 [읽기] 아래 줄은 아래 막대와 같은 [읽을 거리·저장한 글·밑줄·메모] — 추천·아스날은 '읽을 거리' 줄 뒤 제목 고르기.
   // 사람처럼 그 줄(좁은 PC 틀에서 숨은 '읽을 거리' 줄이면 머리 [읽기])을 누르고, 아직 그 화면이 아니면 제목 고르기(openReadPlace).
-  const readHead=page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]:visible');
-  if(newMenu&&SUB_GROUP[view]==='read'&&await readHead.count()){
-    const row=page.locator(`#appView>.app-nav [data-nav-sub="read"] [data-read-bar-item="${view==='reading'?'saved':'feed'}"]:visible`);
+  const readHead=page.locator('#appView>.app-nav .nav-btn[data-menu-id="note"]:visible');
+  if(newMenu&&SUB_GROUP[view]==='note'&&await readHead.count()){
+    const row=page.locator(`#appView>.app-nav [data-nav-sub="note"] [data-read-bar-item="${view==='reading'?'saved':'feed'}"]:visible`);
     if(await row.count())await row.click();else await readHead.click();
     await page.waitForFunction(()=>['outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
     if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await openReadPlace(page,view);
@@ -92,9 +92,22 @@ export async function clickView(page,view){
   if(newMenu&&SUB_GROUP[view]&&!oldBrief&&!await navigationButton(page,view).count()){
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
     // RTB2(2026-12-10): [읽기] 칸은 맨 위 하위 탭 줄 대신 아래 막대·제목 고르기(openReadPlace). 그 칸 화면에 이미 있으면 그 길로 바로.
-    const readNow=()=>page.evaluate(()=>['outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
-    if(SUB_GROUP[view]==='read'&&await readNow()&&await page.locator('[data-read-bar-item]:visible').count()){
-      await openReadPlace(page,view);
+    // MENU125b: 읽을 거리·저장한 글은 [노트] 칸 안 칸이다 — 폰은 [노트] 칸을 누른 뒤 아래 막대·제목 고르기(openReadPlace).
+    if(SUB_GROUP[view]==='note'){
+      const inNote=await page.evaluate(()=>['basket','outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
+      if(!(inNote&&await page.locator('[data-read-bar-item]:visible').count())){
+        const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
+        if(await noteCell.count())await noteCell.click();
+        else{
+          await accountButton(page).click();
+          await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
+          await page.locator('#mobileMenu').waitFor({state:'hidden'});
+        }
+        await page.waitForFunction(()=>['basket','outside','recs','reading','arsenal'].includes(window.KPTURouter?.current)&&!document.getElementById((window.KPTURouter.current)+'View')?.classList.contains('hidden'));
+        // 메뉴 정리 ①만 든 화면: 폰 노트 화면에 아래 막대가 아직 없다(②가 놓는다). 그때만 다른 화면의 바로 가기와 같은 한 걸음 길로 연다 — ②가 들어가면 이 줄을 지운다.
+        if(!await page.locator('[data-read-bar-item]:visible').count())await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
+      }
+      if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await openReadPlace(page,view);
       await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
       return;
     }
@@ -106,11 +119,10 @@ export async function clickView(page,view){
         await page.locator(`#mobileMenu [data-menu-id="${SUB_GROUP[view]}"]:visible`).click();
         await page.locator('#mobileMenu').waitFor({state:'hidden'});
       }
-      await page.waitForFunction(g=>({files:['files','library','brief'],read:['outside','recs','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
+      await page.waitForFunction(g=>({files:['files','library','brief','photos']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
     }
     if(await page.evaluate(()=>window.KPTURouter?.current)!==view){
-      if(SUB_GROUP[view]==='read'&&!await tab().count()&&await page.locator('[data-read-bar]').count())await openReadPlace(page,view);
-      else await tab().click();
+      await tab().click();
     }
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
     return;
@@ -169,7 +181,11 @@ export async function openHwpFromNote(page){
 // NAV-파일·읽기합침(2026-11-29): 폰 [메뉴] 창이 열린 채에서 [읽기]·[파일] 안 하위 화면으로 가는 사람의 길 — 창의 칸([읽기]·[파일])을 누르고,
 // 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
 export async function clickSheetSub(page,view){
-  const group={library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'}[view];
+  const group={library:'files',files:'files',photos:'files',outside:'note',recs:'note',reading:'note',arsenal:'note'}[view];
+  if(group==='note'){ // MENU125: 읽기 화면은 [노트] 칸 안 — 창을 닫고 clickView와 같은 길
+    if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
+    return clickView(page,view);
+  }
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
   // MENU-폰막대(요청 4123번, 2026-12-11): 폰 메뉴 칸은 모두 하단바라 [메뉴] 창에 칸이 없다. 창이 열려 있으면 사람처럼 닫고 하단바 칸을 누른다
@@ -180,11 +196,11 @@ export async function clickSheetSub(page,view){
     if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
     cell=page.locator(`#appView .mobile-tabs [data-menu-id="${group}"]:visible`);
   }
-  const first=await cell.getAttribute('data-view');
+  const first=group==='note'?'basket':await cell.getAttribute('data-view');
   await cell.click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden')&&document.querySelector('#mobileMenu')?.hidden!==false,first);
   if(first!==view){
-    if(group==='read')await openReadPlace(page,view);
+    if(group==='note')await openReadPlace(page,view);
     else await page.locator(`#${first}View [data-menu-sub-tabs] [data-view="${view}"]`).click();
   }
   await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
@@ -203,7 +219,7 @@ export async function openReadPlace(page,view){
   if(view==='reading'){await item('saved').click();await page.waitForFunction(()=>window.KPTURouter?.current==='reading');return}
   const cur=await page.evaluate(()=>window.KPTURouter?.current);
   if(!['outside','recs','arsenal'].includes(cur)){
-    if(await item('feed').count())await item('feed').click();else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]:visible').click();
+    if(await item('feed').count())await item('feed').click();else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="note"]:visible').click();
     await page.waitForFunction(()=>['outside','recs','arsenal'].includes(window.KPTURouter?.current));
   }
   if(await page.evaluate(()=>window.KPTURouter?.current)===view)return;
