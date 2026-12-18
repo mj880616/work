@@ -1114,7 +1114,7 @@ const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCarry: (week, items) 
   onFlow: () => redrawFlow(),
   // V93-PF1(요청 3880): 상자는 getWeek()를 그릴 때마다 여러 번 부르고 대부분 주(start)·그 주 행만 쓴다 — 주 기록 모델(weeklySummary, 그 주 자료
   // 전체를 날마다 가르는 계산)은 model을 읽을 때만 만든다(값은 전과 같음).
-  getWeek: () => { let model; return {start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, biz:bizFile, detail:bizDetailFile,
+  getWeek: () => { let model; return {start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, winReady:async () => { await Promise.all([weekWin?.whenRead?.(), siteWin?.whenRead?.()]); return fileWindow(); }, biz:bizFile, detail:bizDetailFile,
     get model() { return model ??= W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory}); }}; }});
 // 묶음을 한 번 부른다. 하루 화면(첫 화면)에서는 앱이 보인 뒤까지 기다려 첫 화면 받기와 겹치지 않게 한다.
 function weeklyKit() {

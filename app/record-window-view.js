@@ -147,7 +147,11 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
     return out;
   }
   // orgs = [{id, name, aliases}] 화면 순서. quiet = 이미 보이는 표를 지우지 않고 다시 읽기.
-  ctl.load = async (orgs = ctl.orgs, {quiet = false} = {}) => {
+  // 읽는 중(조용히 다시 읽기·일정 포함)인 것이 다 끝나면 이어지는 약속 — 한글 파일은 이것을 기다렸다가 만든다(방금 바꾼 것이 다른 칸에 아직 안 온 채 나가지 않게).
+  let flight = Promise.resolve(), evFlight = Promise.resolve();
+  ctl.whenRead = async () => { for (let now; now !== flight;) { now = flight; await now; } };
+  ctl.load = (orgs, opts) => (flight = readAll(orgs, opts).then(() => evFlight));
+  const readAll = async (orgs = ctl.orgs, {quiet = false} = {}) => {
     ctl.orgs = [...orgs]; ctl.orgIds = ctl.orgs.map(o => o.id);
     const run = ++ctl.run;
     if (!quiet || ctl.status !== 'ready') { ctl.status = 'loading'; repaint(); }
@@ -162,7 +166,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
       ctl.records = records; ctl.marks = marks.rows; ctl.marksOn = marks.on; ctl.orgText = text.orgText; ctl.textOn = !text.missing; ctl.snaps = snaps; ctl.status = 'ready';
     } catch (e) { if (run !== ctl.run) return; console.warn('record window read failed', e?.message || e); ctl.status = 'error'; }
     repaint();
-    if (ctl.status === 'ready' && withEvents) void loadEvents(run);
+    if (ctl.status === 'ready' && withEvents) evFlight = loadEvents(run);
   };
   // 일정은 표를 그린 뒤에. 창 두 범위 + 조직 참고 캘린더(골랐을 때만). 실패해도 기록 줄은 그대로.
   async function loadEvents(run) {

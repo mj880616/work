@@ -1253,7 +1253,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     // WEEKLY-메뉴짝짓기 P6: 만들 때마다 그 주 주별 조직보고 표를 다시 읽어 4. 1)·3. 2) 칸에 넣는다(담당조직·주간 정리에서 고친 것이 바로 들어가게). 줄이 바뀌었으면 다시 만든다.
     // ORG-기록하나로 O-6: 전환 주부터는 화면의 조직보고 창 결과(4. 1)·3. 2))를 그대로 쓴다 — 창을 아직 다 읽지 못했으면(일정 포함) 만들지 않는다(파일 ≠ 화면 방지).
     const s0 = state, orgs0 = s0.context.orgFailed || s0.context.orgFallback ? [] : s0.context.organizations, fresh = isRecordWeek(s0.start);
-    const win = fresh && orgs0.length ? (getWeek().win?.() ?? null) : null;
+    // 창이 다시 읽는 중이면(방금 쓴 기록·[요약|원문]이 3장·4장 다른 칸에 오는 동안) 거절하지 않고 다 읽을 때까지 기다린다(winReady).
+    const win = fresh && orgs0.length ? (await getWeek().winReady?.() ?? getWeek().win?.() ?? null) : null;
+    if (state !== s0) throw Object.assign(new Error('주가 바뀌었어요. 다시 눌러 주세요.'), {code:'stale'});
     if (fresh && orgs0.length && !win) throw Object.assign(new Error(word('조직보고 표가 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.')), {code:'wait'});
     // BIZ-기록하나로 B-4 ①: 전환 주부터 2. 1) 요약 표 = 화면 사업요약 창 결과(지금 상황 + 담당). 창이 그 주를 다 그리기 전엔 만들지 않는다(파일 ≠ 화면 방지).
     // RECORD-한줄 B-5: 지금 상황 표가 없을 때(404) 그 주 임시저장 칸으로 가던 옛 길은 지웠다 — 그때도 만들지 않고 까닭 한 줄. 옛 주(전환 주 앞)만 그 주 임시저장 칸.
