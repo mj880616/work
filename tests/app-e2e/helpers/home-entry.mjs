@@ -19,7 +19,7 @@ export async function openQuickBox(page){
   if((page.viewportSize()?.width||0)>760)return;
   await expect(page.locator("#appView")).toHaveClass(/kptu-ui-ready/,{timeout:20000});
 }
-// 운영자 계정(명진)의 메뉴 기능: 통화·텔레그램·파일·아스날·News(MULTI-처음쓰는사람 ④ — 서버 허용 표의 키).
+// 운영자 계정(사용자)의 메뉴 기능: 통화·텔레그램·파일·아스날·News(MULTI-처음쓰는사람 ④ — 서버 허용 표의 키).
 export const OPERATOR_MENU_FEATURES = Object.freeze(['arsenal', 'calls', 'files', 'outside', 'telegram']);
 export async function openHome(
   page,
