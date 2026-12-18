@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>텔레그램 보내기 2단계 — 눌러 보는 가상 사이트(가짜 자료)</title>
+<style>
+:root{--bg:#e9e8ee;--pane:#fbfbfd;--line:#eceaf2;--ink:#222;--sub:#888;--acc:#5b4f8a;--acc2:#efedf8;--warn:#b3261e;--tg:#e7f0fa;--tgme:#dcf3d0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:"Noto Sans KR",system-ui,sans-serif;color:var(--ink);font-size:13px}
+.top{position:sticky;top:0;z-index:5;background:#f6f5f9;border-bottom:1px solid #dddae6;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.top b{font-size:13px}.seg{display:flex;border:1px solid #d9d7e0;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 10px;font:inherit;font-size:12px;color:#555;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button{border:1px solid #d9d7e0;background:#fff;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--acc2);border-color:#cfc8ec;color:#4a3f80;font-weight:600}
+main{display:flex;gap:14px;padding:14px;align-items:flex-start;flex-wrap:wrap}
+.pane{width:380px;max-width:100%;background:var(--pane);border:1px solid #e2e0e8;border-radius:12px;min-height:560px;display:flex;flex-direction:column}
+.hd{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}.hd small{margin-left:auto;color:#999;font-weight:400;font-size:11px}
+.legend{width:330px;max-width:100%;font-size:12.5px;line-height:1.65;background:#fff;border-radius:12px;padding:12px 14px}.legend b{color:var(--acc)}
+.chat{padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.m{max-width:88%;padding:7px 10px;border-radius:10px;line-height:1.55;white-space:pre-wrap}
+.u{align-self:flex-end;background:#e4e1f1}.c{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+.tool{align-self:flex-start;font-size:11px;color:#8a83a8;font-family:ui-monospace,monospace}
+.pv{border:1px solid #cfd8e3;border-radius:9px;margin-top:6px;overflow:hidden;background:#fff}
+.pv .to{font-size:12px;padding:5px 9px;background:#f3f6fa;border-bottom:1px solid #e1e7ef}.pv .to i{font-style:normal;color:#777}
+.bub{margin:8px 9px;background:var(--tgme);border-radius:10px 10px 2px 10px;padding:6px 9px;white-space:pre-wrap;max-width:92%;margin-left:auto}
+.files{display:flex;flex-wrap:wrap;gap:4px;padding:0 9px 8px}.file{font-size:11.5px;background:#f2f1f6;border-radius:6px;padding:2px 7px}
+.ans{display:flex;gap:6px;margin-top:6px}.ans button{font:inherit;font-size:12px;border:1px solid #d9d7e0;background:#fff;border-radius:7px;padding:4px 11px;cursor:pointer}
+.ans button.go{background:var(--acc);color:#fff;border-color:var(--acc)}.ans button:disabled{opacity:.45;cursor:default}
+.note{font-size:11.5px;color:#7a7390;background:#f4f2fa;border-radius:6px;padding:4px 8px;margin-top:6px}
+.strict{color:var(--warn)}
+.row{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 14px;border-bottom:1px solid #f0eef4;cursor:pointer}
+.row:hover{background:#f6f5fa}.row .n{font-weight:600}.row .s{color:var(--sub);font-size:12px}.row .r{margin-left:auto;color:#aaa;font-size:11px}
+.chip{font-size:11.5px;border-radius:11px;padding:1px 8px;background:var(--acc2);color:#4a3f80;border:1px solid #cfc8ec;white-space:nowrap}
+.chip.past{background:#f3f3f3;color:#888;border-color:#ddd;text-decoration:line-through}
+.sect{font-size:11px;color:#999;padding:8px 14px 3px}
+.in{margin:8px 12px;display:flex;gap:6px}.in input{flex:1;height:30px;border:1px solid #dcd9e6;border-radius:7px;padding:0 9px;font:inherit}
+.res{margin:0 12px 8px;font-size:12px;line-height:1.6;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:40px}
+.res .k{font-size:11px;color:#fff;background:var(--acc);border-radius:5px;padding:0 6px;margin-right:4px}
+.ed{padding:8px 14px;border-bottom:1px solid #f0eef4;background:#fff}.ed label{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12px}.ed label span{width:52px;color:#888}
+.ed input{flex:1;height:28px;border:1px solid #dcd9e6;border-radius:6px;padding:0 8px;font:inherit;font-size:12px}
+.foot{margin-top:auto;display:flex;gap:6px;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--line)}
+.foot button{font:inherit;font-size:12px;border:1px solid #d9d7e0;background:#fff;border-radius:7px;padding:5px 12px;cursor:pointer}
+.foot button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.empty{color:#aaa;padding:30px 14px;text-align:center}
+.push{margin:10px 12px;background:#2b2a33;color:#fff;border-radius:12px;padding:9px 12px;font-size:12px;cursor:pointer}.push small{color:#bbb}
+.hide{display:none!important}
+</style></head><body>
+<div class="top">
+  <b>텔레그램 보내기 2단계 · 가상 사이트</b>
+  <span>확인 방식</span>
+  <div class="seg" id="mode">
+    <button data-m="chat">가. 대화에서만</button><button data-m="app">나. WORK ON+에서만</button><button data-m="mix" aria-pressed="true">★ 섞기</button>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+</div>
+<main>
+  <section class="pane" id="chatPane"><div class="hd">Claude 대화 <small>가짜 대화 · 눌러서 진행</small></div><div class="chat" id="chat"></div></section>
+  <section class="pane hide" id="appPane"><div class="hd">WORK ON+ · 보낼 글 확인 <small>폰 412 폭 기준</small></div><div id="app"></div></section>
+  <section class="pane hide" id="bookPane"><div class="hd">WORK ON+ · 텔레그램 보내기 › 주소록</div><div id="book"></div></section>
+  <aside class="legend" id="legend"></aside>
+</main>
+<script>
+// 모든 이름·조직·숫자는 지어낸 가짜 자료다(공개 저장소).
+const ORGS = [{id:'a',name:'A노조',alias:['A']},{id:'b',name:'B노조',alias:['B']},{id:'v',name:'가상지부',alias:[]}];
+const BOOK = [
+  {id:1,kind:'person',name:'홍길동',aliases:['길동 선배'],roles:[{org:'a',title:'위원장'}],last:'12/15',sent:14},
+  {id:2,kind:'person',name:'김가상',aliases:[],roles:[{org:'a',title:'사무국장'}],last:'12/10',sent:9},
+  {id:3,kind:'person',name:'이가짜',aliases:[],roles:[{org:'a',title:'조직국장'}],last:'12/02',sent:4},
+  {id:4,kind:'person',name:'홍길순',aliases:[],roles:[{org:'b',title:'위원장'}],last:'11/30',sent:6},
+  {id:5,kind:'person',name:'박가명',aliases:[],roles:[{org:'a',title:'위원장',until:'12/1'},{org:'a',title:'고문'}],last:'11/20',sent:3},
+  {id:6,kind:'group',name:'A노조 간부방',aliases:['간부방'],org:'a',members:23,last:'12/14',sent:5},
+  {id:7,kind:'group',name:'가상지부 간부방',aliases:[],org:'v',members:31,last:'12/12',sent:8},
+];
+const TITLES = ['위원장','사무국장','조직국장','고문','국장','실장'];
+const orgName = id => (ORGS.find(o=>o.id===id)||{}).name||'';
+const label = p => p.kind==='group' ? `단체방 '${p.name}' · ${p.members}명` : `${p.name} (${p.roles.filter(r=>!r.until).map(r=>orgName(r.org)+' '+r.title).join(', ')})`;
+
+// 맞추기 규칙(설계 3.4)의 가짜 구현.
+function tokens(q){
+  q=q.replace(/(에게|한테|님)\s*$/,'').trim();
+  const dict=[...ORGS.flatMap(o=>[o.name,...o.alias]),...TITLES,...BOOK.flatMap(p=>[p.name,...p.aliases])].sort((a,b)=>b.length-a.length);
+  if(BOOK.some(p=>p.name===q||p.aliases.includes(q))) return [q];
+  const out=[];
+  for(const part of q.split(/\s+/).filter(Boolean)){
+    let s=part;
+    while(s){const hit=dict.find(d=>s.startsWith(d)); if(!hit){out.push(s);break} out.push(hit); s=s.slice(hit.length);}
+  }
+  return out;
+}
+function resolve(q){
+  const t=tokens(q); if(!t.length) return {kind:'none',t};
+  const orgOf=w=>ORGS.filter(o=>o.name===w||o.alias.includes(w)||o.name.startsWith(w)).map(o=>o.id);
+  const isTitle=w=>TITLES.includes(w)||w==='전';
+  const orgTok=t.filter(w=>orgOf(w).length&&!BOOK.some(p=>p.name===w));
+  const rest=t.filter(w=>!orgTok.includes(w));
+  const wantPast=rest.includes('전'); const titleTok=rest.filter(w=>TITLES.includes(w));
+  const nameTok=rest.filter(w=>!isTitle(w));
+  const orgs=orgTok.flatMap(orgOf);
+  if(orgTok.length&&!titleTok.length&&!nameTok.length){
+    const ppl=BOOK.filter(p=>p.kind==='person'?p.roles.some(r=>!r.until&&orgs.includes(r.org)):orgs.includes(p.org));
+    return {kind:'org_only',t,org:orgs.map(orgName).join(','),list:ppl};
+  }
+  const hits=[];
+  for(const p of BOOK){
+    if(p.kind==='group'){ if(!titleTok.length&&nameTok.length&&nameTok.every(n=>p.name.includes(n)||p.aliases.includes(n))&&(!orgs.length||orgs.includes(p.org))) hits.push({p}); continue; }
+    const nameOk=nameTok.every(n=>p.name===n||p.aliases.includes(n)||(n.length===1&&p.name[0]===n));
+    if(!nameOk) continue;
+    if(!titleTok.length&&!orgs.length){hits.push({p});continue}
+    const role=p.roles.find(r=>(!orgs.length||orgs.includes(r.org))&&(!titleTok.length||titleTok.includes(r.title))&&(wantPast?!!r.until:true));
+    if(role) hits.push({p,past:!!role.until,role});
+  }
+  if(!hits.length) return {kind:'none',t};
+  const now=hits.filter(h=>!h.past);
+  if(hits.every(h=>h.past)){
+    const cur=BOOK.filter(p=>p.kind==='person'&&p.roles.some(r=>!r.until&&r.org===hits[0].role.org&&r.title===hits[0].role.title));
+    return {kind:'past_title',t,list:hits,cur};
+  }
+  return now.length===1?{kind:'one',t,list:now}:{kind:'many',t,list:now};
+}
+
+// 대화 예(설계 7절).
+const EX = [
+ {id:'e1',tab:'예1 정확히 하나',user:'A 위원장에게 내일 회의 3시로 바뀌었다고 보내 줘',q:'A 위원장',
+  text:'위원장님, 내일 회의 시간이 오후 3시로 바뀌었습니다.',to:[1],files:[]},
+ {id:'e2',tab:'예2 여럿 되묻기',user:'홍 위원장한테 자료 받았다고 전해 줘',q:'홍 위원장',pick:true,
+  text:'위원장님, 보내 주신 자료 잘 받았습니다.',to:null,files:[]},
+ {id:'e3',tab:'예3 조직만',user:'A에게 오늘 집회 장소 바뀐 거 알려 줘',q:'A',pick:true,multi:true,
+  text:'오늘 집회 장소가 가상광장 북쪽으로 바뀌었습니다.',to:null,files:[]},
+ {id:'e4',tab:'예4 단체방',user:'가상지부 간부방에 내일 일정 올려 줘: 10시 간부회의, 14시 현장 방문',q:'가상지부 간부방',
+  text:'내일 일정\n10시 간부회의\n14시 현장 방문',to:[7],files:[]},
+ {id:'e5',tab:'예5 첨부',user:'(사진 2장 올림) 이거랑 내 드라이브 회의자료.pdf 같이 홍길동에게 보내. 글은 "오늘 현장 사진과 자료입니다"',q:'홍길동',
+  text:'오늘 현장 사진과 자료입니다',to:[1],files:['📷 현장1.jpg · 1.8 MB','📷 현장2.jpg · 2.1 MB','📎 회의자료.pdf · 4.3 MB']},
+ {id:'e6',tab:'예6 흐름·지난 직책',user:'(성명 초안을 다듬은 뒤) 이거 전 위원장님한테도 보내 줘',q:'A노조 전 위원장',ask:'이거',
+  text:'[성명] 가상 공공부문 인력 확충을 요구한다 … (1,240자 전체)',to:null,files:[]},
+];
+let mode='mix', tab='e1', state={}, drafts=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+function level(to){
+  const ppl=to.map(i=>BOOK.find(p=>p.id===i));
+  const strictWhy=ppl.some(p=>p.kind==='group')?'단체방':ppl.length>5?'6명 넘게':'';
+  if(mode==='chat') return {lv:'normal'};
+  if(mode==='app') return {lv:'strict',why:'늘 WORK ON+'};
+  return strictWhy?{lv:'strict',why:strictWhy}:{lv:'normal'};
+}
+function preview(ex,to){
+  const ppl=to.map(i=>BOOK.find(p=>p.id===i));
+  return `<div class="pv"><div class="to">받는 ${ppl.some(p=>p.kind==='group')?'곳':'사람'}: ${ppl.map(p=>esc(label(p))).join('<br>')} <i>· 1:1은 사람마다 따로</i></div>
+  <div class="bub">${esc(ex.text)}</div>${ex.files.length?`<div class="files">${ex.files.map(f=>`<span class="file">${esc(f)}</span>`).join('')}</div>`:''}</div>`;
+}
+const mixed=sel=>{const k=(sel||[]).map(i=>BOOK.find(p=>p.id===i).kind);return k.includes('group')&&(k.includes('person')||k.length>1)};
+function renderChat(){
+  const ex=EX.find(e=>e.id===tab); const st=state[tab]||(state[tab]={step:0});
+  let h=`<div class="m u">${esc(ex.user)}</div>`;
+  if(ex.ask&&st.step===0){
+    h+=`<div class="m c">'이거'가 방금 다듬은 성명 전체(1,240자)인가요, 아니면 앞의 세 줄 요약인가요?<div class="ans"><button data-a="full">전체</button><button data-a="sum">요약</button></div></div>`;
+    return $('#chat').innerHTML=h;
+  }
+  if(ex.ask) h+=`<div class="m u">${st.sum?'요약':'전체'}</div>`;
+  const r=resolve(ex.q);
+  h+=`<div class="tool">tg_contacts_resolve("${esc(ex.q)}") → ${r.kind}</div>`;
+  let to=ex.to||st.to;
+  if(!to){
+    if(r.kind==='many'){ h+=`<div class="m c">'${esc(ex.q)}'이(가) ${r.list.length}분입니다. 누구에게 보낼까요?<div class="ans">${r.list.map(x=>`<button data-to="${x.p.id}">${esc(label(x.p))}</button>`).join('')}</div></div>`; return $('#chat').innerHTML=h; }
+    if(r.kind==='org_only'){ h+=`<div class="m c">${esc(r.org)}의 누구에게 보낼까요? (여럿 골라도 됨)<div class="ans" style="flex-wrap:wrap">${r.list.map(p=>`<button data-tog="${p.id}" class="${(st.sel||[]).includes(p.id)?'go':''}">${esc(p.kind==='group'?'단체방 '+p.name+' '+p.members+'명':p.name+' '+p.roles.filter(x=>!x.until).map(x=>x.title).join(','))}</button>`).join('')}</div>${mixed(st.sel)?'<div class="note">단체방과 사람은 한 번에 섞어 보내지 않습니다 — 따로 보내세요.</div>':''}<div class="ans"><button data-a="picked" ${(st.sel||[]).length&&!mixed(st.sel)?'':'disabled'}>고른 사람에게</button></div></div>`; return $('#chat').innerHTML=h; }
+    if(r.kind==='past_title'){
+      const p=r.list[0].p; h+=`<div class="m c">지금 A노조 위원장은 ${esc(r.cur.map(c=>c.name).join(', '))}입니다. 전 위원장 ${esc(p.name)} 님(${esc(r.list[0].role.until)}까지)께 보낼까요?<div class="ans"><button data-to="${p.id}">예, ${esc(p.name)} 님께</button><button data-to="1">아니, 지금 위원장께</button></div></div>`; return $('#chat').innerHTML=h; }
+  }
+  const lv=level(to);
+  h+=`<div class="tool">tg_send_prepare(…) → draft · confirm_level=${lv.lv}</div>`;
+  if(ex.files.length) h+=`<div class="tool">files: 사진 2장 content_base64 · 회의자료.pdf drive_file_id</div>`;
+  if(st.step>=2){ h+=`<div class="m c">텔레그램에서는 이렇게 보입니다.${preview(ex,to)}</div>${st.done?`<div class="m c">✓ 보냈습니다(오후 2:14). ${ex.files.length?'사진 2장은 묶음으로, 파일은 따로 — 2통.':''}</div>`:'<div class="m c">보내지 않았습니다(초안 취소).</div>'}`; return $('#chat').innerHTML=h; }
+  if(lv.lv==='normal'){
+    h+=`<div class="m c">텔레그램에서는 이렇게 보입니다.${preview(ex,to)}보낼까요?<div class="ans"><button class="go" data-a="yes">예</button><button data-a="no">아니</button></div>${mode==='chat'?'<div class="note">가안: 서버는 이 "예"를 누가 했는지 모른다 — claude.ai \'매번 묻기\' 창에만 기댐</div>':'<div class="note">"예" 뒤 tg_send_confirm(draft_id, content_hash) — claude.ai \'매번 묻기\' 창이 한 번 더 뜸</div>'}</div>`;
+  } else {
+    if(!drafts.find(d=>d.tab===tab)) drafts.push({tab,ex,to,why:lv.why});
+    h+=`<div class="m c"><span class="strict">${esc(lv.why)}이라 WORK ON+에서 확인해야 보내집니다.</span> 폰 알림을 눌러 주세요.${preview(ex,to)}<div class="note">tg_send_confirm을 불러도 서버가 NEEDS_APP_CONFIRM으로 거절 — Claude 혼자서는 못 보냄</div></div>
+    <div class="push" data-a="open">🔔 WORK ON+ · 보낼 글 확인 — ${esc(to.map(i=>BOOK.find(p=>p.id===i).name).join(', '))}<br><small>눌러서 열기</small></div>`;
+    if(st.appDone) h+=`<div class="m u">됐어?</div><div class="tool">tg_sends_list(job_id)</div><div class="m c">✓ WORK ON+에서 확인되어 오후 2:20에 보냈습니다.</div>`;
+  }
+  $('#chat').innerHTML=h;
+}
+$('#chat').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a],[data-to],[data-tog]'); if(!b) return; const st=state[tab];
+  if(b.dataset.a==='full'||b.dataset.a==='sum'){st.step=1;st.sum=b.dataset.a==='sum'}
+  else if(b.dataset.to){st.to=[+b.dataset.to]}
+  else if(b.dataset.tog){const id=+b.dataset.tog;st.sel=st.sel||[];st.sel=st.sel.includes(id)?st.sel.filter(x=>x!==id):[...st.sel,id]}
+  else if(b.dataset.a==='picked'){st.to=st.sel.slice()}
+  else if(b.dataset.a==='yes'){st.step=2;st.done=true}
+  else if(b.dataset.a==='no'){st.step=2;st.done=false}
+  else if(b.dataset.a==='open'){show('app');return}
+  renderChat();
+});
+function renderApp(){
+  const open=drafts.filter(d=>!state[d.tab].appDone);
+  if(!open.length){$('#app').innerHTML=`<div class="empty">확인을 기다리는 글이 없습니다.<br><small>대화 예 4(단체방)나 확인 방식 '나'로 대화 예를 열면 여기에 생깁니다.</small></div>`;return}
+  const d=open[0];
+  $('#app').innerHTML=`<div class="sect">Claude가 만든 초안 · 10분 안에 확인 · ${esc(d.why)}</div>${preview(d.ex,d.to).replace('class="pv"','class="pv" style="margin:0 12px"')}
+  ${d.to.some(i=>BOOK.find(p=>p.id===i).kind==='group')?'<div class="note" style="margin:8px 12px">단체방: 지금 31명 · 나는 일반 참여자 · 느린 모드 없음. 보내기 직전 인원수를 다시 셉니다.</div>':''}
+  <div class="note" style="margin:8px 12px">글·받는 곳·첨부가 바뀌면 이 초안은 못 씁니다(다시 확인).</div>
+  <div class="foot" style="margin-top:12px"><button data-x="no">안 보냄</button><button class="go" data-x="yes">보내기</button></div>`;
+}
+$('#app').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const d=drafts.find(x=>!state[x.tab].appDone);state[d.tab].appDone=true;drafts=drafts.filter(x=>x!==d);
+  $('#app').innerHTML=`<div class="empty">${b.dataset.x==='yes'?'✓ 보냈습니다.':'보내지 않았습니다.'}<br><small>대화로 돌아가 "됐어?"를 보세요.</small></div>`;});
+let editId=null;
+function renderBook(){
+  const row=p=>`<div class="row" data-id="${p.id}"><div><div class="n">${esc(p.name)}</div><div class="s">${p.kind==='group'?`단체방 · ${p.members}명 · ${esc(orgName(p.org))}`:p.roles.map(r=>`<span class="chip ${r.until?'past':''}">${esc(orgName(r.org)+' '+r.title)}${r.until?' ~'+r.until:''}</span>`).join(' ')} ${p.aliases.map(a=>`<span class="chip" style="background:#fff">${esc(a)}</span>`).join(' ')}</div></div><span class="r">${esc(p.last)} · ${p.sent}통</span></div>
+  ${editId===p.id?`<div class="ed"><label><span>이름</span><input value="${esc(p.name)}"></label><label><span>별칭</span><input data-alias="${p.id}" placeholder="쉼표로 여럿" value="${esc(p.aliases.join(', '))}"></label>${p.kind==='person'?`<label><span>직책</span><input value="${esc(p.roles.filter(r=>!r.until).map(r=>orgName(r.org)+' '+r.title).join(', '))}"></label>`:''}<div class="ans"><button class="go" data-save="${p.id}">저장</button><button data-close>닫기</button><button style="color:var(--warn);margin-left:auto">휴지통</button></div></div>`:''}`;
+  const sorted=[...BOOK].sort((a,b)=>b.sent-a.sent);
+  $('#book').innerHTML=`<div class="sect">부르는 말 시험 — 대화에서 이렇게 부르면?</div>
+  <div class="in"><input id="q" placeholder="예: A 위원장 / 홍 위원장 / A / 길동 선배 / A노조 전 위원장" value="${esc(window._q||'')}"></div><div class="res" id="res"></div>
+  <div class="row" style="color:var(--acc);font-size:12px">＋ 최근 대화 상대에서 넣기 · ＋ 주요 인물 2명을 이을 수 있어요</div>
+  <div class="sect">사람 (자주 보낸 순)</div>${sorted.filter(p=>p.kind==='person').map(row).join('')}
+  <div class="sect">단체방</div>${sorted.filter(p=>p.kind==='group').map(row).join('')}
+  <div class="sect">조직 별칭</div>${ORGS.map(o=>`<div class="row"><div class="n">${esc(o.name)}</div><div class="s">${o.alias.map(a=>`<span class="chip" style="background:#fff">${esc(a)}</span>`).join(' ')||'별칭 없음'}</div></div>`).join('')}`;
+  showRes();
+  $('#q').addEventListener('input',e=>{window._q=e.target.value;showRes()});
+}
+function showRes(){
+  const q=(window._q||'').trim(); if(!q){$('#res').innerHTML='<span style="color:#aaa">위 칸에 써 보세요.</span>';return}
+  const r=resolve(q); const k={one:'정확히 하나',many:'여럿 — 되묻기',org_only:'조직만 — 누구?',past_title:'지난 직책 — 되묻기',none:'없음 — 텔레그램 찾기로'}[r.kind];
+  let body='';
+  if(r.kind==='one'||r.kind==='many') body=r.list.map(x=>esc(label(x.p))).join('<br>');
+  if(r.kind==='org_only') body=r.list.map(p=>esc(label(p))).join('<br>');
+  if(r.kind==='past_title') body=`전: ${esc(r.list[0].p.name)} (${esc(r.list[0].role.until)}까지) / 지금: ${esc(r.cur.map(c=>c.name).join(', '))}`;
+  $('#res').innerHTML=`<span class="k">${k}</span><span style="color:#999">낱말: ${r.t.map(esc).join(' + ')}</span><br>${body}`;
+}
+$('#book').addEventListener('click',e=>{
+  const s=e.target.closest('[data-save]'); if(s){const p=BOOK.find(x=>x.id===+s.dataset.save);p.aliases=document.querySelector(`[data-alias="${p.id}"]`).value.split(',').map(x=>x.trim()).filter(Boolean);editId=null;renderBook();return}
+  if(e.target.closest('[data-close]')){editId=null;renderBook();return}
+  if(e.target.closest('.ed')) return;
+  const r=e.target.closest('.row[data-id]'); if(r){editId=editId===+r.dataset.id?null:+r.dataset.id;renderBook();}
+});
+const LEG={
+ chat:`<b>대화 예</b><br>위쪽 꼬리표로 예를 바꾸고, 대화 안 단추를 눌러 진행합니다. 회색 작은 글은 Claude가 부르는 도구.<br><br><b>확인 방식</b><br>가 — 늘 대화 안 "예"(서버는 누가 "예"했는지 모름).<br>나 — 늘 WORK ON+ [보내기](가장 안전, 매번 앱).<br><b>★ 섞기</b> — 평소 1:1은 대화, 단체방·처음 사람·6명 넘게는 WORK ON+.<br><br>예4(또는 확인 방식 '나') 뒤 알림(검은 칸)을 누르면 WORK ON+ 확인 칸으로 갑니다.`,
+ app:`<b>WORK ON+ 보낼 글 확인</b><br>엄격 초안만 여기로 옵니다. 이 [보내기]는 WORK ON+ 로그인으로만 눌리고, Claude 연결 열쇠로는 서버가 거절합니다(두 겹).<br><br>텔레그램 말풍선 모양 미리 보기·받는 곳·첨부·단체방 인원수.`,
+ book:`<b>주소록</b><br>줄을 누르면 그 자리에서 고칩니다(별칭은 쉼표로, 저장 누르면 위 '부르는 말 시험'에 바로 반영).<br><br>직책 꼬리표에 줄이 그어진 것은 <b>지난 직책</b>.<br><br>시험해 볼 말: <i>A 위원장 · A노조위원장 · 홍 위원장 · 홍길동 · A · B · 길동 선배 · 위원장 · A노조 전 위원장 · 간부방 · 최가상</i>`
+};
+function show(which){
+  ['chatPane','appPane','bookPane'].forEach(id=>$('#'+id).classList.add('hide'));
+  if(which==='app'){$('#appPane').classList.remove('hide');renderApp();tab='app'}
+  else if(which==='book'){$('#bookPane').classList.remove('hide');renderBook();tab='book'}
+  else {$('#chatPane').classList.remove('hide');tab=which;renderChat()}
+  $('#legend').innerHTML=LEG[which==='app'?'app':which==='book'?'book':'chat'];
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===which));
+}
+$('#tabs').innerHTML=EX.map(e=>`<button role="tab" data-t="${e.id}">${e.tab}</button>`).join('')+'<button role="tab" data-t="app">WORK ON+ 확인 칸</button><button role="tab" data-t="book">주소록</button>';
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;state={};drafts=[];
+  document.querySelectorAll('#mode button').forEach(x=>x.setAttribute('aria-pressed',x===b));show(tab==='app'||tab==='book'?'e1':tab)});
+show('e1');
+</script>
+</body></html>

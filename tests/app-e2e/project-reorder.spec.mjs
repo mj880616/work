@@ -59,7 +59,8 @@ test('PC 1280: drag a row onto a sibling saves sort_order and every list shows t
  // 1단 교섭 사업 → before 정책 사업 (upper half of the row).
  await row(page,'pe').dragTo(row(page,'pa'),{targetPosition:{x:40,y:4}});
  await expect.poll(()=>listIds(page)).toEqual(['pe','pa','pc','pd','pg','pb']);
- expect(state.writes.map(w=>[w.id,w.body])).toEqual([['pe',{sort_order:10}],['pa',{sort_order:20}]]);
+ // 요청 3885: 화면이 먼저 바뀌고 서버 쓰기는 뒤에서 간다 — 쓰기는 기다려서 본다.
+ await expect.poll(()=>state.writes.map(w=>[w.id,w.body])).toEqual([['pe',{sort_order:10}],['pa',{sort_order:20}]]);
  expect(state.writes.every(w=>w.owner==='eq.home-test'&&!('parent_id' in w.body))).toBe(true);
  // 2단 설명회 → before 토론회 (siblings under 정책 사업); the 3단 사안 stays under 토론회.
  await row(page,'pg').dragTo(row(page,'pc'),{targetPosition:{x:40,y:4}});
@@ -68,6 +69,7 @@ test('PC 1280: drag a row onto a sibling saves sort_order and every list shows t
  await expect(page.locator('#ps3-children [data-ps3-project]')).toHaveText([/합성 하위 설명회/,/합성 하위 토론회/]);
  if(SHOT)await page.screenshot({path:SHOT+'/prj-order-pc-1280.png'});
  // Not siblings: 2단 onto 1단, and 1단 onto 2단 — nothing is written.
+ await expect.poll(()=>state.writes.length).toBe(3); // 앞 끌기의 쓰기가 다 간 뒤에 센다
  const before=state.writes.length;
  await row(page,'pc').dragTo(row(page,'pb'),{targetPosition:{x:40,y:4}});
  await row(page,'pb').dragTo(row(page,'pg'),{targetPosition:{x:40,y:30}});
@@ -105,7 +107,8 @@ test('phone 390: [순서 바꾸기] mode moves projects with ↑ ↓ among sibli
  if(SHOT)await page.screenshot({path:SHOT+"/prj-order-phone-390-mode.png"});
  await orderRow(page,'pb').locator('[data-ps3-order-move="-1"]').click();
  await expect.poll(()=>catalogIds(page)).toEqual(['pb','pa','pc','pd','pg','pe']);
- expect(state.writes.map(w=>[w.id,w.body.sort_order])).toEqual([['pb',10],['pa',20],['pe',30]]);
+ // 요청 3885: 화면이 먼저 바뀌고 서버 쓰기는 뒤에서 간다 — 쓰기는 기다려서 본다.
+ await expect.poll(()=>state.writes.map(w=>[w.id,w.body.sort_order])).toEqual([['pb',10],['pa',20],['pe',30]]);
  // Still in the mode, shown in the new order; 위로 turns off at the top and the focus moves on to 아래로.
  expect(await orderIds(page)).toEqual(['pb','pa','pc','pd','pg','pe']);await expect(toggle).toHaveText('완료');
  await expect(orderRow(page,'pb').locator('[data-ps3-order-move="-1"]')).toBeDisabled();
@@ -142,9 +145,11 @@ test('phone 390: a failed save says so and keeps the old order',async({page})=>{
  const {state,errors}=await fixture(page,{width:390,height:844,failPatch:true});
  await clickView(page,'projects');await page.locator('#ps3OrderBtn').click();
  await orderRow(page,'pe').locator('[data-ps3-order-move="-1"]').click();
- await expect(page.locator('#toast')).toHaveText('순서를 저장하지 못했어요. 다시 해 주세요.');
- expect(state.writes.length).toBe(1);expect(await catalogIds(page)).toEqual(['pa','pc','pd','pg','pb','pe']);
- expect(await orderIds(page)).toEqual(['pa','pc','pd','pg','pb','pe']);
+ // 요청 3885: 누르면 화면이 먼저 바뀌고, 거절되면 되돌리며 공용 알림 '저장하지 못했어요 [다시 시도]'가 뜬다.
+ await expect(page.getByText('저장하지 못했어요').first()).toBeVisible();await expect(page.getByRole('button',{name:'다시 시도'}).first()).toBeVisible();
+ await expect.poll(()=>catalogIds(page)).toEqual(['pa','pc','pd','pg','pb','pe']);
+ expect(state.writes.length).toBe(1);
+ await expect.poll(()=>orderIds(page)).toEqual(['pa','pc','pd','pg','pb','pe']);
  expect(errors).toEqual([]);
 });
 
