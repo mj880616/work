@@ -22,7 +22,7 @@ const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.s
 const item=(over={})=>({kind:'event',title:'가 지부 임금교섭 시작.',summary:'가 지부와 임금교섭 시작 합의.',date:'2026-10-20',sensitivity:'S1',source:'r1',event:'',same_as:'',counterparty:'',follow_up_on:'',decision_type:'',sure:true,reference:false,...over});
 const run={kind:'ledger_auto'};
 
-function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:id(500),workspace_id:WS,status:'done',started_at:FIRST_RUN,tokens_in:1,tokens_out:1}],seen=[],usage=[],ledgerMissing=false,recordReply=null,beginError=null,fail={},edits=[],features=null,biz=[],documents=[],weeklyRows=[],forms=undefined,profiles=[]}={}){
+function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:id(500),workspace_id:WS,status:'done',started_at:FIRST_RUN,tokens_in:1,tokens_out:1}],seen=[],usage=[],ledgerMissing=false,recordReply=null,beginError=null,fail={},edits=[],features=null,biz=[],documents=[],weeklyRows=[],forms=undefined,profiles=[],stage1=false,topics=[],outbox=[],evidencePrefix=true,changes=[],mcpLog=[]}={}){
   const calls={openai:[],rest:[],rpc:[],logs:[]};
   const db={
     app_workspace_members:[{workspace_id:WS,user_id:OWNER,role:'owner'},{workspace_id:OTHER_WS,user_id:STRANGER,role:'owner'},{workspace_id:WS,user_id:MEMBER,role:'member'}],
@@ -64,7 +64,13 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
       {id:id(24),workspace_id:WS,kind:'event',ledger_id:'EVT-0904',title:'이미 뽑은 임금교섭 사건',validity:'current',scope:'work',sensitivity:'S1',updated_at:RECENT},
       {id:id(25),workspace_id:WS,kind:'event',ledger_id:'EVT-0905',title:'폐기된 사건',validity:'retired',scope:'work',sensitivity:'S1',updated_at:RECENT},
     ],
-    app_ledger_organizations:[{id:id(30),workspace_id:WS,ledger_id:'ORG-0901',suborganization_id:ORG,status:'active'}],
+    app_ledger_organizations:[{id:id(30),workspace_id:WS,ledger_id:'ORG-0901',name:'가 지부',aliases:[],suborganization_id:ORG,status:'active'}],
+    // 요청 #4696 2단계: 주제·할 일 보낼 줄(1단계 DB가 들어간 stage1일 때만 있음)·번호 머리말·사람이 손댄 자국.
+    app_ledger_topics:structuredClone(topics),
+    app_ledger_task_outbox:structuredClone(outbox),
+    app_ledger_id_counters:evidencePrefix?[{workspace_id:WS,scope:'evidence'}]:[],
+    app_ledger_record_changes:structuredClone(changes),
+    app_mcp_write_log:structuredClone(mcpLog),
     app_ledger_sources:[{id:id(40),workspace_id:WS,location:`web2:basket:${id(1)}`,status:'active'}],
     app_ledger_record_sources:[{id:id(41),workspace_id:WS,record_id:id(24),source_id:id(40)}],
     app_ledger_links:[{id:id(42),workspace_id:WS,record_id:id(23),target_organization_id:id(30)}],
@@ -82,6 +88,7 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
     if(op==='in')return val.slice(1,-1).split(',').map(v=>v.replace(/^"|"$/g,'')).includes(String(cell));
     if(op==='is')return val==='null'?cell==null:val==='true'?cell===true:cell===false;
     if(op==='not'&&val==='is.null')return cell!=null;
+    if(op==='not')return cell!=null&&!cmp(cell,val.slice(0,val.indexOf('.')),val.slice(val.indexOf('.')+1));
     throw new Error('op '+op);
   };
   const instant=(k,v)=>/_at$/.test(k)&&typeof v==='string'&&v.includes('T')?new Date(v).toISOString():v;
@@ -89,7 +96,7 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
     for(const [k,v] of url.searchParams){
       if(['select','limit','order','on_conflict'].includes(k))continue;
       if(k==='or'){ // or=(col.op.val,col.op.val)
-        const any=v.slice(1,-1).split(',').some(part=>{const [col,op,...rest]=part.split('.');const val=rest.join('.');return cmp(instant(col,row[col]),op,instant(col,val));});
+        const any=v.slice(1,-1).split(/,(?![^(]*\))/).some(part=>{const [col,op,...rest]=part.split('.');const val=rest.join('.');return cmp(instant(col,row[col]),op,instant(col,val));});
         if(!any)return false;continue;
       }
       const i=v.indexOf('.'),op=v.slice(0,i),val=v.slice(i+1);
@@ -112,7 +119,9 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
       if(!r||wsOwner[r.workspace_id]!==uid)return respond({code:'42501',message:'LEDGER_AUTO_NOT_OWNER'},403);
       if(recordReply)return respond(recordReply(args));
       const b=args.p_batch;
-      assert.deepEqual(Object.keys(b).sort(),['excluded','items','needs_check','sources','tokens_in','tokens_out']);
+      // 1단계 DB 전(옛 함수)에는 옛 칸만 보낸다.
+      assert.deepEqual(Object.keys(b).sort(),stage1?['counts','excluded','items','needs_check','our_tasks','sources','tokens_in','tokens_out']:['excluded','items','needs_check','sources','tokens_in','tokens_out']);
+      if(!stage1)for(const i of b.items){assert.ok(['new','add_source'].includes(i.op)&&!('target_item' in i)&&!('locator' in i)&&!('said_on' in i)&&i.kind!=='evidence');assert.ok(i.kind==='change'||!('belongs_to' in i||'belongs_to_item' in i));}
       for(const s of b.sources){
         const i=db.app_ledger_auto_sources.findIndex(x=>x.workspace_id===r.workspace_id&&x.source_kind===s.kind&&x.source_id===s.id);
         const row={workspace_id:r.workspace_id,source_kind:s.kind,source_id:s.id,seen_updated_at:s.updated_at,last_run_id:r.id};
@@ -120,7 +129,7 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
       }
       r.status='done';
       return respond({ok:true,run_id:r.id,sources_seen:b.sources.length,records_new:b.items.filter(i=>i.op==='new').length,
-        changes_linked:b.items.filter(i=>i.belongs_to).length,sources_added:b.items.filter(i=>i.op==='add_source').length,needs_check:b.needs_check.length,skipped:0,excluded:b.excluded});
+        changes_linked:b.items.filter(i=>i.belongs_to).length,sources_added:b.items.filter(i=>i.op==='add_source').length,needs_check:b.needs_check.length,skipped:0,excluded:b.excluded,...(stage1?{replaced:b.items.filter(i=>i.op==='replace').length,held:0,attached:0,tasks:b.our_tasks.length,tasks_dropped:0}:{})});
     }
     throw new Error('unexpected rpc '+name);
   };
@@ -134,6 +143,7 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
     const uid=users[bearer];assert.ok(uid,'REST only with the caller token');
     if(url.pathname==='/rest/v1/rpc/app_my_features'){calls.features=(calls.features||0)+1;if(features==='missing')return respond({code:'PGRST202',message:'function not found'},404);return respond((features??{[OWNER]:['calls','telegram']})[uid]||[]);}
     const table=url.pathname.replace('/rest/v1/','');calls.rest.push({table,method,query:decodeURIComponent(url.search),body:init.body,uid});
+    if(table==='app_ledger_task_outbox'&&!stage1)return respond({code:'PGRST205',message:'schema cache'},404);
     if(table==='app_calendar_work_refs'&&!callsReady)return respond({code:'PGRST205',message:'schema cache'},404);
     if(table==='app_feed_items'&&feedFail)return respond({message:'synthetic db detail'},500);
     if(ledgerMissing&&(table.startsWith('app_ledger_')||table.startsWith('rpc/app_auto_')))return respond({code:'PGRST205',message:'schema cache'},404);
@@ -170,7 +180,7 @@ const refOf=(o,text)=>sentOf(o).records.find(r=>r.text.includes(text)).ref;
 const batchOf=h=>h.calls.rpc.find(c=>c.name==='app_auto_ledger_record').args.p_batch;
 const RPC_ORDER=h=>h.calls.rpc.map(c=>c.name);
 
-test('six materials only (no diary·archived·AI-excluded·foreign·before start), S2 titles never sent, one shared OpenAI call, DB functions with the caller token',async()=>{
+test('six materials only (no diary·archived·AI-excluded·foreign·before start), S2 records are compared too (2026-12-18 사용자 결정), one shared OpenAI call, DB functions with the caller token',async()=>{
   const h=harness({openai:[o=>respond(answer([item({source:refOf(o,'임금교섭 시작')}),
     item({kind:'decision',title:'위원회 안건 채택.',summary:'안건 채택.',source:refOf(o,'안건'),decision_type:'adopted',date:TODAY}),
     item({kind:'commitment',title:'상대 기관 자료 제공 약속.',summary:'다음 주까지 자료 제공 약속.',source:refOf(o,'약속'),counterparty:'가상 상대 기관',follow_up_on:'2026-10-30'}),
@@ -182,12 +192,13 @@ test('six materials only (no diary·archived·AI-excluded·foreign·before start
   assert.equal(h.calls.openai.length,1);
   const o=h.calls.openai[0],material=o.input[1].content;
   assert.equal(o.store,false);assert.equal(o.tools,undefined);assert.equal(o.text.format.name,'ledger_auto');assert.equal(o.text.format.strict,true);
-  for(const hidden of [SECRET,'ARCHIVED_TEXT','EXCLUDED_TEXT','FOREIGN_TEXT','FOREIGN_ORG_TEXT','BEFORE_START_TEXT','FOREIGN_EVENT',S2_TITLE,'EVT-0902','EVT-0905',OWNER,WS,id(1)])
+  for(const hidden of [SECRET,'ARCHIVED_TEXT','EXCLUDED_TEXT','FOREIGN_TEXT','FOREIGN_ORG_TEXT','BEFORE_START_TEXT','FOREIGN_EVENT','EVT-0905',OWNER,WS,id(1)])
     assert.ok(!material.includes(hidden),hidden+' must not be sent');
   const sent=sentOf(o);
   assert.deepEqual(sent.records.map(r=>r.type).sort(),['노트','담당조직 기록','사업 보고(교섭)','사업 보고(회의)','업데이트','업무일지 한 줄','프로젝트 기록']);
   assert.ok(sent.records.every(r=>/^r\d+$/.test(r.ref)),'only short per-run refs');
-  assert.ok(sent.known_records.every(r=>['EVT-0901','DEC-0901','EVT-0904'].includes(r.id)));
+  assert.ok(sent.known_records.every(r=>['EVT-0901','EVT-0902','DEC-0901','EVT-0904'].includes(r.id)));
+  assert.ok(sent.known_records.some(r=>r.id==='EVT-0902'),'빼면 같은 사건이 또 생긴다(설계 4.2)');
   const notesQuery=h.calls.rest.find(c=>c.table==='app_notes').query;
   assert.match(notesQuery,/kind=in\.\(basket,note,diary\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
   assert.deepEqual(RPC_ORDER(h),['app_auto_ledger_begin','app_auto_ledger_record']);
@@ -244,7 +255,7 @@ test('dedup layer 2: seen sources are skipped without AI; an edited source is re
   assert.ok(b.items.every(i=>['new','add_source'].includes(i.op)));
 });
 
-test('dedup layer 3: same_as adds a source to a sent record, event attaches a change; unknown, S2, retired or other-workspace ids are not used',async()=>{
+test('dedup layer 3: same_as adds a source to a sent record (S2 too), event attaches a change; unknown, retired or other-workspace ids are not used',async()=>{
   const h=harness({openai:[o=>{const r1=refOf(o,'2차 일정'),r2=refOf(o,'위원회 구성');return respond(answer([
     item({source:r1,same_as:'DEC-0901',title:'교섭 위원 확정(같은 일).'}),
     item({kind:'change',source:r1,event:'EVT-0901',title:'노선 쟁점 2차 일정.'}),
@@ -256,11 +267,11 @@ test('dedup layer 3: same_as adds a source to a sent record, event attaches a ch
   assert.equal((await post(h.handler,run)).status,200);
   const b=batchOf(h),byTitle=t=>b.items.find(i=>i.title===t);
   assert.deepEqual(b.items.find(i=>i.op==='add_source'),{op:'add_source',target:'DEC-0901',source:{kind:'org_update',id:id(11),title:'Web2 담당조직 기록 2026-10-24 (가 지부)',doc_type:'internal_doc',source_date:'2026-10-24',sensitivity:'S1'}});
-  assert.equal(b.items.filter(i=>i.op==='add_source').length,1);
+  assert.deepEqual(b.items.filter(i=>i.op==='add_source').map(i=>i.target),['DEC-0901','EVT-0902']);
   assert.equal(byTitle('노선 쟁점 2차 일정.').kind,'change');assert.equal(byTitle('노선 쟁점 2차 일정.').belongs_to,'EVT-0901');
-  for(const t of ['S2 기록과 같다고 함.','남의 기록과 같다고 함.'])assert.equal(byTitle(t).op,'new');
+  for(const t of ['남의 기록과 같다고 함.'])assert.equal(byTitle(t).op,'new');
   for(const t of ['폐기 사건에 이어 붙이려 함.','사건 아닌 기록에 이어 붙이려 함.']){assert.equal(byTitle(t).kind,'event');assert.equal(byTitle(t).belongs_to,undefined);}
-  assert.ok(!JSON.stringify(b).includes('EVT-0902')&&!JSON.stringify(b).includes('EVT-0903')&&!JSON.stringify(b).includes('EVT-0905'));
+  assert.ok(!JSON.stringify(b).includes('EVT-0903')&&!JSON.stringify(b).includes('EVT-0905'));
 });
 
 test('source is required: items without a sent ref, with bad fields, or without a counterparty are dropped',async()=>{
@@ -457,18 +468,20 @@ test('call: an item whose title equals a sent record title becomes add_source (s
   assert.equal(batchOf(h3).items[0].op,'add_source');
 });
 
-test('call: known_records also get records dated within 7 days of the call (after org-matched ones, S2 never)',async()=>{
+test('call: known_records also get records dated within 7 days of the call; waiting promises go to open_commitments whatever their age',async()=>{
   const h=harness({...callOnly([callRow(1,{organization_id:null})]),openai:[o=>{
       const ids=sentOf(o).known_records.map(r=>r.id);
       assert.ok(ids.includes('EVT-0901'),'EVT-0901 is dated 2026-10-10 → outside ±7 days of 10/24 but still sent by the old recent fill');
       return respond(answer([]));}]});
-  h.db.app_ledger_records.push({id:id(26),workspace_id:WS,kind:'commitment',ledger_id:'COM-0901',title:'기준일이 가까운 약속',validity:'current',scope:'work',sensitivity:'S1',updated_at:'2026-01-01T00:00:00.000Z',date_start:'2026-10-20'},
-    {id:id(27),workspace_id:WS,kind:'commitment',ledger_id:'COM-0902',title:S2_TITLE+' 약속',validity:'current',scope:'work',sensitivity:'S2',updated_at:'2026-01-01T00:00:00.000Z',date_start:'2026-10-20'});
+  h.db.app_ledger_records.push({id:id(26),workspace_id:WS,kind:'commitment',ledger_id:'COM-0901',title:'기준일이 가까운 약속',counterparty:'가상 기관',commitment_status:'waiting',follow_up_on:null,validity:'needs_check',scope:'work',sensitivity:'S1',updated_at:'2026-01-01T00:00:00.000Z',date_start:'2026-10-20'},
+    {id:id(27),workspace_id:WS,kind:'commitment',ledger_id:'COM-0902',title:S2_TITLE+' 약속',counterparty:'가상 기관',commitment_status:'waiting',follow_up_on:'2026-10-30',validity:'current',scope:'work',sensitivity:'S2',updated_at:'2026-01-01T00:00:00.000Z',date_start:'2026-10-20'});
   assert.equal((await post(h.handler,run)).status,200);
   const q=h.calls.rest.filter(c=>c.table==='app_ledger_records').map(c=>c.query).find(x=>/date_start=gte\.2026-10-18/.test(x));
-  assert.ok(q&&/date_start=lte\.2026-11-01/.test(q)&&/validity=eq\.current/.test(q)&&/sensitivity=in\.\(S0,S1\)/.test(q));
-  const sentIds=sentOf(h.calls.openai[0]).known_records.map(r=>r.id);
-  assert.ok(sentIds.includes('COM-0901'));assert.ok(!sentIds.includes('COM-0902'));
+  assert.ok(q&&/date_start=lte\.2026-11-01/.test(q)&&/validity=in\.\(current,needs_check\)/.test(q)&&!/sensitivity=/.test(q));
+  const open=sentOf(h.calls.openai[0]).open_commitments;
+  assert.deepEqual(open.map(r=>r.id).sort(),['COM-0901','COM-0902'],'확인필요·S2 약속도 빠지지 않는다(설계 A1.2 구멍 1·2)');
+  assert.deepEqual(open.find(r=>r.id==='COM-0902'),{id:'COM-0902',title:S2_TITLE+' 약속',with:'가상 기관',due:'2026-10-30',since:'2026-10-20'},'상대와 기한을 함께 보낸다(구멍 3)');
+  assert.equal(open.find(r=>r.id==='COM-0901').unsure,true);
   assert.match(auto.LEDGER_AUTO_INSTRUCTIONS,/통화인 글은[^\n]*known_records에 같은 일이 있으면 새로 만들지 말고 same_as/);
 });
 
@@ -759,4 +772,65 @@ test('DAY-합치기: a diary merged and never edited since is stamp-only; edited
   const handler=(await import('node:fs')).readFileSync(new URL('../../supabase/functions/ai-assist/handler.ts',import.meta.url),'utf8');
   assert.match(handler,/kind === "diary" && mergedUntouched\(n\)\) stampOnly\.push\(src\)/);
   assert.match(handler,/kind: n\.kind === "diary" \? "work"/);
+});
+
+// 요청 #4696 2단계: 1단계 DB가 들어간 작업공간에서 서버가 읽는 것(약속 목록·대체 사슬·사람이 손댄 자국·바깥에서 온 줄)과 보내는 묶음.
+const v2item=(over={})=>item({skip:'',event_item:0,same_item:0,effect:'',quote:'',said_by:'',said_where:'',topic:'',organizations:[],event_turn:'',decision_reason:'',evidence_type:'',source_name:'',...over});
+const answer2=(items,our_tasks=[],outdated=[])=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items,our_tasks,outdated})}]}],usage:{input_tokens:6000,output_tokens:500}});
+const promiseRow=(n,over={})=>({id:id(n),workspace_id:WS,kind:'commitment',ledger_id:`COM-09${n}`,title:'자료 제공 약속',counterparty:'상대 기관',commitment_status:'waiting',follow_up_on:'2026-10-27',follow_up_basis:'stated',validity:'current',scope:'work',sensitivity:'S1',date_start:'2026-07-01',updated_at:'2026-07-01T00:00:00.000Z',...over});
+
+test('#4696: 오래된 약속도 견주어 기한이 바뀌면 replace로, 우리 쪽 약속은 보낼 줄로, 글을 쓴 때를 함께 보낸다',async()=>{
+  const h=harness({stage1:true,topics:[{workspace_id:WS,ledger_id:'TOP-0901',name:'가상 주제',aliases:[],description:'',status:'active',sort_order:1}],
+    outbox:[{workspace_id:WS,title:'앞서 보낸 일',counterparty:'상대 기관',due_on:null,created_at:'2026-10-20T00:00:00.000Z'}],
+    openai:[o=>{const m=sentOf(o);
+      assert.equal(m.open_commitments[0].id,'COM-0950');assert.deepEqual(m.topics.map(t=>t.id),['TOP-0901']);assert.deepEqual(m.our_known.map(t=>t.title),['앞서 보낸 일']);
+      const r=refOf(o,'상대 기관이 자료를');
+      return respond(answer2([v2item({kind:'commitment',title:'자료 제공 약속',counterparty:'상대 기관',source:r,same_as:'COM-0950',effect:'changed',follow_up_on:'2026-10-31',quote:'상대 기관이 자료를 다음 주까지 주기로 약속'})],
+        [{title:'상대 기관에 회신 보내기',counterparty:'상대 기관',due_on:'',quote:'상대 기관 회신 대기',source:refOf(o,'WORK_TEXT')}]));}]});
+  h.db.app_ledger_records.push(promiseRow(50));
+  h.db.app_notes.find(n=>n.id===id(6)).created_at='2026-10-24T01:30:00.000Z';
+  const res=await post(h.handler,run);assert.equal(res.status,200);const body=await res.json();
+  assert.equal(body.replaced,1);assert.equal(body.tasks,1);
+  const b=batchOf(h);
+  assert.equal(b.items[0].op,'replace');assert.equal(b.items[0].target,'COM-0950');assert.equal(b.items[0].set.follow_up_on,'2026-10-31');
+  assert.equal(b.our_tasks[0].source.id,id(6));
+  assert.equal(b.sources.find(s=>s.id===id(6)).written_at,'2026-10-24T01:30:00.000Z');
+  const logs=JSON.stringify(h.calls.logs);for(const x of ['상대 기관','자료 제공','회신'])assert.ok(!logs.includes(x),x);
+});
+
+test('#4696: 대체된 기록은 이어진 새 기록으로 견주고, 폐기한 기록은 다시 만들지 않는다고 알린다',async()=>{
+  const seen=['note:'+id(5),'work:'+id(6),'meeting:'+id(10),'meeting:'+id(14),'org_update:'+id(11),'project_update:'+id(13)].map(k=>{const [kind,sid]=k.split(':');return {workspace_id:WS,source_kind:kind,source_id:sid,seen_updated_at:RECENT,last_run_id:id(500)};});
+  const h=harness({stage1:true,seen,openai:[o=>{const a=sentOf(o).records[0].already;
+    assert.deepEqual(a.map(r=>[r.id,r.dropped===true]).sort(),[['COM-0952',false],['EVT-0905',true]]);
+    return respond(answer2([v2item({title:'폐기된 사건',source:'r1',event_turn:'settled'})]));}]});
+  h.db.app_ledger_records.push(promiseRow(51,{validity:'superseded',superseded_by:id(52)}),promiseRow(52));
+  h.db.app_ledger_record_sources=[{id:id(41),workspace_id:WS,record_id:id(51),source_id:id(40)},{id:id(42),workspace_id:WS,record_id:id(25),source_id:id(40)}];
+  assert.equal((await post(h.handler,run)).status,200);
+  assert.deepEqual(batchOf(h).items,[]);assert.equal(batchOf(h).counts.retired_again,1);
+});
+
+test('#4696: 사용자가 손댄 기록은 확인필요로 바꾸지 않는다(못 읽으면 바꾸지 않는 쪽)',async()=>{
+  const ask=o=>respond(answer2([v2item({kind:'commitment',title:'자료 제공 약속',counterparty:'상대 기관',source:refOf(o,'상대 기관이 자료를'),same_as:'COM-0950',effect:'fulfilled',quote:'상대 기관이 자료를 다음 주까지 주기로 약속',sure:false})]));
+  const go=async(opts,edit=()=>{})=>{const h=harness({stage1:true,openai:[ask],...opts});h.db.app_ledger_records.push(promiseRow(50));edit(h);assert.equal((await post(h.handler,run)).status,200);return batchOf(h).needs_check;};
+  assert.deepEqual(await go({}),[{record:'COM-0950'}]);
+  assert.deepEqual(await go({mcpLog:[{workspace_id:WS,kind:'ledger',target_id:id(50),action:'supersede',undone_at:null}]}),[]);
+  assert.deepEqual(await go({changes:[{workspace_id:WS,record_id:id(50),route:'correction',action:'created'}]}),[]);
+  assert.deepEqual(await go({mcpLog:[{workspace_id:WS,kind:'ledger',target_id:id(51),action:'add',undone_at:null}]},h=>h.db.app_ledger_records.push(promiseRow(51,{validity:'superseded',superseded_by:id(50)}))),[],'앞 기록을 사용자가 넣었음');
+  assert.deepEqual(await go({fail:{app_mcp_write_log:true}}),[]);
+});
+
+test('#4696: 통화·소식에서 옮겨 온 조직 기록, 주소로 가져온 노트·뉴스 메모에서는 우리 쪽 할 일을 만들지 않는다',async()=>{
+  const line='우리가 가상회사에 의견서를 주기로 함';
+  const tasks=async edit=>{const h=harness({stage1:true,openai:[o=>respond(answer2([],[{title:'가상회사에 의견서 보내기',counterparty:'가상회사',due_on:'',quote:line,source:refOf(o,line)}]))]});edit(h.db);assert.equal((await post(h.handler,run)).status,200);return batchOf(h).our_tasks.length;};
+  const org=k=>db=>Object.assign(db.app_suborganization_updates[0],{raw_text:line,source_kind:k});
+  assert.equal(await tasks(org('user')),1);assert.equal(await tasks(org('feed')),0);assert.equal(await tasks(org('memorable')),0);
+  const note=meta=>db=>Object.assign(db.app_notes.find(n=>n.id===id(5)),{raw_text:line,metadata:meta});
+  assert.equal(await tasks(note({})),1);assert.equal(await tasks(note({source:{kind:'url'}})),0);assert.equal(await tasks(note({news_item_id:id(9)})),0);
+});
+
+test('#4696: 약속이 100건을 넘으면 이번 글과 같은 조직의 약속부터 보내고 잘린 수를 남긴다',async()=>{
+  const h=harness({stage1:true,openai:[o=>{const ids=sentOf(o).open_commitments.map(r=>r.id);assert.equal(ids.length,100);assert.equal(ids[0],'COM-0300');return respond(answer2([]));}]});
+  for(let n=200;n<=300;n++)h.db.app_ledger_records.push(promiseRow(n,{ledger_id:`COM-0${n}`}));
+  h.db.app_ledger_links.push({id:id(43),workspace_id:WS,record_id:id(300),target_organization_id:id(30)});
+  assert.equal((await post(h.handler,run)).status,200);assert.equal(batchOf(h).counts.commitments_cut,1);
 });
