@@ -71,7 +71,7 @@ async function fixture(page, { content = 'ok', features = ['calls'], prefs = {} 
   return { state, server };
 }
 async function openPhotos(page) {
-  await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+  { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   await expect(page.locator('#photosView')).toBeVisible();
 }
 const cells = page => page.locator('#photosRoot [data-photos-list] [data-photos-open]');

@@ -5,8 +5,8 @@ const phone = page => (page.viewportSize()?.width ?? 0) <= 760;
 // 줄 넷(글자 순서를 볼 때). PC는 왼쪽 하위 줄 — 좁은 PC 틀(884)에서 칸 머리가 맡아 안 보이는 첫 줄도 글자는 센다.
 export const readRows = page => (phone(page)
   ? page.locator('[data-read-bar]:visible .ds-seg-btn')
-  : page.locator('#appView > .app-nav [data-nav-sub="read"] .nav-sub-btn'));
+  : page.locator('#appView > .app-nav [data-nav-sub="note"] .nav-sub-btn'));
 // 지금 고른 칸(폰 = 막대의 눌린 칸, PC = 왼쪽 고른 줄).
 export const readPicked = page => (phone(page)
   ? page.locator('[data-read-bar]:visible [aria-pressed="true"]')
-  : page.locator('#appView > .app-nav [data-nav-sub="read"] .nav-sub-btn[aria-current]'));
+  : page.locator('#appView > .app-nav [data-nav-sub="note"] .nav-sub-btn[aria-current]'));

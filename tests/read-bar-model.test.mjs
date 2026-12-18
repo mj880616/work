@@ -48,6 +48,7 @@ test('머리 제목(RLB1): 네 화면 모두 글자는 \'읽기\', 읽을 거리
   assert.ok(isReadView('recs') && !isReadView('files'));
 });
 
-test('[읽기] 칸은 맨 위 하위 탭 줄 대신 아래 막대를 쓴다(menu-model bottomBar)', () => {
-  assert.equal(ITEMS.find(i => i.id === 'read')?.bottomBar, true);
+test('[노트] 칸 안 읽기 줄은 맨 위 하위 탭 줄 대신 아래 막대를 쓴다(menu-model bottomBar, MENU125: [읽기]는 [노트] 안)', () => {
+  assert.equal(ITEMS.find(i => i.id === 'note')?.bottomBar, true);
+  assert.equal(ITEMS.some(i => i.id === 'read'), false);
 });

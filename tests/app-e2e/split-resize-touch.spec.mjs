@@ -59,7 +59,7 @@ async function now(page,width){
   await page.setViewportSize({width,height:900});
   await openHome(page);await newsServer(page);
   if(width<=760){await page.locator('#mobileMenuTab').click();await clickSheetItem(page,'읽을 거리')}
-  else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // [읽기] 칸 = 첫 하위 [읽을 거리](now-detail.spec와 같은 길)
+  else await clickView(page, 'outside'); // [읽기] 칸 = 첫 하위 [읽을 거리](now-detail.spec와 같은 길)
   await expect(page.locator('#outsideRoot')).toHaveAttribute('data-detail','open');
 }
 async function reports(page,width){

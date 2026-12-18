@@ -8,9 +8,9 @@ import {test,expect} from '@playwright/test';
 import {folderSheet,pickInSheet} from './helpers/folder-sheet.mjs';
 import {pressRowAct,sendSheet} from './helpers/nbx-act.mjs';
 import {openHome} from './helpers/home-entry.mjs';
-import {openRowMenuOn,fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
+import {fingerIfPhone} from './helpers/finger.mjs'; 
 // PCM2: 넓은 화면(761px~)은 업무 제안·가족·소식 줄 ⋯ 없음(우클릭·꾹 누르기) — 업데이트 줄(u:)은 제 ⋯ 그대로.
-const rowActs4=(width,row='')=>String(row).startsWith('u:')||width<=760?['이미 함','참고함','무시','⋯']:['이미 함','참고함','무시'];
+const rowActs4=(width,row='')=>['이미 함','참고함','무시',String(row).startsWith('u:')?'⋯':'보낼 곳']; // FORGET-보낼곳바깥단추(2026-12-18 사용자 결정): 메뉴 항목이 하나뿐인 가족 줄은 모든 폭에서 ⋯ 대신 [보낼 곳]
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const famId='f0000000-0000-4000-8000-000000000001';
@@ -87,11 +87,11 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   await expect(fam).toBeVisible();
   // MU2-2: 노트 갈래는 ⋯ [보낼 곳…] 하위 창 맨 위. 가족 줄은 [가족 노트에]만(업무 제안 줄은 FORGETWORK로 없앴다).
   await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width));
-  const menu=page.locator('#forgetRowMenu [data-nbx-menu-act]'),send=sendSheet(page).locator('[data-nbx-send]');
-  await openRowMenuOn(fam,'.nbx-more');
-  await expect(menu).toHaveText(['할 일로','보낼 곳…']);
-  await page.locator('#forgetRowMenu [data-nbx-menu-act="send"]').click();
-  await expect(send).toHaveText(['가족 노트에','일정으로','다른 노트에']);
+  const send=sendSheet(page).locator('[data-nbx-send]');
+  // FORGET-보낼곳바깥단추: 가족 줄은 ⋯ 없이 [보낼 곳] 단추 → 보낼 곳 창.
+  await expect(fam.locator('.nbx-more')).toHaveCount(0);
+  await fam.getByRole('button',{name:'보낼 곳',exact:true}).click();
+  await expect(send).toHaveText(['가족 노트에','일정으로','할 일로','다른 노트에']);
   await shot(page,`menu-${width}`);
   await page.keyboard.press('Escape');await expect(sendSheet(page)).toBeHidden();
   await shot(page,`rows-${width}`);
