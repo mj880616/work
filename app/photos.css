@@ -96,7 +96,7 @@
 #appView #photosView .photos-top{ display:flex; align-items:center; gap:6px; margin:4px 0; }
 /* PHOTO-연도막대겹침(S49-45): 막대는 보기 칩·출처 버튼 줄 아래(top은 photos.js가 줄 바닥에 맞춤)부터. 누르는 폭 44px·손잡이 높이 44px(눈에 보이는 것은 가늘게).
    평소엔 감춰져 있다가 스크롤·끌기·(PC) 마우스를 대면 나타난다. 감췄을 땐 터치를 받지 않아 사진 누르기·꾹 누르기와 겹치지 않는다. */
-#appView #photosView .photos-rail{ position:fixed; right:0; z-index:4; top:calc(var(--kptu-topbar-height,56px) + 72px); bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom) + 16px); width:var(--photos-rail-grab,64px); touch-action:none; cursor:ns-resize; opacity:0; pointer-events:none; transition:opacity .2s; -webkit-tap-highlight-color:transparent; user-select:none; }
+#appView #photosView .photos-rail{ position:fixed; right:0; z-index:4; top:calc(var(--kptu-topbar-height,56px) + 72px); bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom) + 16px); width:var(--photos-rail-grab,64px); touch-action:none; cursor:ns-resize; opacity:0; pointer-events:none; transition:opacity .2s; -webkit-tap-highlight-color:transparent; user-select:none; }
 #appView #photosView .photos-rail.is-awake,#appView #photosView .photos-rail:focus-visible{ opacity:1; }
 @media (hover:hover) and (pointer:fine){ #appView #photosView .photos-rail{ width:16px; } #appView #photosView .photos-rail.is-awake,#appView #photosView .photos-rail:focus-visible{ width:var(--photos-rail-grab,64px); } }
 #appView #photosView .photos-rail[hidden]{ display:none; }

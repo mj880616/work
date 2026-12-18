@@ -59,6 +59,8 @@ for(const width of [412,700]){
     await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:null});
     await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','life','files','team','menu']);
     expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([7]);
+    // 처음 모양(index.html)은 다시 그리지 않으므로 CSS 기본 칸 수가 단추 수와 같아야 한다 — 다르면 [메뉴]가 둘째 줄로 밀리거나 오른쪽이 빈다.
+    expect(await page.locator('#appView .mobile-tabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(7);
     expect(await labelsFit(page)).toEqual([]);
   });
 }
