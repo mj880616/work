@@ -29,8 +29,7 @@
   --kptu-radius-sm:6px;
   --kptu-radius-md:8px;
   --kptu-radius-lg:12px;
-  --kptu-radius-pill:999px;
-  --kptu-radius-tag:var(--ds-tag-radius);
+  --kptu-radius-pill:999px; --kptu-radius-tag:var(--ds-tag-radius);
   --kptu-shadow-float:0 8px 24px rgba(20,33,48,.08);
   --kptu-shadow-modal:0 24px 64px rgba(20,33,48,.16);
   --kptu-control-height:36px;
