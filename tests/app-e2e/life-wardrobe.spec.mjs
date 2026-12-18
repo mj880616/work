@@ -275,7 +275,19 @@ for (const [label, width, height, touch] of SIZES) test.describe(`자세히 ${la
     await expect(memo).toHaveValue('가상 메모'); await expect(memo).toBeFocused(); await memo.pressSequentially(' 둘');
     await view(page).locator('[data-lw-kind=""]').click(); await expect.poll(() => row(U(101)).raw_text).toBe('가상 메모 둘');
     await expect(memo).toHaveValue('가상 메모 둘');
-    await card.locator('[data-lw-open]').click(); await expect(detail(page).locator('[data-lw-memo]')).toHaveValue('가상 메모 둘');
+    // 메모를 쓰다가 다른 옷을 누르면 한 번에 열리고, 쓰던 글은 저장된다.
+    await memo.click(); await memo.press('End'); await memo.pressSequentially(' 셋');
+    await view(page).locator(`[data-lw-open="${U(102)}"]`).click(); await expect(detail(page).locator('[data-lw-title]')).toHaveValue('가상 면바지');
+    await expect.poll(() => row(U(101)).raw_text).toBe('가상 메모 둘 셋');
+    await page.keyboard.press('Escape'); await expect(detail(page)).toBeHidden();
+    await card.locator('[data-lw-open]').click(); await expect(detail(page).locator('[data-lw-memo]')).toHaveValue('가상 메모 둘 셋');
     expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
   });
+});
+
+test('[자세히]: 여러 줄 메모는 처음부터 다 보인다', async ({ page }) => {
+  const notes = [note(U(101), '가상 회색 니트', U(2), { raw_text: '한 줄\n두 줄\n세 줄\n네 줄' })];
+  await open(page, 412, 860, { folders: closet({ wardrobe: { on: true, look: 'detail' }, life: 'wardrobe' }), notes });
+  const memo = view(page).locator('[data-lw-memo-in]'); await expect(memo).toBeVisible();
+  expect(await memo.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });

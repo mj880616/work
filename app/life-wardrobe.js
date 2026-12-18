@@ -27,6 +27,7 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {dateLabel} from './date-field.js';
 import {iconSvg} from './tree-icons.js';
 import {notify} from './small-notice.js';
+import {fitAll} from './auto-grow.js';
 import * as lock from './feature-lock.js';
 
 const VIEW = 'wardrobe', EMPTY = '아직 옷이 없어요', EMPTY_HINT = '위 [＋ 새 옷]으로 사진부터 넣어요';
@@ -142,6 +143,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     drawing = true; list.innerHTML = headHtml(rows) + body; drawing = false;
     const chipBox = list.querySelector('.lw-chips'); if (chipBox) chipBox.scrollLeft = chipsAt;
     for (const slot of list.querySelectorAll('[data-lw-photo]')) fillPhoto(slot, noteOf(slot.dataset.lwPhoto), 'small');
+    fitAll(list); // 여러 줄 메모는 처음부터 다 보인다
     const bar = list.querySelector('[data-lw-bar]');
     if (bar) { bindSelectBarMenu(bar, {rows: () => [...pick.items || []].map(id => cardEl(id)).filter(Boolean), count: () => pick.size}); fitSelectBar(bar); }
     if (writing) { const t = list.querySelector(`[data-lw-memo-in="${CSS.escape(writing.id)}"]`); if (t) { t.value = writing.value; t.focus({preventScroll: true}); t.setSelectionRange(writing.start, writing.end); } }
@@ -264,7 +266,13 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   }
   function setMemo(id, text) {
     const note = noteOf(id), before = String(note?.raw_text || ''); if (!note || note.doc || text === before) return;
-    void quickAct({key: `cloth:${id}:memo`, apply: () => patchNote(id, n => ({...n, raw_text: text})), revert: () => patchNote(id, n => ({...n, raw_text: before})),
+    // 목록을 다시 그리지 않고 그 칸 글만 맞춘다 — 메모를 쓰다가 다른 단추를 누르면 초점이 먼저 빠지는데, 그때 단추를 새로 그리면 그 누름이 사라진다.
+    const put = value => {
+      S.notes = S.notes.map(n => n.id === id ? {...n, raw_text: value} : n); if (!here()) return;
+      const t = list.querySelector(`[data-lw-memo-in="${CSS.escape(id)}"]`); if (t && t !== document.activeElement && t.value !== value) { t.value = value; fitAll(list); }
+      if (S.open === id) drawDetail();
+    };
+    void quickAct({key: `cloth:${id}:memo`, apply: () => put(text), revert: () => put(before),
       send: () => inLine(id, async () => { const row = await saveNoteDoc(id, {title: noteOf(id)?.title || note.title, raw_text: text}, rt); merge(id, row); return row; })});
   }
   function setLook(look) {
