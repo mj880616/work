@@ -374,7 +374,7 @@ test.describe('폰 412', () => {
     await openNoteFolderMenu(page, U(1), { root: '#noteRows', tap: true, menu: false });
     await rootMenu(page).locator('[data-nx-sort-changed]').tap();
     await expect.poll(() => noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
-    expect(f.folders[0].note_sort).toBe('changed');
+    await expect.poll(() => f.folders[0].note_sort).toBe('changed'); // 화면이 먼저, 저장은 뒤에서
     expect(typeof f.rows.find(r => r.id === 'n3').metadata.order).toBe('number');
     // 수정한 날 순 폴더의 ⋯에는 그 줄이 없다.
     await tick(page); await page.waitForTimeout(700);
