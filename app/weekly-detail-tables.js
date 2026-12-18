@@ -21,6 +21,7 @@ import {fitAll} from './auto-grow.js';
 import {waitHtml} from './wait-state.js';
 import {notify, askConfirm, askChoice} from './small-notice.js';
 import {newId} from './weekly-exec-requests.js';
+import {word} from './brand/brand.mjs';
 
 export const TEXT = Object.freeze({
   missing:'저장 칸이 아직 준비되지 않았어요(서버 적용 전).',
@@ -30,7 +31,7 @@ export const TEXT = Object.freeze({
   full:`표는 ${T.TABLES_MAX}개까지예요.`,
   ask:'칸에 쓴 글을 회의 결과로 바꿀까요?',
   noResult:'회의 결과 없음',
-  skip:'늘 빼는 회의', rules:'늘 빼기 목록', dropped:'이번 주에 뺌', used:'넣음', blank:'빈 표', pick:'사업 보고에서 선택',
+  skip:'늘 빼는 회의', rules:'늘 빼기 목록', dropped:'이번 주에 뺌', used:'넣음', blank:'빈 표', pick:word('사업 보고에서 선택'),
   ruleBad:`낱말은 ${WORD_MIN}글자 이상, 쉼표와 * 없이 적어 주세요.`, ruleHave:'이미 목록에 있어요.', noRules:'늘 빼는 것이 없어요.',
 });
 const MEETING_COLS = 'id,title,series_name,round_no,meeting_at,location,attendees,transcript_text,decisions,next_plan,activity_kind';
