@@ -140,11 +140,11 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     else{await press(page,menuButton(page,'x:out'),width);await press(page,folderMenuItem(page,'새 폴더'),width)}
     await expect(page.locator('#libraryFolderHint')).toContainText('폴더 밖(맨 위)에 만들어요');await expect(page.locator('#libraryFolderHint')).toContainText('Drive 폴더는 바뀌지 않아요');
     await page.locator('#libraryFolderName').fill('가상 새것');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
-    expect(s.writes.at(-1)).toEqual({table:'folders',method:'POST',id:null,body:{workspace_id:'workspace-1',project_id:null,parent_id:null,name:'가상 새것',sort_order:3072}});
+    await expect.poll(()=>s.writes.at(-1)).toEqual({table:'folders',method:'POST',id:null,body:{workspace_id:'workspace-1',project_id:null,parent_id:null,name:'가상 새것',sort_order:3072}});
     const made=s.folders.at(-1).id;await expect.poll(()=>tops(page)).toEqual([...TOP(width),'f:'+made]);
     await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'새 폴더'),width);
     await page.locator('#libraryFolderName').fill('가상 안');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
-    expect(s.writes.at(-1).body).toMatchObject({project_id:null,parent_id:'fn',name:'가상 안'});
+    await expect.poll(()=>s.writes.at(-1)?.body).toMatchObject({project_id:null,parent_id:'fn',name:'가상 안'});
     if(wideOf(width))await expect(page.locator('#libraryFolderNav [data-lu-nav-tog="fn"]')).toHaveAttribute('aria-expanded','false'); // 왼쪽 나무의 그 폴더에 펼치기 그림이 생긴다(들어가지 않음)
     else await expect(libraryNode(page,'f:fn')).toHaveAttribute('open','');
     expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);
@@ -165,13 +165,13 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await expect(name).toHaveText('가상 새 이름');expect(s.writes).toEqual([{table:'folders',method:'PATCH',id:'fn',body:{name:'가상 새 이름'}}]);
     await expect(libraryNodeHead(page,'f:fn')).toBeFocused();
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('이름을 바꿨어요');
-    await page.locator('#libraryFolderStatusLine .lu-undo').click();await expect(name).toHaveText('가상 N');expect(s.writes.at(-1)).toEqual({table:'folders',method:'PATCH',id:'fn',body:{name:'가상 N'}});
+    await page.locator('#libraryFolderStatusLine .lu-undo').click();await expect(name).toHaveText('가상 N');await expect.poll(()=>s.writes.at(-1)).toEqual({table:'folders',method:'PATCH',id:'fn',body:{name:'가상 N'}});
     // 빈 이름은 저장하지 않고 한 줄로 알린다. 바깥을 누르면(blur) 저장한다.
     const writes=s.writes.length;
     await libraryNodeHead(page,'f:fn').focus();await page.keyboard.press('F2');await input.fill('   ');await page.keyboard.press('Enter');
     await expect(page.locator('#libraryFolderStatusLine')).toHaveText('폴더 이름은 1~40자로 써 주세요.');expect(s.writes.length).toBe(writes);await expect(name).toHaveText('가상 N');
     await libraryNodeHead(page,'f:fn').focus();await page.keyboard.press('F2');await input.fill('가상 바깥');await (width<=760?page.locator('#appView > .mobile-shell-header > [data-mobile-view-name]').click():page.locator('#libraryView .lu-search-row').click({position:{x:1,y:1}}))/* 바깥 누르기(LIB-위쪽한줄: 위 줄 빈 곳. V93-FT1: 폰은 [폴더 ▾][분류 ▾]가 앱 머리 줄로 올라가 그 줄이 비면 접히므로 앱 머리 줄 제목) */;
-    await expect(name).toHaveText('가상 바깥');expect(s.writes.at(-1).body).toEqual({name:'가상 바깥'});
+    await expect(name).toHaveText('가상 바깥');await expect.poll(()=>s.writes.at(-1)?.body).toEqual({name:'가상 바깥'});
     expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);
   });
 
@@ -181,7 +181,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await openMove(page,'a-2',width);
     expect(await moveEnabledNames(page)).toEqual(['가상 A','가상 C','가상 N']);
     await pickMove(page,'fn',width);await expect(movePicker(page)).toHaveCount(0);
-    expect(s.writes.at(-1)).toEqual({table:'items',method:'POST',id:null,body:{document_id:'a-2',folder_id:'fn',workspace_id:'workspace-1'}});
+    await expect.poll(()=>s.writes.at(-1)).toEqual({table:'items',method:'POST',id:null,body:{document_id:'a-2',folder_id:'fn',workspace_id:'workspace-1'}});
     if(wideOf(width)){await expect(page.locator('#documentList > [data-lu-document="a-2"]')).toHaveCount(0);await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fn"]'));await expect(page.locator('#documentList > [data-lu-document="a-2"]')).toBeAttached();await page.locator('#libraryFolderNav [data-lu-nav=""]').click()}
     else await expect(page.locator('#documentList details[data-lu-node="f:fn"] [data-lu-document="a-2"]')).toBeAttached();
     expect(s.docs.find(d=>d.id==='a-2').project_id).toBe('top-a');expect(s.patches).toEqual([]);
@@ -191,7 +191,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     expect(await moveEnabledNames(page)).toEqual(['가상 A','가상 C']);
     await press(page,moveFolder(page,'fc'),width);await expect(movePicker(page).locator('.fx-dest-at')).toHaveText('업무 자료 › 가상 A › 가상 C');
     await press(page,movePicker(page).locator('[data-fx-dest-go]'),width);await expect(movePicker(page)).toHaveCount(0);
-    expect(s.writes.at(-1)).toMatchObject({table:'folders',method:'PATCH',id:'fn',body:{parent_id:'fc'}});
+    await expect.poll(()=>s.writes.at(-1)).toMatchObject({table:'folders',method:'PATCH',id:'fn',body:{parent_id:'fc'}});
     expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);
   });
 
@@ -328,7 +328,7 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     else{await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','새 폴더','이름 바꾸기F2','폴더로 옮기기…','색 선택…','펼치기','정돈 제안','삭제']);await page.keyboard.press('Escape');await press(page,page.locator('#libraryTopMenuBtn'),width);await press(page,page.locator('#luTopMenu [data-lu-top="folder"]'),width)}
     await expect(page.locator('#libraryFolderHint')).toContainText('폴더 밖(맨 위)에 만들어요');
     await page.locator('#libraryFolderName').fill('가상 새것');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
-    expect(s.writes.at(-1)).toMatchObject({table:'folders',method:'POST',body:{project_id:null,parent_id:null,name:'가상 새것'}});
+    await expect.poll(()=>s.writes.at(-1)).toMatchObject({table:'folders',method:'POST',body:{project_id:null,parent_id:null,name:'가상 새것'}});
     const made=s.folders.at(-1).id;await expect.poll(()=>tops(page)).toEqual(['f:fa','f:fn','f:'+made]);
     expect(errors).toEqual([]);
   });
