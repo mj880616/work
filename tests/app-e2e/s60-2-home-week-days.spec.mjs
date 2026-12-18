@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 // HOME-날짜줄고른날(S60-2, 시안 #2431): 홈 [하루] 주 날짜 줄. 요일 위·날짜 아래 두 줄(폰·폴드·PC), 고른 날 = 채운 동그라미·흰 숫자,
-// 오늘 = 동그라미 선, 오늘을 고르면 채운 동그라미 하나, 일요일 빨강·한 줄 쓴 날 점은 그대로. 시계는 2026-10-06(화) 10:00 KST.
+// 오늘 = 동그라미 선, 오늘을 고르면 채운 동그라미 하나, 일요일 빨강. 시계는 2026-10-06(화) 10:00 KST.
 const WIDTHS = [[1280, 900], [884, 1104], [412, 915]];
 const date = (page, day) => page.locator(`#journalRoot [data-journal-date="${day}"]`);
 const num = (page, day) => date(page, day).locator('.journal-num');
