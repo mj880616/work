@@ -486,11 +486,12 @@ html .img-slot[data-img-preview="shown"]:not([data-img-state="shown"]){backgroun
   [data-anchor-side] .anchored-drag-title>:first-child::before{content:"∷";display:inline-block;margin-right:6px;font-weight:400;font-size:12px;line-height:1;color:var(--kptu-faint,var(--kptu-muted));vertical-align:1px}
 }
 /* FIXD-4585: 공용 ⋯·우클릭 메뉴 상자 .basket-link-menu(createAnchoredMenu — 조직 관리·조직 기록·교섭 건·홈 습관 날짜 칸 등). 전에는 workplace-detail.css에만 있어
-   그 CSS를 부르지 않은 화면(홈)에서 열면 브라우저 기본 팝오버 모양(검은 테두리·가운데 자리)으로 떴다. 앱 전체가 부르는 이 파일 한 곳에 둔다. */
+   그 CSS를 부르지 않은 화면(홈)에서 열면 브라우저 기본 팝오버 모양(검은 테두리·가운데 자리)으로 떴다. 앱 전체가 부르는 이 파일 한 곳에 둔다.
+   요청 #4399: 창(.modal) 안에서 공용 줄 글자 버튼(.modal button.row-act: 11px·높이 자동)에 덮여 메뉴 글자가 작아지던 것을 막으려고 클래스를 겹쳐 우선순위를 올렸다. */
 .basket-link-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float);z-index:1600;overflow:auto}
 .basket-link-menu[hidden]{display:none}
-.basket-link-menu :is(button,button.row-act){display:block;width:100%;height:var(--kptu-touch-target,44px);min-height:var(--kptu-touch-target,44px);padding:0 12px;text-align:left;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font-size:var(--kptu-text-meta);font-weight:400;cursor:pointer}/* BIZ-버튼줄정리 4번: 메뉴 항목은 다른 화면 메뉴와 같은 보통 굵기 글자 줄 */
-.basket-link-menu button.row-act::after{content:none}/* 줄 높이가 곧 누르는 범위(공용 ③ row-act의 넓힌 ::after가 옆 줄을 덮지 않게) */
+.basket-link-menu.basket-link-menu :is(button,button.row-act){display:block;width:100%;height:var(--kptu-touch-target,44px);min-height:var(--kptu-touch-target,44px);padding:0 12px;text-align:left;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font-size:var(--kptu-text-meta);font-weight:400;cursor:pointer}/* BIZ-버튼줄정리 4번: 메뉴 항목은 다른 화면 메뉴와 같은 보통 굵기 글자 줄 */
+.basket-link-menu.basket-link-menu button.row-act::after{content:none}/* 줄 높이가 곧 누르는 범위(공용 ③ row-act의 넓힌 ::after가 옆 줄을 덮지 않게) */
 .basket-link-menu button:hover{background:var(--kptu-surface-subtle)}
 .basket-link-menu button:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:2px}
 /* UI-메뉴잘림(2026-10-30): ⋯·우클릭 메뉴와 버튼 옆 작은 창은 항목을 끝까지 다 보인다. 창보다 정말 길 때만 안쪽 스크롤이 생기고, 그때 아래 끝을 흐리게 해

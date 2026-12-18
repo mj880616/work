@@ -38,6 +38,12 @@ custom_domain = true
 pattern = "www.workonplus.com"
 custom_domain = true
 
+# BLOG 주소 ① (docs/design/blog.md 6-4 ①, 요청 #3650): the new share address. Only /work/share/** (and the few files the
+# share page draws with) is answered there; a different origin from the app on workonplus.com.
+[[routes]]
+pattern = "share.workonplus.com"
+custom_domain = true
+
 # SHARE-미리보기제목: share links (/work/share/?t=<link value>) reach this Worker, and Workers Logs would store each
 # request URL. Keep invocation logs off so link values are not kept in Cloudflare's log store.
 [observability]

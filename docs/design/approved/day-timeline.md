@@ -14,7 +14,7 @@
 
 | 질문 | 정함 | 근거 |
 | --- | --- | --- |
-| 텔레그램 '중요 표시'가 무엇인가 | 사용자가 **고정**한 그날 소식(`app_feed_items.pinned_at`, 개인방 하루 줄 `app_tg_personal_days.pinned_at`)과 주간 보고에 **담기로 한** 소식(`app_journal_memorable.status='kept'`) | 메시지 한 건에 거는 '중요' 칸은 DB에 없다. AI가 남긴 '중요 n개'(`kept_count`)는 사용자 표시가 아니다 |
+| 텔레그램 '중요 표시'가 무엇인가 | 사용자가 **고정**한 그날 소식(`app_feed_items.pinned_at`. 개인 텔레그램 하루 요약 표는 격리 규칙대로 읽지 않음)과 주간 보고에 **담기로 한** 소식(`app_journal_memorable.status='kept'`) | 메시지 한 건에 거는 '중요' 칸은 DB에 없다. AI가 남긴 '중요 n개'(`kept_count`)는 사용자 표시가 아니다 |
 | '영역 스위치가 꺼진 영역' | ① 운영자 기능 허용 표(통화 `calls`·텔레그램 `telegram`)를 통과 못 한 작업공간 → 그 종류 줄이 아예 없음 ② 앱 잠금(`app_feature_locks`)에 든 영역(하루 기록·통화·텔레그램) → 그 종류 줄이 없음 | Claude 연결 영역 스위치(`app_mcp_settings`)는 Claude 쪽 길 전용이라 앱 화면에는 쓰지 않는다. 앱 잠금은 "비밀번호 없이 보이면 안 된다"는 사용자 뜻이라 서버가 같이 본다(Claude 읽기와 같은 규칙) |
 | S2 | 원장 S2 줄은 `title`만, 펼칠 글(`more`)은 서버가 null로 | `ledger-web2.md` 9절 |
 | 어디서 거르나 | 모두 서버 읽기 함수 하나 `app_day_lines`(SECURITY DEFINER, 주인 작업공간 하나). 화면은 받은 줄만 그린다 | 완료 기준 '화면 숨김 아님' |
