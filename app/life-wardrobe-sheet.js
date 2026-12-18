@@ -28,11 +28,13 @@ export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsO
   };
   // 한 번에 하나만 돈다. 도는 중에 또 부르면 그 일이 끝나기를 기다린다.
   function only(job) { busy ||= job().finally(() => { busy = null; }); return busy; }
-  async function keep(change) {
-    const now = source(); if (!now) return;
-    const before = S.folders, next = await saveSource(before, {...now, ...change}, rt), view = next.find(f => f.id === root()?.id)?.table_view;
-    S.folders = S.folders.map(f => f.id === root()?.id ? {...f, table_view: view} : f);
+  // 연결 설정 저장. 화면 폴더 목록에는 새로 생긴 폴더와 옷장의 보기 설정만 받는다(그사이 바뀐 다른 폴더는 그대로).
+  async function store(value) {
+    const scope = ownerScope(rt), before = new Set(S.folders), next = await saveSource(S.folders, value, rt); if (scope !== ownerScope(rt)) return false;
+    takeFolders(next.filter(f => !before.has(f))); const id = root()?.id, view = next.find(f => f.id === id)?.table_view;
+    S.folders = S.folders.map(f => f.id === id ? {...f, table_view: view} : f); return true;
   }
+  async function keep(change) { const now = source(); if (now) await store({...now, ...change}); }
   async function apply(jobs, scope) {
     const before = S.folders, titles = new Map(S.notes.map(n => [n.id, n.title]));
     const out = await applySheet(before, jobs, {line: inLine, isCurrent: () => scope === ownerScope(rt)}, rt);
@@ -98,11 +100,10 @@ export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsO
     q('[data-lh-form]').addEventListener('submit', async e => {
       e.preventDefault(); if (document.activeElement?.matches?.('[data-lh-q]')) { void fill(document.activeElement.dataset.lhQ); return; } // 찾기 칸의 Enter는 찾기
       if (F.busy || !F.sheet) return;
-      F.busy = true; ready(); q('[data-lh-say]').textContent = ''; const scope = ownerScope(rt);
+      F.busy = true; ready(); q('[data-lh-say]').textContent = '';
       try {
-        const folders = await saveSource(S.folders, {sheet: F.sheet, folder: F.folder || null, gone: now?.sheet === F.sheet ? now.gone : []}, rt);
-        if (scope !== ownerScope(rt)) return;
-        S.folders = folders; asks = []; seen = null; await panel.close(); await busy; void read({manual: true});
+        if (!await store({sheet: F.sheet, folder: F.folder || null, gone: now?.sheet === F.sheet ? now.gone : []})) return;
+        asks = []; seen = null; await panel.close(); await busy; void read({manual: true});
       } catch { F.busy = false; ready(); q('[data-lh-say]').textContent = '연결을 저장하지 못했어요. 다시 눌러 주세요.'; }
     });
     for (const [k] of kinds) void fill(k);
