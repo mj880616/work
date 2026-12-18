@@ -33,7 +33,7 @@ function harness({openai=[()=>respond(answer([item()]))],state=null,usage=[],can
       {id:id(3),workspace_id:WS,kind:'basket',title:null,raw_text:'보관한 메모 ARCHIVED_TEXT',occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:RECENT,ai_export_allowed:true},
       {id:id(4),workspace_id:WS,kind:'basket',title:null,raw_text:'내보내기 금지 EXCLUDED_TEXT',occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:null,ai_export_allowed:false},
       {id:id(5),workspace_id:WS,kind:'note',title:'노트 제목',raw_text:INJECTION,occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:null,ai_export_allowed:true},
-      {id:id(6),workspace_id:WS,kind:'work',title:null,raw_text:'B 회의 자료 준비 필요',occurred_at:RECENT,updated_at:RECENT,journal_day:'2026-10-20',archived_at:null,ai_export_allowed:true},
+      {id:id(6),workspace_id:WS,kind:'diary',title:null,raw_text:'B 회의 자료 준비 필요',occurred_at:RECENT,updated_at:RECENT,journal_day:'2026-10-20',archived_at:null,ai_export_allowed:true},
       {id:id(7),workspace_id:OTHER_WS,kind:'basket',title:null,raw_text:'FOREIGN_TEXT',occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:null,ai_export_allowed:true},
       {id:id(8),workspace_id:WS,kind:'basket',title:null,raw_text:'오래된 메모 OLD_TEXT',occurred_at:'2026-09-01T00:00:00Z',updated_at:'2026-09-01T00:00:00Z',journal_day:null,archived_at:null,ai_export_allowed:true},
     ],
@@ -137,7 +137,7 @@ test('owner: Web2 records only (no diary, archived, AI-excluded, foreign or old)
   assert.ok(!('raw_text' in saved[0])&&!JSON.stringify(saved[0]).includes(ref.text.length>40?ref.text:'\u0000'),'no full text stored');
   // Diary rows are excluded in the query itself, not only after reading.
   const notesQuery=calls.rest.find(c=>c.table==='app_notes').query;
-  assert.match(notesQuery,/kind=in\.\(basket,note,work\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
+  assert.match(notesQuery,/kind=in\.\(basket,note,diary\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
   // State: baseline moved to this run's start, lock released, one run today.
   const st=db.app_todo_radar_state[0];
   assert.equal(st.running_since,null);assert.equal(st.last_success_at,new Date(NOW).toISOString());assert.equal(st.last_day,TODAY);assert.equal(st.runs_on_day,1);

@@ -129,10 +129,12 @@ export function createNoteDeleteHandler(
       // 첨부 개수에 상한이 없으므로(2026-12-05) 주소가 길어지지 않게 50개씩 나눠 묻고, 하나씩 묻는 조회는 8개씩 함께 보낸다.
       for (let at = 0; at < ids.length; at += LOOKUP_CHUNK) {
         const part = ids.slice(at, at + LOOKUP_CHUNK);
-        const docs = await db!.from("app_documents").select("file_id").in(
-          "file_id",
-          part,
-        );
+        // TRASH-자료실자료 ①(설계 3-2 함정): 숨김 정책 때문에 사용자 토큰으로는 휴지통 자료가 쓰는 파일이 안 보여 원본을 지울 수 있다.
+        // 공용 참조 확인 함수(주인만, 휴지통 자료 포함, 파일 id만)로 묻는다.
+        const docs = await db!.rpc("app_document_file_refs", {
+          p_workspace_id: workspace,
+          p_file_ids: part,
+        });
         if (docs.error || !Array.isArray(docs.data)) throw Error();
         for (const row of docs.data) {
           if (part.includes(row?.file_id)) kept.add(row.file_id);

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 // A29(요청 4189번, 사용자 결정 2026-12-12): 글을 열 때는 AI(ai-assist now_detail)를 부르지 않고 원문만 그대로 보인다.
 // 원문 칸 아래 작은 칩 [요약]·[시사점]을 누를 때만 한 번 부르고(누른 칸만 펼침), 받은 답·저장본이 있으면 다시 열어도 부르지 않는다.
 // ① 열 때 AI 0번 · 칩 둘 접힘 · 요약·시사점 칸 없음 · 원문은 한 번에(다시 그려 흔들리지 않음)
@@ -62,7 +62,7 @@ async function start(page, width, opts) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
+  } else await clickView(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await expect(root(page).locator('[data-os-list] [data-nw-key]')).toHaveCount(2);

@@ -30,7 +30,7 @@ export default {
       });
     }});
     if(width<=760){
-      if(await page.locator('.mobile-tabs [data-view="photos"]').isVisible())await page.locator('.mobile-tabs [data-view="photos"]').click();
+      if(await page.locator('.mobile-tabs [data-menu-id="files"]').isVisible()){ await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); }
       else{await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'사진',exact:true}).click()}
     }else await page.locator('#appView>.app-nav').getByRole('link',{name:'사진',exact:true}).click();
     await expect(page.locator('#photosView')).toBeVisible();

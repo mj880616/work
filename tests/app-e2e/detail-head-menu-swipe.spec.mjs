@@ -128,7 +128,8 @@ for (const width of [412, 884]) {
       expect(fit.inner).toBeLessThanOrEqual(1); expect(fit.more).toBe('');
       const m = await boxOf(page, '#basketRowMenu'), d = await del.boundingBox(), vh = page.viewportSize().height;
       expect(d.y).toBeGreaterThanOrEqual(m.top - 0.5); expect(d.y + d.height).toBeLessThanOrEqual(m.bottom + 0.5); expect(m.bottom).toBeLessThanOrEqual(vh);
-      expect(await del.evaluate(el => getComputedStyle(el).boxShadow)).toContain('inset');
+      // 선으로 나뉨: 위 가는 선(가상 요소, DANGER125: 전엔 안쪽 그림자로 그려 둥근 상자처럼 보였다).
+      expect(await del.evaluate(el => parseFloat(getComputedStyle(el, '::before').borderTopWidth))).toBeGreaterThan(0);
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
     }

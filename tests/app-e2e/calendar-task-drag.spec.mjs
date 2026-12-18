@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
+import {noticeText} from './helpers/small-notice.mjs';
 
 // S51-16 CAL-할일끌기: PC 월간에서 할 일 줄을 다른 날짜 칸에 끌면 기한(날짜만)이 수정 창과 같은 google-tasks update로 한 번 바뀌고,
 // [되돌리기]는 원래 날짜로 같은 길로 다시 저장한다. 짧게 누르기는 그 할 일 열기, 체크 네모는 끌기로 잡지 않는다.
@@ -9,7 +10,7 @@ const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 test.use({timezoneId:'Asia/Seoul',viewport:{width:1280,height:844}});
 const iso=(d,t)=>new Date(`${d}T${t}:00+09:00`).toISOString();
-async function open(page,{failUpdate=false}={}){
+async function open(page,{failUpdate=false,slow=0}={}){
   const state={updates:[],writes:[],tasks:[
     {id:'t1',title:'끌기 할 일',notes:'메모',due:'2026-10-20T00:00:00.000Z',status:'needsAction',completed:null,taskListId:'@default',taskListTitle:'QA',source:'google-task'}
   ],events:[
@@ -43,6 +44,7 @@ async function open(page,{failUpdate=false}={}){
       const action=url.searchParams.get('action');
       if(action==='update'){
         const body=req.postDataJSON();state.updates.push(body);
+        if(slow)await new Promise(r=>setTimeout(r,slow));
         if(failUpdate)return ok({error:'QA failure'},500);
         const t=state.tasks.find(x=>x.id===body.task_id);Object.assign(t,{title:body.title,notes:body.notes,due:body.due?body.due+'T00:00:00.000Z':null});
         return ok({ok:true,task:{...t}});
@@ -123,9 +125,29 @@ test('저장 실패면 원래 자리 + 알림',async({page})=>{
   const state=await open(page,{failUpdate:true});
   await dragTo(page,task(page),'2026-10-23');
   await expect.poll(()=>state.updates.length).toBe(1);
-  await expect(page.locator('#toast')).toContainText('기한을 바꾸지 못했어요');
+  expect(await noticeText(page)).toContain('못했어요');
   await expect(page.locator('[data-undo-notice]')).toHaveCount(0);
   await expect(page.locator('.cal-drag-ghost')).toHaveCount(0);
+});
+
+// 요청 #3885 묶음 6: 놓자마자(서버가 2초 늦어도) 할 일이 새 날짜 칸으로 가고, 거절되면 원래 칸으로 돌아온다.
+const dayOf=page=>task(page).evaluate(el=>{const r=el.getBoundingClientRect();const c=[...document.querySelectorAll('#calendarGrid .cal-cell[data-date]')].find(c=>{const q=c.getBoundingClientRect();return r.left+2>=q.left&&r.left+2<q.right&&r.top>=q.top&&r.top<q.bottom});return c?.dataset.date});
+test('놓으면 서버를 기다리지 않고 새 날짜 칸으로 간다(서버 2초 느림)',async({page})=>{
+  const state=await open(page,{slow:2000});
+  await dragTo(page,task(page),'2026-10-23');
+  await expect.poll(()=>dayOf(page),{timeout:700}).toBe('2026-10-23');
+  await expect(page.locator('.cal-drag-ghost')).toHaveCount(0);
+  await expect.poll(()=>state.updates.length).toBe(1);
+  await expect(page.locator('[data-undo-notice]')).toContainText('할 일 옮김',{timeout:6000});
+});
+test('거절되면 원래 날짜 칸으로 돌아오고 [다시 시도]가 뜬다',async({page})=>{
+  const state=await open(page,{failUpdate:true,slow:1500});
+  await dragTo(page,task(page),'2026-10-23');
+  await expect.poll(()=>dayOf(page),{timeout:700}).toBe('2026-10-23');
+  expect(await noticeText(page)).toContain('못했어요');
+  await expect.poll(()=>dayOf(page)).toBe('2026-10-20');
+  await expect(page.locator('#kptuNotice').getByRole('button',{name:'다시 시도'})).toBeVisible();
+  expect(state.updates.length).toBe(1);
 });
 
 test('일정 끌기도 조각이 따라오고 놓으면 사라짐',async({page})=>{

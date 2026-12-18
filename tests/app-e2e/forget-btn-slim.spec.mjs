@@ -7,7 +7,7 @@
 // 서버는 흉내, 글·이름은 모두 지어낸 것. 화면 사진: S71_FORGET_SHOTS=<before|after>일 때만 docs/design/screens/s71-forget-btn/ 에 찍는다.
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {openRowMenuOn, fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
+import {fingerIfPhone} from './helpers/finger.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const famId = 'f0000000-0000-4000-8000-000000000001';
@@ -31,15 +31,17 @@ async function fixture(page, width) {
   return {famPatches};
 }
 const line = (page, key) => page.locator(`#basketView [data-nbx-row="${key}"]`);
-const menu = page => page.locator('#forgetRowMenu');
+const sheet = page => page.locator('#forgetSendSheet'); // FORGET-보낼곳바깥단추(2026-12-18 사용자 결정): 가족 줄은 ⋯ 대신 [보낼 곳] 단추 → 이 창
 
 for (const width of [1280, 412]) {
-  test(`${width}px: 줄 ⋯ 메뉴에 [수정해서 할 일로]·[이미 할 일에 있음]·[내 일 아님]이 없고, [무시]·[이미 함]은 줄에`, async ({page}) => {
+  test(`${width}px: 줄·[보낼 곳] 창에 [수정해서 할 일로]·[이미 할 일에 있음]·[내 일 아님]이 없고, [무시]·[이미 함]은 줄에`, async ({page}) => {
     await fixture(page, width);
-    await openRowMenuOn(line(page, `f:${famId}`), '.nbx-more');
-    await expect(menu(page)).toBeVisible();
-    for (const name of ['수정해서 할 일로', '이미 할 일에 있음', '내 일 아님', '무시']) await expect(menu(page).getByRole('button', {name, exact: true})).toHaveCount(0);
-    await expect(menu(page).locator('button').first()).toHaveText('할 일로');
+    await expect(line(page, `f:${famId}`).locator('.nbx-more')).toHaveCount(0);
+    for (const name of ['수정해서 할 일로', '이미 할 일에 있음', '내 일 아님']) await expect(line(page, `f:${famId}`).getByRole('button', {name, exact: true})).toHaveCount(0);
+    await line(page, `f:${famId}`).getByRole('button', {name: '보낼 곳', exact: true}).click();
+    await expect(sheet(page)).toBeVisible();
+    for (const name of ['수정해서 할 일로', '이미 할 일에 있음', '내 일 아님', '무시']) await expect(sheet(page).getByRole('button', {name, exact: true})).toHaveCount(0);
+    await expect(sheet(page).locator('[data-nbx-send]')).toHaveText(['가족 노트에', '일정으로', '할 일로', '다른 노트에']);
     await expect(line(page, `f:${famId}`).locator('[data-nbx-act="dismissed"]')).toHaveCount(1);
     await expect(line(page, `f:${famId}`).locator('[data-nbx-act="done"]')).toHaveCount(1);
     await expect(page.locator('#basketView [data-forget-link]')).toHaveCount(0);
