@@ -197,7 +197,7 @@ export function ageText(day, today) {
 // 오늘(서울) YYYY-MM-DD — 나이 계산 기준.
 export const seoulToday = (now = new Date()) => new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
 
-// PLT-틀 칸 세트 틀(설계 1-1·2-1): 폴더 [속성 칸…] 창에서 칸이 없을 때 [틀로 시작 ▾]. 옷장 틀은 폴더 ⋯ [옷장으로 보기]가 칸이 없을 때 함께 쓴다.
+// PLT-틀 칸 세트 틀(설계 1-1·2-1): 폴더 [속성 칸…] 창에서 칸이 없을 때 [틀로 시작 ▾]. 옷장 틀은 생활 › 옷장을 처음 만들 때 칸이 없을 때 함께 쓴다.
 // 고르기 항목 이름·색은 일반 낱말만(실제 장소 이름은 사람이 앱에서 더함). 상태 묶음: 떠나보냄 = 끝(done, 기본 거르기에서 빠짐), 쉼 = 할 일 묶음.
 export const PROP_TEMPLATES = [
   {key:'plant', name:'식물', props:[
