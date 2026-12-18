@@ -109,7 +109,7 @@ test('작업공간·목록이 없으면 부르지 않는다; 화면 버튼 없�
   assert.equal(calls.length, 0);
   const screen = readFileSync(new URL('../app/suborganizations.js', import.meta.url), 'utf8');
   assert.match(screen, /renderTeam\(\);syncNumbers\(\);/, '목록을 읽을 때');
-  assert.match(screen, /if\(ok\)\{window\.dispatchEvent\(new CustomEvent\('kptu:report-settings-changed'\)\);syncNumbers\(\)\}/, '순서를 저장할 때');
+  assert.match(screen, /window\.dispatchEvent\(new CustomEvent\('kptu:report-settings-changed'\)\);syncNumbers\(\)\}\}\);/, '순서를 저장할 때(저장이 서버에 들어간 뒤 — 바로 반영 quickAct send 안)');
   assert.match(screen, /soRenamed\.set\(soEditing\.id,before\)/, '이름을 바꿀 때 옛 이름을 알림');
   assert.match(screen, /KPTUViewPrefs\?\.status\?\.\(\)!=='ok'\)return/, '순서 값을 못 읽은 때는 건너뜀');
   assert.match(screen, /if\(state==='absent'\|\|\(state==='same'&&!gone&&!Object\.keys\(renamed\)\.length\)\)return;/, '이미 맞으면·적용 전이면 부르지 않음(보기만 해서는 쓰지 않음)');
