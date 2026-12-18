@@ -47,3 +47,55 @@ test('걸러보기 칩: 처음 보일 때 다음 프레임으로 미루지 않�
   assert.match(chip, /new ResizeObserver\(\(\[entry\]\)=>\{[^}]*layout\(\)\}\)\.observe\(top\)/);
   assert.doesNotMatch(chip, /requestAnimationFrame\(\(\)=>\{frame=0;layout\(\)\}\)/);
 });
+
+// DEBT-RENDER ①(docs/qa/render-debt-20261217.md 6절): 화면 불러오기 계약 — 모든 화면은 첫 그림 약속(screen())을 기다린 뒤 보인다.
+// 아직 screen()으로 옮기지 못한 화면은 아래 목록에만 있을 수 있고, 목록은 줄이기만 한다(새 화면을 더하면 실패, 옮긴 화면이 남아 있어도 실패).
+// 묶음 ②~⑧이 옮기면 이 목록에서 뺀다.
+const NOT_YET_SCREEN = ['home', 'weekly', 'basket', 'calendar', 'tasks', 'diary', 'projects', 'library', 'meetings', 'team', 'hwp', 'profile', 'search', 'photos', 'arsenal', 'outside', 'updates', 'blog', 'lock'];
+const loaderEntries = () => {
+  const m = loader.match(/const loaders=\{([^}]*)\};/);
+  assert.ok(m, 'loaders 표');
+  return m[1].split(',').map(x => x.trim()).filter(Boolean).map(x => { const [view, fn] = x.split(':'); return [view, fn || view]; });
+};
+const loaderBody = fn => {
+  const alias = loader.match(new RegExp(`\\nconst ${fn}=(\\w+);`));
+  if (alias) return loaderBody(alias[1]);
+  const at = loader.indexOf(`async function ${fn}(`);
+  assert.ok(at >= 0, `${fn} 불러오기 함수`);
+  const next = loader.slice(at + 1).search(/\n(async function |function |const |\/\/)/);
+  return loader.slice(at, next < 0 ? undefined : at + 1 + next);
+};
+test('DEBT-RENDER ①: 화면 불러오기는 screen()(첫 그림 약속)을 쓰고, 아직 못 옮긴 화면 목록은 줄이기만 한다', () => {
+  const notYet = loaderEntries().filter(([, fn]) => !/\bawait screen\('/.test(loaderBody(fn))).map(([view]) => view);
+  assert.deepEqual(notYet, NOT_YET_SCREEN, '아직 screen()을 쓰지 않는 화면이 목록과 다름 — 새 화면은 screen()으로 만들고, 옮긴 화면은 목록에서 뺀다');
+});
+
+for (const [view, file, ready] of [
+  ['calls', 'call-feed.js', '__KPTU_CALLS_READY__'],
+  ['telegram', 'telegram-feed.js', '__KPTU_TELEGRAM_READY__'],
+  ['recs', 'recs.js', '__KPTU_RECS_READY__'],
+  ['feedback', 'feedback-inbox.js', '__KPTU_FEEDBACK_READY__'],
+  ['signups', 'signups-view.js', '__KPTU_SIGNUPS_READY__'],
+  ['whatsnew', 'update-news-ui.js', '__KPTU_WHATSNEW_READY__'],
+]) {
+  test(`DEBT-RENDER ① ${view}: 첫 읽기는 모듈을 불러올 때 시작해 약속(${ready})으로 두고, 불러오기가 그 약속을 기다린다`, () => {
+    assert.ok(loader.includes(`await screen('./${file}','${ready}')`), `${view} loader가 screen()을 쓰지 않음`);
+    assert.match(read(file), new RegExp(`window\\.${ready} ?= ?`));
+    // 모듈을 불러올 때 따로 '그냥 읽기'를 하나 더 보내지 않는다(약속 하나가 첫 읽기).
+    assert.doesNotMatch(read(file), /\nvoid draw\(\);\s*$/);
+  });
+}
+
+test('DEBT-RENDER ① 운영자 화면 막기: 기능 키 표 한 곳(VIEW_FEATURES)을 load()·prepare()·warm()이 화면을 받기 전에 본다', () => {
+  const m = loader.match(/const VIEW_FEATURES=\{([^}]*)\};/);
+  assert.ok(m, 'VIEW_FEATURES 표');
+  const table = Object.fromEntries(m[1].split(',').map(x => x.split(':').map(s => s.trim().replace(/'/g, ''))));
+  assert.deepEqual(table, { outside: 'outside', calls: 'calls', telegram: 'telegram', feedback: 'dev_inbox', signups: 'dev_inbox' });
+  // 막는 판정은 load() 맨 앞(모양·프로그램 받기 prepare 앞)에 있다.
+  assert.match(loader, /const flight=featureAllowed\(key\)\.then\(allowed=>\{\n\s*if\(allowed\)return prepare\(key\)\.then\(\(\)=>loaders\[key\]\(\)\);/);
+  assert.match(loader, /async function prepare\(view\)\{\n\s*const key=normalize\(view\);\n(?:\s*\/\/[^\n]*\n)*\s*if\(!await featureAllowed\(key\)\)return key;/);
+  // 화면별 따로 판정(옛 outsideAllowed)은 없다 — 표 한 곳.
+  assert.doesNotMatch(loader, /outsideAllowed/);
+  // 답을 못 읽으면(null) 막지 않는다(메뉴 myFeaturesOrNull 규칙과 같음).
+  assert.match(loader, /return !Array\.isArray\(got\)\|\|got\.includes\(need\)/);
+});
