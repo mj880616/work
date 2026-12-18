@@ -318,6 +318,20 @@ for (const [label, width, height, touch] of SIZES) test.describe(`핏·실측 ${
     expect(errors).toEqual([]);
   });
 
+  test('종류를 빠르게 두 번 바꾸고 [자세히]를 켜도, 늦게 끝난 앞 저장이 화면을 되돌리지 않는다', async ({ page }) => {
+    const { errors, s, row } = await open(page, width, height);
+    await openCloth(page, 101);
+    let release; s.hold = new Promise(done => { release = done; });
+    const kind = detail(page).locator('[data-lw-kind-set]');
+    await kind.selectOption({ label: '하의' }); await kind.selectOption({ label: '상의' });
+    await detail(page).locator('[data-lw-back]').click(); await view(page).locator('[data-lw-look]').click(); await expect(view(page).locator('.lw-rows')).toBeVisible();
+    s.hold = null; release();
+    await expect.poll(() => row(U(101)).metadata.folder_id).toBe(U(2));
+    await page.waitForTimeout(400);
+    await expect(view(page).locator('.lw-rows')).toBeVisible(); await expect(view(page).locator('[data-lw-kind]')).toHaveText(['전체 3', '상의 2', '하의 1']);
+    expect(errors).toEqual([]);
+  });
+
   test('열어 둔 사이 다른 기기가 적은 칸을 지우지 않는다(이름을 고친 뒤 칸 저장)', async ({ page }) => {
     const { errors, row } = await open(page, width, height);
     await openCloth(page, 101);
