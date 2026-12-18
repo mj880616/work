@@ -34,10 +34,15 @@ test('all seven service-role Edge functions authenticate the caller before privi
 });
 
 test('document actions authorize against the target document workspace only', () => {
-  const body = functionBody(read('document-actions'), 'async function assertDeleteAccess', 'async function deleteDocument');
+  const body = functionBody(read('document-actions'), 'async function assertDeleteAccess', 'async function trashDocuments');
   assert.match(body, /workspace_id=eq\.\$\{encodeURIComponent\(doc\.workspace_id\)\}/);
   assert.match(body, /members\?\.\[0\]\?\.role !== 'owner'/);
   assert.doesNotMatch(body, /admin|manager|editor|author|uploaded_by/);
+  // TRASH-자료실자료 ②: 영구 삭제(공용 document-purge.ts)도 같은 주인 검사를 지나고, 자료의 작업공간이 부른 사람의 것과 다르면 거절한다.
+  const purge = fs.readFileSync(new URL('../../supabase/functions/_shared/document-purge.ts', import.meta.url), 'utf8');
+  assert.match(purge, /members\?\.\[0\]\?\.role !== 'owner'/);
+  assert.match(purge, /doc\.workspace_id !== workspaceId\) throw fail\([^)]*'FORBIDDEN'\)/);
+  assert.doesNotMatch(purge, /manager|editor|uploaded_by/);
 });
 
 test('workspace Drive gates upload, token minting, and token redemption by exact workspace owner', () => {
