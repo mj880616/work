@@ -133,3 +133,7 @@
 - 앱 스크립트 웹 앱(`COLLECTOR_PULL_URL`, `https://script.google.com/macros/s/…/exec` 모양만)에 `{secret: COLLECTOR_PULL_SECRET, source}`를 10초 제한으로 한 번 보낸다. 응답은 `{ok:true}`인지만 본다. 실패 502 `PULL_WAKE_FAILED`, 비밀값·주소 없음 503 `SERVER_CONFIG_MISSING`, 표 없음 503 `PULL_NOT_READY`.
 - 성공 응답은 `{ok, source, requested_at, left}`뿐. 주소·비밀값·웹 앱 응답 원문은 응답·로그에 남지 않는다. DB 쓰기는 횟수 한 줄(service role)뿐, Drive는 건드리지 않는다.
 - 시험: `tests/security/drive-summary-collector-pull.test.mjs`, 웹 앱 쪽 `tests/security/collector-feed-pull-gas.test.mjs`.
+
+## 업무 자료 휴지통 30일 자동 비우기 (`document_trash_purge`)
+
+`POST ?action=document_trash_purge[&dry_run=1]`, `x-drive-summary-cron-secret`만 받는다(TRASH-자료실자료 ④, 요청 #3636). 휴지통에 든 지 30일이 지난 업무 자료를 모든 작업공간에서 그 작업공간의 주인·Drive 연결로 영구 삭제한다(공용 `_shared/document-purge.ts`, Drive 원본은 Drive 휴지통으로). `dry_run=1`은 개수만 센다. 답에는 개수와 단계 코드만 있다. 매일 `.github/workflows/library-prev-prune.yml`의 `document-trash`가 부른다.
