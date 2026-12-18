@@ -58,7 +58,8 @@ test('1280: 조직 보고 상세 칸 위 휠 — 칸 끝에 닿아도 문서(왼
   expect(await pane.evaluate(e=>getComputedStyle(e).overscrollBehaviorY)).toBe('contain');
   // 왼쪽 목록을 길게(칸이 든 줄이 길어야 칸이 붙어 따라온다).
   await page.addStyleTag({content:'#soOrganizationList::after{content:"";display:block;height:2400px}'});await settle(page);
-  await pane.evaluate(e=>{e.scrollTop=e.scrollHeight});
+  // 칸을 끝까지 내린 것이 화면에 그려진 뒤에 굴린다(그리기 전에 굴리면 휠이 뒤 문서로 감 — 위 창 시험과 같은 까닭).
+  await pane.evaluate(e=>{e.scrollTop=e.scrollHeight});await settle(page);
   const box=await pane.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+Math.min(box.height/2,200));
   await page.mouse.wheel(0,400);await page.waitForTimeout(300);
   expect(await page.evaluate(()=>scrollY),'칸 끝에서 넘어가지 않음').toBe(0);
