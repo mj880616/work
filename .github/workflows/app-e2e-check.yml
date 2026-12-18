@@ -12,7 +12,7 @@ on:
   # main 대상 PR은 경로와 무관하게 시작해 browser-e2e 결과를 항상 남긴다.
   # PR에서는 고친 파일과 관련된 시험만 돈다(아래 changes job → scripts/ci/e2e-select.mjs, OPS-시험줄 S70-39).
   pull_request:
-    # 초안(draft) PR은 관련 시험만 돌고 전체는 미루며, 준비됨(ready_for_review)으로 바꾸면 다시 판정한다(CI-초안관련만, 2026-12-09).
+    # 초안이든 준비됨이든 관련 시험만 돈다. 전체는 merge 줄(merge_group)에서 한 번(CI-PR관련만, 2026-12-18 사용자 결정).
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
@@ -43,7 +43,6 @@ jobs:
     outputs:
       e2e: ${{ steps.decide.outputs.e2e }}
       full: ${{ steps.decide.outputs.full }}
-      deferred: ${{ steps.decide.outputs.deferred }}
       specs: ${{ steps.decide.outputs.specs }}
       shards: ${{ steps.decide.outputs.shards }}
       usage: ${{ steps.decide.outputs.usage }}
@@ -78,7 +77,6 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           HEAD_COMMIT: ${{ github.sha }}
-          PR_DRAFT: ${{ github.event.pull_request.draft }}
           E2E_USAGE_MAP: /tmp/e2e-usage-map/e2e-usage-map.json
           E2E_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -91,7 +89,7 @@ jobs:
                 "https://api.github.com/repos/$REPO/actions/workflows/app-e2e-check.yml/runs?event=schedule&status=success&branch=main&per_page=1" \
                 | jq -r '.workflow_runs[0].head_sha // empty' || true)"
               if [ -n "$last_sha" ] && [ "$last_sha" = "$HEAD_COMMIT" ]; then
-                { echo "e2e=false"; echo "full=false"; echo "deferred=false"; echo "shards=[1]"; echo "usage=false"; } >> "$GITHUB_OUTPUT"
+                { echo "e2e=false"; echo "full=false"; echo "shards=[1]"; echo "usage=false"; } >> "$GITHUB_OUTPUT"
                 echo "밤 정기 실행 건너뜀: 마지막 성공한 정기 실행 이후 main에 새 커밋 없음 (${HEAD_COMMIT:0:7})" | tee -a "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
@@ -102,20 +100,18 @@ jobs:
             usage=true; [ "$EVENT_NAME" = "merge_group" ] && usage=false
             echo "event $EVENT_NAME: complete browser E2E"
             {
-              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
+              echo "e2e=true"; echo "full=true"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          case "$PR_DRAFT" in true|false) ;; *) echo "unknown draft state: $PR_DRAFT"; exit 1;; esac
           echo "usage=false" >> "$GITHUB_OUTPUT"
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > /tmp/e2e-changed-files
           tr '\0' '\n' < /tmp/e2e-changed-files
-          # 고친 파일 → 관련 시험(대응을 못 찾거나 공용 부품·시험 도구·workflow면 전체, 앱·시험과 무관하면 없음).
+          # 고친 파일 → 관련 시험(대응을 못 찾거나 공용 부품·시험 도구·workflow면 관련 시험 + 대표 시험, 앱·시험과 무관하면 없음).
           node scripts/ci/e2e-select.mjs /tmp/e2e-changed-files /tmp/e2e-select.json | tee -a "$GITHUB_STEP_SUMMARY"
           # 고른 결과 → 이번 실행 칸(scripts/ci/e2e-select.mjs prPlan 한 곳):
-          #   none → 없음 / some → 관련 시험(초안이든 아니든) / full → 준비됨이면 전체(화면 파일 안 고쳤으면 사진 시험 뺀 전체),
-          #   초안이면 미룸(deferred=true, 결과 칸 browser-e2e는 '대기'로 실패 — 통과로 보이지 않게).
-          node scripts/ci/e2e-select.mjs --plan /tmp/e2e-select.json "$PR_DRAFT" "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          #   none → 없음 / some → 관련 시험 / full(영향이 넓음) → 관련 시험 + 대표 시험. PR에는 전체 실행이 없다(merge 줄에서).
+          node scripts/ci/e2e-select.mjs --plan /tmp/e2e-select.json "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # 갈래 수: 전체면 16(동시 실행 한도 추정 20 아래 — scripts/ci/e2e-select.mjs MAX_SHARDS와 같아야 함, 시험이 맞춰 봄), 관련 시험만이면 시험 시간 기록 기준(없으면 시험 파일 6개당 1갈래, 1~16). 갈래 안 나누기는 그대로 e2e-shard.mjs.
   browser-e2e-shard:
@@ -313,7 +309,7 @@ jobs:
 
   # 시작 시간 측정(main과 P6 비교)은 검사 묶음과 별개라 따로 한 번 돈다. 전에는 shard 1 안에서 돌아
   # 그 갈래만 1분 남짓 늦게 끝났다(OPS-작업속도). 결과는 browser-e2e가 함께 본다.
-  # 관련 시험만 도는 PR에서는 건너뛰고, 전체일 때(공용 부품을 고친 PR·merge queue·main)만 돈다.
+  # 관련 시험만 도는 PR에서는 건너뛰고, 전체일 때(merge queue·main·밤 정기·수동)만 돈다.
   startup-benchmark:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -367,9 +363,8 @@ jobs:
 
   # 기존 검사 이름(browser-e2e, main 필수 검사)으로 판정과 shard·시작 시간 측정 결과를 한 번에 본다.
   # pull_request·merge_group 모두 같은 이름으로 보고한다(관련 시험만 돈 PR도 이 이름이 성공해야 merge queue에 들어감).
-  # 판정 실패·취소는 실패, 초안이라 전체를 미뤘으면 '대기'로 실패(준비됨으로 바꾸면 새 실행이 다시 판정),
-  # 불필요는 성공, 필요하면 shard가(전체면 시작 시간 측정도) success일 때만 성공.
-  # 초안이어도 이 칸은 늘 돈다 — 건너뜀(skipped)은 GitHub가 통과로 보므로 쓰지 않는다(CI-초안관련만).
+  # 판정 실패·취소는 실패, 불필요는 성공, 필요하면 shard가(전체면 시작 시간 측정도) success일 때만 성공.
+  # 초안이어도 이 칸은 늘 돈다 — 건너뜀(skipped)은 GitHub가 통과로 보므로 쓰지 않는다.
   # shard가 실패하면 "Re-run failed jobs"로 실패한 shard와 이 job만 다시 돌린다.
   browser-e2e:
     if: always()
@@ -382,17 +377,12 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           E2E_NEEDED: ${{ needs.changes.outputs.e2e }}
           E2E_FULL: ${{ needs.changes.outputs.full }}
-          E2E_DEFERRED: ${{ needs.changes.outputs.deferred }}
           SHARD_RESULT: ${{ needs.browser-e2e-shard.result }}
           BENCHMARK_RESULT: ${{ needs.startup-benchmark.result }}
         run: |
           echo "changes result: $CHANGES_RESULT, e2e needed: $E2E_NEEDED, browser-e2e-shard result: $SHARD_RESULT, startup-benchmark result: $BENCHMARK_RESULT"
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "decision job did not succeed"
-            exit 1
-          fi
-          if [ "$E2E_DEFERRED" = "true" ]; then
-            echo "대기: 초안 PR이라 전체 화면 시험을 미뤘습니다. 준비됨으로 바꾸면 전체 시험이 돌아 이 검사를 다시 판정합니다." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           if [ "$E2E_NEEDED" = "false" ]; then

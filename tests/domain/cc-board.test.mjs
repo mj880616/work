@@ -69,13 +69,15 @@ test('boardSections: #3460 본문 정해진 표시 안만 읽는다', () => {
     '# CC 현황판', '- 표시 밖 줄은 읽지 않음',
     '<!-- board:note -->', '', '**main 시험 깨짐** — 앱 반영 멈춤', '<!-- /board:note -->',
     '<!-- board:todo -->', '- 폰에서 시안 보기', '* 2단계 인증', '1. 앱 설치 확인', '설명 줄은 목록 아님', '<!-- /board:todo -->',
-    '<!-- board:claude -->', '| 할 일 | 지금 앱(API) | Claude로 | 상태 |', '|---|---|---|---|', '| 요약 | 서버 AI | 대화로 | 열림 |', '| 분류 | 서버 AI |', '<!-- /board:claude -->'
+    '<!-- board:claude -->', '| 할 일 | 지금 앱(API) | Claude로 | 상태 |', '|---|---|---|---|', '| 요약 | 서버 AI | 대화로 | 열림 |', '| 분류 | 서버 AI |', '<!-- /board:claude -->',
+    '<!-- board:plan -->', '| 순서 | 할 일 | 언제 | 상태 |', '|---|---|---|---|', '| 1 | **시안** 확인 | 오늘 | 진행 |', '| 2 | 앱 배포 |', '<!-- /board:plan -->'
   ].join('\r\n');
   const got = boardSections(body);
   assert.equal(got.note, 'main 시험 깨짐 — 앱 반영 멈춤');
   assert.deepEqual(got.todo, ['폰에서 시안 보기', '2단계 인증', '앱 설치 확인']);
   assert.deepEqual(got.claude, [['요약', '서버 AI', '대화로', '열림'], ['분류', '서버 AI', '', '']]);
-  assert.deepEqual(boardSections('표시 없음'), { todo: [], claude: [], note: '' });
+  assert.deepEqual(got.plan, [['1', '시안 확인', '오늘', '진행'], ['2', '앱 배포', '', '']]);
+  assert.deepEqual(boardSections('표시 없음'), { todo: [], claude: [], plan: [], note: '' });
   assert.deepEqual(boardSections('<!-- board:todo -->\n- 닫는 표시 없음').todo, []);
 });
 
@@ -102,14 +104,14 @@ function sampleData(nowMs) {
     ],
     prs: [{ number: 4300, title: '[X] 요청 #4218 페이지', body: '', draft: false, url: 'https://github.com/workonplus/work/pull/4300' }],
     merged: [{ number: 4299, title: '오늘 것 (#4299)', at: new Date(nowMs - 60000).toISOString() }],
-    manual: { todo: [`${NAME}: 폰으로 확인`], claude: [['요약', 'API', '대화', '열림']], note: '' }
+    manual: { todo: [`${NAME}: 폰으로 확인`], claude: [['요약', 'API', '대화', '열림']], plan: [['1', `<b>x</b> ${NAME}`, '오늘', '진행']], note: '' }
   };
 }
 
-test('renderBoard: 탭 8개·글자 이스케이프·실제 이름 대신 사용자·로컬 저장 없음', () => {
+test('renderBoard: 탭 9개·글자 이스케이프·실제 이름 대신 사용자·로컬 저장 없음', () => {
   const nowMs = Date.parse('2026-12-12T03:00:00Z');
   const html = renderBoard(sampleData(nowMs), { nowMs, historyCount: 12 });
-  for (const name of ['사용자 차례 0', '시작 전 1', '보류 0', '만드는 중 0', '검사 중 1', '끝남(오늘) 1', 'Claude로 할 일 1', '개발 기록 12']) {
+  for (const name of ['사용자 차례 0', '시작 전 1', '보류 0', '만드는 중 0', '검사 중 1', '끝남(오늘) 1', '작업 순서 1', 'Claude로 할 일 1', '개발 기록 12']) {
     assert.ok(html.includes(`>${name}<`), name);
   }
   assert.ok(html.includes('href="#review"'));
@@ -126,6 +128,19 @@ test('renderBoard: 탭 8개·글자 이스케이프·실제 이름 대신 사용
   }
   assert.ok(!/\sstyle="/.test(html), 'CSP 해시 밖 인라인 style 속성 없음');
   assert.ok(html.includes('data-first="todo"'), '맨 처음 칸은 건수 있는 첫 칸');
+});
+
+test('renderBoard: 작업 순서 탭 — 표 그리기·이스케이프·빈 절 안내·탭 설명', () => {
+  const nowMs = Date.parse('2026-12-12T03:00:00Z');
+  const html = renderBoard(sampleData(nowMs), { nowMs });
+  assert.ok(html.includes('<section data-tab="plan"><table'));
+  assert.ok(html.includes('<th>순서</th><th>할 일</th><th>언제</th><th>상태</th>'));
+  assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt; 사용자'), '이스케이프·낱말 거르기');
+  assert.ok(!html.includes('<b>x</b>'));
+  assert.ok(html.includes('남은 일 전체와 순서·완료 예정 — CC가 2시간마다 고침'));
+  const empty = renderBoard({ ...sampleData(nowMs), manual: undefined }, { nowMs });
+  assert.ok(empty.includes('<section data-tab="plan"><div class="sub">작업 순서를 아직 적지 않았어요</div>'));
+  assert.ok(empty.includes('>작업 순서 0<'), '절이 없어도 탭은 보인다');
 });
 
 test('renderBoard: 옛 자료로 그릴 때 한 줄 알림', () => {

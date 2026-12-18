@@ -15,13 +15,13 @@ export const isReadView = view => READ_VIEWS.includes(view);
 export const isFeedView = view => FEED_VIEWS.includes(view);
 
 /** 이 사람이 고를 수 있는 읽을 거리 칸(서버 기능 목록으로 빼기 — 메뉴 표 subsOf 한 곳). features null = 모름(빼지 않음). */
-export const feedPicks = (features = null) => subsOf('read', features).filter(s => isFeedView(s.view)).map(s => ({view: s.view, label: PICK_LABEL[s.view]}));
+export const feedPicks = (features = null) => subsOf('note', features).filter(s => isFeedView(s.view)).map(s => ({view: s.view, label: PICK_LABEL[s.view]}));
 
 /** 아래 막대 칸 = 메뉴 표 [읽기] 줄 목록. 읽을 거리 칸은 고를 칸이 하나라도 있을 때만(운영자 기능이 없는 사람은 [저장한 글 · 밑줄 · 메모]). */
-export const barItems = (features = null) => navRowsOf('read', features).map(r => ({id: r.id, label: r.label}));
+export const barItems = (features = null) => navRowsOf('note', features).map(r => ({id: r.id, label: r.label}));
 
 /** 지금 화면(view)·저장한 글 보기(tab) → 아래 막대에서 눌려 있는 칸. 읽기 화면이 아니면 null. */
-export const barOf = (view, tab = '') => (isReadView(view) ? navRowAt('read', view, tab || '') : null);
+export const barOf = (view, tab = '') => (isReadView(view) ? navRowAt('note', view, tab || '') : null);
 
 /** 아래 막대 칸 → 갈 곳 {view, tab}. feed = 마지막으로 고른 읽을 거리 칸(없거나 이 사람에게 없으면 첫 칸). */
 export function targetOf(id, {lastFeed = '', features = null} = {}) {
