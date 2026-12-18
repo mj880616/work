@@ -20,6 +20,16 @@ const oneLine = (v, max) => (typeof v === 'string' ? [...v.replace(/[\u0000-\u00
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isId = v => typeof v === 'string' && UUID.test(v);
 
+// SAVEDWRITE ①(요청 4607번, 설계 docs/design/saved-write.md, 사용자 결정 12/17 "전부 추천대로"): 내가 직접 쓴 글 = 노트 한 장을 가리키는 줄
+// (DB 20261217193000 — origin 'note', note_id, 주소 없음). 제목·본문은 노트가 원본이라 목록은 노트의 제목·글자를 함께 읽는다(PostgREST 끼워 읽기, 노트 owner RLS 그대로).
+// 줄 모양은 주소 글과 같고 두 번째 자리(사이트)만 '직접 씀'(C①). 원문 받아 오기·원래 페이지·공유 링크는 없다(주소가 없으므로).
+export const NOTE_COLS = 'note_id,note:app_notes(title,raw_text)';
+export const NOTE_SITE = '직접 씀';
+export const isNoteRow = row => row?.origin === 'note' && isId(row?.note_id);
+// 노트 글자(끼워 읽은 노트가 휴지통에 갔거나 아직 못 읽었으면 '').
+export const noteText = row => (isNoteRow(row) && typeof row?.note?.raw_text === 'string' ? row.note.raw_text : '');
+const noteTitle = row => oneLine(row?.note?.title, TITLE_MAX) || oneLine(String(noteText(row)).split('\n').find(t => t.trim()) || '', TITLE_MAX);
+
 // 손으로 넣은 주소 → {ok, url} / {ok:false, message}. http는 https로 바꿔 받는다(공유로 온 주소와 같게, 원문은 https로만 읽음).
 export function readingUrl(text) {
   const value = String(text ?? '').trim().replace(/^http:\/\//i, 'https://');
@@ -45,6 +55,8 @@ export function shortDay(iso) {
 }
 // 목록 한 줄 값: 안 읽음 점 · 제목 · 사이트 · 날짜. 제목이 없으면 주소 경로의 읽을 만한 조각(S69 NEWS-제목늘읽기, url-title.mjs), 그다음 사이트(그것도 없으면 주소).
 export function lineOf(row) {
+  if (isNoteRow(row)) return {id: row.id, url: '', title: noteTitle(row) || '제목 없음', site: NOTE_SITE, day: shortDay(row?.saved_at), unread: !row?.read_at,
+    area: row?.business_area_id || null, state: 'ok'};
   const site = oneLine(row?.site, SITE_MAX) || hostOf(row?.url) || '';
   return {id: row?.id, url: row?.url || '', title: oneLine(row?.title, TITLE_MAX) || urlTitle(row?.url) || site || row?.url || '제목 없음', site,
     day: shortDay(row?.saved_at), unread: !row?.read_at, area: row?.business_area_id || null, state: BODY_STATES.includes(row?.body_state) ? row.body_state : 'pending'};
@@ -130,6 +142,7 @@ export function keepOwn(row, patch) {
 
 // 원문 사본 상태 한 줄(원래 페이지 링크는 화면이 늘 따로 보인다). ok면 ''.
 export function stateLine(row, {busy = false} = {}) {
+  if (isNoteRow(row)) return ''; // 직접 쓴 글은 받아 올 원문이 없다
   const s = BODY_STATES.includes(row?.body_state) ? row.body_state : 'pending';
   if (busy) return '원문을 가져오는 중…';
   if (s === 'ok') return '';
@@ -142,7 +155,7 @@ export function stateLine(row, {busy = false} = {}) {
 // 다시 가져오기 버튼을 보일까. 다시 해도 같은 결과인 상태만 숨긴다: ok(이미 있음) · blocked(주소 규칙 밖 — 안쪽 주소·리다이렉트 고리, 서버 guard가 늘 거절) · too_big(크기 한도).
 // robots는 S68-23·25(#2875·#2877, 11/22)부터 사람이 저장한 글은 robots.txt를 보지 않으므로 다시 가져올 수 있다. bot_check·paywall·failed도 다시 해 볼 수 있다.
 const NO_RETRY = Object.freeze(['ok', 'blocked', 'too_big']);
-export const canRetry = row => !NO_RETRY.includes(BODY_STATES.includes(row?.body_state) ? row.body_state : 'pending');
+export const canRetry = row => !isNoteRow(row) && !NO_RETRY.includes(BODY_STATES.includes(row?.body_state) ? row.body_state : 'pending');
 
 // S68-32 READ-보관글원문다시(명진 11/23 02:25 "이미 보관한 뉴스 전문 못불러오는 것도 제대로"): 화면이 열릴 때 한 번 자동으로 다시 가져올 줄.
 // - 대상: 원문이 없는 상태(pending) · 실패(failed) · robots로 막혔던 줄. News에서 온 줄(원래 글 연결이 있음)은 bot_check도 — News 쪽 본문이 그 뒤 채워졌을 수 있다.

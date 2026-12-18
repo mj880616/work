@@ -78,7 +78,9 @@ registerScreenFind('calls', {
 });
 
 // ---------- data
-function load() { return (loadP = loadNow()); }
+// DEBT-RENDER ①: 읽는 중인 첫 읽기는 다시 보내지 않는다(inFlight). 첫 읽기는 모듈을 불러올 때 시작하고 그 약속이 첫 그림 약속이다(맨 아래).
+let inFlight = null;
+function load() { const p = loadP = loadNow(); inFlight = p; p.finally(() => { if (inFlight === p) inFlight = null; }); return p; }
 async function loadNow() {
   const owner = scopeOf(rt), me = ++run; state.loading = true; if (!state.loaded) paint();
   try {
@@ -133,7 +135,9 @@ function applyPlace() {
 // ---------- paint (the only renderer of #callsView)
 function paint() {
   const root = view(); if (!root) return;
-  if (placed && state.loaded) { applyPlace(); paint(); return; }
+  // DEBT-RENDER ①: 첫 읽기는 화면이 보이기 전(모듈을 불러올 때)에 끝난다. 주소의 통화함·통화(새로고침 제자리)는 폰에서 라우터 층을 여므로
+  // 화면이 들어온 뒤(kptu:view-changed의 paint — 같은 차례라 보이는 첫 그림에 함께 들어감)에 적용한다.
+  if (placed && state.loaded && window.KPTURouter?.current === 'calls') { applyPlace(); paint(); return; }
   if (!placed) window.KPTURouter?.setPlace?.('calls', {box:state.box === 'personal' ? 'personal' : null, call:state.selected || null});
   const wide = pc.matches, open = !!state.selected;
   paintList(); paintDetail();
@@ -142,7 +146,8 @@ function paint() {
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'calls', name:wide && row ? topicOf(row) : null}}));
   mountSplitResize({container:$('#cfSplit'), name:'calls', inherit:'tasks', label:'통화 목록과 상세 칸 폭 조절', list:() => $('#cfList'), pane:() => $('#cfDetail'), active:() => pc.matches && !!state.selected && !view()?.classList.contains('hidden')});
   // UI-칸안스크롤하나로: PC는 화면 스크롤 하나. 상세 칸은 화면에 붙어 따라오고, 다른 통화를 고르면 머리부터 보인다.
-  if (wide && open) { followPane($('#cfDetail'), {reset: followed !== state.selected, under: () => $('#cfList > .feed-head')}); followed = state.selected; }
+  // DEBT-RENDER ①: 첫 읽기는 화면이 보이기 전에 그린다 — 칸 높이는 화면이 보인 뒤(kptu:view-changed의 paint) 한 번만 잰다(숨은 채 재면 틀린 값).
+  if (wide && open && !root.classList.contains('hidden')) { followPane($('#cfDetail'), {reset: followed !== state.selected, under: () => $('#cfList > .feed-head')}); followed = state.selected; }
   focusEdit();
   refreshScreenFind();
 }
@@ -622,11 +627,11 @@ function bind() {
 bind();
 
 window.addEventListener('kptu:view-changed', e => {
-  if (e.detail?.view === 'calls') { if (!state.loaded || state.owner !== scopeOf(rt)) void load(); else paint(); return; }
+  if (e.detail?.view === 'calls') { if (!state.loaded || state.owner !== scopeOf(rt)) { if (!inFlight) void load(); } else paint(); return; }
   layer = null; boxLayer = null; state.link = null; state.who = null; state.sum = null; state.edit = null; state.confirm = null; state.box = 'work'; menu.close?.(null, true);
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'calls', name:null}}));
 });
-window.addEventListener('kptu:session-changed', () => { run++; layer = null; boxLayer = null; undo = null; state = fresh(); if (view()) paint(); });
+window.addEventListener('kptu:session-changed', () => { run++; inFlight = null; layer = null; boxLayer = null; undo = null; state = fresh(); if (view()) paint(); });
 pc.addEventListener?.('change', () => { if (view() && !view().classList.contains('hidden')) { if (pc.matches) for (const l of [layer, boxLayer]) l?.close(); if (pc.matches) { layer = null; boxLayer = null; } paint(); } });
 paint();
 // 원장 근거 ‹원문›이 부른다: 목록을 읽은 뒤 그 통화를 연다. 지워졌거나 목록에 없으면 열지 않는다.
@@ -646,3 +651,5 @@ async function showCall(id) {
   select(id); return true;
 }
 window.KPTUCallFeed = {reload:() => load(), open:openCall, show:showCall};
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 목록을 받아 그린 뒤 화면이 보인다 — view-loader.js screen()이 이 약속을 기다린다.
+window.__KPTU_CALLS_READY__ = load();

@@ -84,7 +84,7 @@ export async function readTaskSourceNotes({rt=window.KPTURuntime,expectedSession
 // One-shot in-app hand-offs between the task view and the basket. Each is
 // bound to the signed-in user and workspace and expires quickly.
 const REQUEST_MS=60*1000;
-const requests={note:null,notedoc:null,task:null,kind:null};
+const requests={note:null,notedoc:null,task:null,kind:null,life:null};
 const put=(kind,id,rt)=>{const scope=scopeOf(rt);requests[kind]=id&&scope?{id,scope,at:Date.now()}:null;};
 const take=(kind,rt)=>{const value=requests[kind];requests[kind]=null;return value&&value.scope===scopeOf(rt)&&Date.now()-value.at<REQUEST_MS?value.id:null;};
 export const requestBasketNote=(id,rt=window.KPTURuntime)=>put('note',id,rt);
@@ -92,6 +92,9 @@ export const takeBasketNoteRequest=(rt=window.KPTURuntime)=>take('note',rt);
 // Menu [쓰기] → a note just saved opens on the basket's [노트] side.
 export const requestNoteDocOpen=(id,rt=window.KPTURuntime)=>put('notedoc',id,rt);
 export const takeNoteDocRequest=(rt=window.KPTURuntime)=>take('notedoc',rt);
+// LIFE-L2(요청 4634): 찾기·노트에서 생활이 관리하는 노트(옷)를 누르면 생활 화면이 그 한 벌을 연다 — 화면에 들어갈 때 한 번 꺼낸다.
+export const requestLifeOpen=(id,rt=window.KPTURuntime)=>put('life',id,rt);
+export const takeLifeOpen=(rt=window.KPTURuntime)=>take('life',rt);
 // READ-밑줄다시보기(요청 4214): 다른 화면(홈 '다시 볼 밑줄')이 노트 밑줄 한 줄을 열 때 — 그 노트를 열고 그 밑줄 자리로(16절 J, revealMark).
 // 노트 열기는 위 notedoc 요청 그대로, 밑줄 id만 곁에 둔다(화면 메모리만). 노트 화면이 그 노트를 열 때 한 번 꺼낸다.
 let noteMark=null;

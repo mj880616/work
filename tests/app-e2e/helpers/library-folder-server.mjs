@@ -63,8 +63,9 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
       s.trash.push({root:f.id,folders:s.folders.filter(x=>group.includes(x.id)),deleted_at:'2026-10-25T05:00:00Z'});s.folders=s.folders.filter(x=>!group.includes(x.id));return route.fulfill({status:204,body:''});
     }
   });
+  // 여기 s.trash는 폴더 휴지통이다. 자료 휴지통(종류 document)은 자료를 지우고 되살리는 가짜 서버(mockApp의 document-trash-server)가 답한다.
   await page.route(`${SB}/rest/v1/rpc/app_trash_*`,route=>{
-    const req=route.request(),fn=new URL(req.url()).pathname.split('/').pop(),body=req.postDataJSON()||{};s.rpc.push({fn,kind:body.p_kind,id:body.p_id||null});
+    const req=route.request(),fn=new URL(req.url()).pathname.split('/').pop(),body=req.postDataJSON()||{};if(body.p_kind==='document')return route.fallback();s.rpc.push({fn,kind:body.p_kind,id:body.p_id||null});
     if(fn==='app_trash_purge'){s.trash=s.trash.filter(x=>x.root!==body.p_id);return route.fulfill({json:{ok:true,kind:'library_folder',id:body.p_id}})}
     if(fn==='app_trash_list')return route.fulfill({json:s.trash.map(t=>{const r=t.folders.find(x=>x.id===t.root);return {kind:'library_folder',id:t.root,workspace_id:'workspace-1',name:r.name,project_id:r.project_id,project_name:'',parent_id:r.parent_id,deleted_at:t.deleted_at,child_count:t.folders.length-1,file_count:s.items.filter(x=>t.folders.some(f=>f.id===x.folder_id)).length,parent_in_trash:false}})});
     const t=s.trash.find(x=>x.root===body.p_id);if(!t)return route.fulfill(reject('P0002','TRASH_NOT_FOUND'));

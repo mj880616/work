@@ -1,5 +1,5 @@
 // LIB-여러개삭제: 자료실 여러 개 고르기·차례로 지우기의 순수 부분(화면·네트워크 없음).
-// 지우기 자체는 하나씩 삭제와 같은 서버 경로(document-delete.js)를 부르는 deleteOne이 한다.
+// 자료 지우기는 휴지통 길(library-trash.js)이 맡는다. 차례로 하기(deleteSequentially)는 일괄 바꾸기(library-bulk.js)·담당조직 여럿 지우기(org-bulk-delete.js)가 쓴다.
 
 // 노드(폴더·묶음) 아래 모든 자료 id(하위 토글 포함, 중복 없음).
 export function nodeDocumentIds(node){

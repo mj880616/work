@@ -79,9 +79,12 @@ for(const width of [412,880,1280])test(`이용자: 설정 [의견 보내기] →
   expect(calls.some(c=>/list|open_count|photo$|done/.test(c.path))).toBe(false);
 });
 
-test('이용자: 받은 의견 주소로 열어도 운영자만 한 줄',async({page})=>{
-  await boot(page,{view:'feedback'});
-  await expect(page.locator('#feedbackView [data-wait-empty]')).toHaveText('운영자만 볼 수 있어요',{timeout:15000});
+// DEBT-RENDER ①(운영자 화면 막기): 주소로 열어도 화면을 받기 전에 홈으로 간다(view-loader.js VIEW_FEATURES). 서버 거절(42501)은 그대로.
+test('이용자: 받은 의견 주소로 열어도 홈으로',async({page})=>{
+  const calls=await boot(page,{view:'feedback'});
+  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('home');
+  await expect(page.locator('#feedbackView')).toHaveCount(0);
+  expect(calls.some(c=>/list|photo$|done/.test(c.path))).toBe(false);
 });
 
 test('이용자: 하루 상한이면 한 줄 안내, 창은 열린 채',async({page})=>{
@@ -121,4 +124,29 @@ for(const width of [412,880,1280])test(`운영자: 받은 의견 n → 목록·�
   await view.getByRole('button',{name:'처리함',exact:true}).first().isVisible();
   await view.locator('[data-fb-filter="done"]').click();
   await expect.poll(()=>calls.filter(c=>c.path.endsWith('app_feedback_list')).at(-1)?.body).toEqual({p_state:'done'});
+});
+
+// DEBT-RENDER ①: 목록을 다시 읽는 중에 거르기를 바꾸거나(처리 전 → 처리함) 처리함을 누르면, 앞 읽기를 그대로 돌려주지 않고
+// 새 조건으로 다시 읽는다(마지막 요청이 이김). 앞 읽기의 늦은 답이 뒤 화면을 덮지 않는다. 목록 읽기를 늦춰 겹침을 늘 만든다.
+test('운영자: 목록을 읽는 중에 거르기를 바꾸면 새 조건으로 다시 읽고, 늦은 앞 답이 덮지 않는다',async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width:1280,height:860});
+  const calls=await boot(page,{operator:true,view:'feedback'});
+  const view=page.locator('#feedbackView');
+  await expect(view.locator('.fb-item')).toHaveCount(2,{timeout:15000});
+  // 지금부터 '처리 전' 읽기는 1.5초 늦게, '처리함' 읽기는 바로 답한다(처리함 목록은 한 줄).
+  await page.route('https://xmlkxfjeagycwttklxjw.supabase.co/rest/v1/rpc/app_feedback_list',async route=>{
+    const body=route.request().postDataJSON();calls.push({path:'/rest/v1/rpc/app_feedback_list',body});
+    if(body?.p_state==='open')await new Promise(r=>setTimeout(r,1500));
+    const items=body?.p_state==='done'?[{...ITEMS[1],id:'f9',body:'처리한 의견',done_at:'2026-11-15T10:00:00Z'}]:ITEMS;
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(items)});
+  });
+  await view.locator('.fb-item').first().getByRole('button',{name:'처리함'}).click(); // 처리 뒤 '처리 전' 다시 읽기(늦음)가 떠남
+  await expect.poll(()=>calls.filter(c=>c.path.endsWith('app_feedback_list')).at(-1)?.body).toEqual({p_state:'open'});
+  await view.locator('[data-fb-filter="done"]').click(); // 그 읽기가 끝나기 전에 거르기를 바꿈
+  await expect.poll(()=>calls.filter(c=>c.path.endsWith('app_feedback_list')).at(-1)?.body).toEqual({p_state:'done'});
+  await expect(view.locator('.fb-item')).toHaveCount(1);
+  await page.waitForTimeout(1800); // 늦은 '처리 전' 답이 와도
+  await expect(view.locator('.fb-item')).toHaveCount(1); // 화면은 '처리함' 그대로
+  await expect(view.locator('.fb-body')).toHaveText('처리한 의견');
 });

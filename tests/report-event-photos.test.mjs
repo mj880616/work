@@ -58,6 +58,4 @@ test('쓰기 창: 사진 칸 아래 자리, 일정에서 연 창만, 저장하�
   // 창을 먼저 닫고(closeModal) 그 뒤에 보낸다 — 성공 길·연결 실패 길 둘 다.
   const sends = [...team.matchAll(/closeModal\('meetingModal'\);showSaved\([^)]*\);if\(files\.length\|\|timePicks\.length\)void sendReportFiles\([^;]*;sendEventPhotos\(/g)];
   assert.equal(sends.length, 2);
-  // 지우기 안내: 일정 첨부 원본은 Drive에 둔다(서버 reason event_attachment).
-  assert.match(read('../app/document-delete.js'), /data\.reason==='event_attachment'\)return '자료 등록을 삭제했습니다\. 일정에 붙인 원본 파일은 Drive에 그대로 두었습니다\.'/);
 });

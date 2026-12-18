@@ -10,6 +10,7 @@ import { attachmentName } from './attachment-name.mjs';
 import { withBoardPlace } from './note-boards-model.mjs';
 import {word} from './brand/brand.mjs';
 import {attachEntry} from './same-file-model.mjs'; // DUP1: 붙일 노트 첨부 한 칸(서버에서 다시 읽은 줄로)
+import {cleanWorn} from './note-wardrobe-model.mjs'; // LIFE-L2 입은 날 목록 모양
 import {validateProps} from './note-props-model.mjs'; // NTP 노트 속성 값 검사(서버 표 검사와 같은 규칙)
 const PAGE_SIZE = 100;
 export function validateNoteText(raw_text) {
@@ -208,6 +209,16 @@ export async function readNoteDocs(rt = window.KPTURuntime) {
   }
   return readKind('note', NOTE_FIELDS, 'updated_at.desc,id.desc', rt);
 }
+// LIFE-L2(요청 4634): 폴더 나무 하나의 노트만(생활 › 옷장). 같은 owner-RLS 읽기. names = 폴더 id 없이 이름만 적힌 옛 노트를 위한 맨 위 폴더 이름
+// (어느 폴더 것인지는 부르는 쪽이 note-tree.mjs noteFolderId로 다시 가른다).
+export async function readFolderNotes(folderIds, {names = []} = {}, rt = window.KPTURuntime) {
+  const fields = NOTE_FIELDS + ',parent_note_id';
+  const ids = (folderIds || []).filter(id => /^[0-9a-f-]{36}$/i.test(String(id)));
+  if (!ids.length) return [];
+  const quoted = names.filter(Boolean).map(n => `and(metadata->>folder_id.is.null,metadata->>folder.eq."${String(n).replace(/[\\"]/g, '\\$&')}")`);
+  const where = `or=${encodeURIComponent(`(${[`metadata->>folder_id.in.(${ids.join(',')})`, ...quoted].join(',')})`)}`;
+  return pages(`/rest/v1/app_notes?workspace_id=eq.${workspace(rt)}&kind=eq.note&${where}&select=${fields}&order=created_at.desc,id.desc`, rt);
+}
 // One note again (after its files were saved): the same owner-RLS read as the list. null when it is gone.
 export async function readNoteDoc(id, rt = window.KPTURuntime) {
   const rows = await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&select=${noteFields()}`, {singleFlight:false});
@@ -226,7 +237,7 @@ export async function readBasketNote(id, rt = window.KPTURuntime) {
 // dropped. Only attachments and updated_at are written; the other columns (metadata: pin, folder, …) are left as they are.
 // RECATT-B(요청 4422번): 기록 수정 칸의 첨부 [빼기]도 이 길 하나를 쓴다(새 저장 길 없음) — fileId는 하나 또는 여러 개, kind는 노트('note') 또는
 // 업데이트('basket', 조직·사업 기록이 가리키는 원본). 소유자 RLS PATCH와 판 확인은 그대로이고 attachments·updated_at만 쓴다.
-export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date(), {kind = 'note'} = {}) {
+export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date(), {kind = 'note', first = null} = {}) {
   if (kind !== 'note' && kind !== 'basket') throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.${kind}`;
   const rows = await rt.api(`${base}&select=id,updated_at,attachments`, {singleFlight:false});
@@ -234,6 +245,8 @@ export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = 
   const fresh = rows[0], files = Array.isArray(fresh.attachments) ? fresh.attachments : [];
   const drop = new Set([].concat(fileId));
   const kept = files.filter(file => !drop.has(file?.drive_file_id));
+  // first(LIFE-L2 사진 바꾸기): 이 파일을 맨 앞으로 — 옷 그림은 첫 사진이라, 새 사진을 올린 뒤 옛 사진을 빼면서 자리를 물려준다.
+  if (first) kept.sort((a, b) => (b?.drive_file_id === first) - (a?.drive_file_id === first));
   if (kept.length === files.length) return {row:kind === 'note' ? await readNoteDoc(id, rt) : {id, attachments:files}, already:true};
   const saved = await rt.api(`${base}&updated_at=eq.${encodeURIComponent(fresh.updated_at)}&select=${noteFields()}`, {method:'PATCH', prefer:'return=representation', body:{attachments:kept, updated_at:now.toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 빼 주세요.'), {code:'note_changed'});
@@ -302,7 +315,8 @@ export function noteTitleFromText(text) {
 // SUMMARY-자료요약노트 ①: summary(optional, {doc, by, name, sig}) = 자료 요약 노트 표시(metadata.summary). 다른 값·모르는 칸은 보내지 않는다.
 // NOTE-주소로 가져오기 2단계: source(optional, 원문 정보 객체 — note-import-model.mjs makeSource가 만든 모양) = 주소로 가져온 노트(metadata.source). 다른 값은 보내지 않는다.
 // HAB-보기 [노트로](요청 4184): day(optional, 'YYYY-MM-DD') = 노트 날짜(occurred_at, saveNoteDay와 같은 서울 그날 정오). 날짜가 아니면 보내지 않는다(만든 때).
-export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id, summary, day}, rt = window.KPTURuntime) {
+// LIFE-L2(요청 4634): props(optional, 노트 속성 값 객체) = 새 옷처럼 칸 값까지 한 번에 넣는 새 노트(saveNoteProps와 같은 모양 검사).
+export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id, summary, day, props}, rt = window.KPTURuntime) {
   const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null;
   const newsId = uuid(news_item_id), postId = newsId ? null : uuid(outside_post_id);
   const folderId = uuid(folder?.id), folderName = folderId ? String(folder.name || '').trim() : '';
@@ -315,7 +329,7 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
     ...(typeof block_edit === 'boolean' ? {block_edit} : {}),
     // SUMMARY-자료요약노트 ①: 자료 요약 표시(metadata.summary = {doc?, by, name?, sig?}). 고정 모양으로만 만들어 쓴다(summary-note-model.mjs), 새 칸·DB 변경 없음.
     ...(buildSummaryMeta(summary) ? {summary:buildSummaryMeta(summary)} : {})};
-  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {}), ...(noteDayValue(day) ? {occurred_at:noteDayValue(day)} : {})};
+  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {}), ...(noteDayValue(day) ? {occurred_at:noteDayValue(day)} : {}), ...(props ? {props:validateProps(props)} : {})};
   const workspace_id = rt.context.read()?.workspace?.id;
   workspace(rt);
   return savedRow(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, ...body}}));
@@ -492,6 +506,18 @@ export function setNoteSource(note, change, rt = window.KPTURuntime) {
     const next = change(plainObject(metadata.source) ? metadata.source : null);
     if (!plainObject(next)) return null;
     metadata.source = next;
+    return metadata;
+  }, rt);
+}
+// LIFE-L2 생활 › 옷장 [오늘 입음](요청 4634, 설계 docs/design/wardrobe.md — 입은 날 = 옷 노트 metadata.wardrobe.worn, 새 칸 없음):
+// change(지금 목록) → 새 목록(날짜 글 배열). 고치기가 아니라 updated_at은 그대로, 그림 등 다른 칸도 그대로(읽고-지키며-쓰기).
+export function setNoteWorn(note, change, rt = window.KPTURuntime) {
+  return patchNoteMetadata(note, metadata => {
+    const old = plainObject(metadata.wardrobe) ? metadata.wardrobe : {}, now = cleanWorn(old.worn), next = cleanWorn(change(now));
+    if (next.join() === now.join()) return null;
+    const {worn:_, ...rest} = old;
+    const wardrobe = {...rest, ...(next.length ? {worn:next} : {})};
+    if (Object.keys(wardrobe).length) metadata.wardrobe = wardrobe; else delete metadata.wardrobe;
     return metadata;
   }, rt);
 }

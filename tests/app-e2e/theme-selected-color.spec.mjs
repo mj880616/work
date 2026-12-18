@@ -84,14 +84,14 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
 });
 
 for(const theme of ['olive','khaki','army']){
- test(`폰 390 ${theme}: 하단 탭 지금 화면은 연한 동그라미 + 강조색 아이콘, 메뉴 화면에서는 칠하지 않음`,async({page})=>{
+ test(`폰 390 ${theme}: 하단 탭 지금 화면은 위쪽 짧은 줄 + 굵은 글자 + 강조색 아이콘(둥근 바탕 없음), 메뉴 화면에서는 칠하지 않음`,async({page})=>{
   const errors=await open(page,390,theme);
-  // 글자로 쓰는 강조색은 --kptu-primary-text(주 버튼 색). 동그라미 바탕은 연한 선택 바탕.
-  const soft=await rgb(page,'var(--ds-select-bg)'),text=await rgb(page,'var(--kptu-primary-text)');
+  // 글자로 쓰는 강조색은 --kptu-primary-text(주 버튼 색). PILL-D(요청 #4390): 고른 탭은 아이콘 뒤 둥근 바탕 대신 위쪽 짧은 줄(--ds-select-line).
+  const line=await rgb(page,'var(--ds-select-line)'),text=await rgb(page,'var(--kptu-primary-text)');
   const tabs=page.locator('#appView>.mobile-tabs');
   const cur=tabs.locator('[aria-current="page"]');
   await expect(cur).toHaveCount(1);await expect(cur).toContainText('홈');
-  expect(await bg(cur.locator('svg'))).toBe(soft);expect(await fg(cur.locator('svg'))).toBe(text);expect(await fg(cur)).toBe(text);
+  expect(await bg(cur.locator('svg'))).toBe('rgba(0, 0, 0, 0)');expect(await cur.evaluate(el=>{const b=getComputedStyle(el,'::before');return {bg:b.backgroundColor,h:b.height}})).toEqual({bg:line,h:'2px'});expect(await fg(cur.locator('svg'))).toBe(text);expect(await fg(cur)).toBe(text);
   expect(await bg(tabs.locator('button:not([aria-current]) svg').first())).toBe('rgba(0, 0, 0, 0)');
   // 메뉴로 닿는 화면: 하단바에 칸이 없으니 아무 칸도 칠하지 않는다(UI-화면정리 C5, S48-30 — 위쪽 제목이 지금 메뉴).
   // NAV-잊지말기메뉴뺌: 운영자 저장값의 하단바 잊지 말기 자리에 [노트]가 서서 노트 안 화면(hwp)은 [노트] 칸 — 메뉴 창 화면은 사진으로 본다.
