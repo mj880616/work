@@ -250,7 +250,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     await press(page.locator(`#noteDocMenu [data-nt-cal-key-set="${DAY}"]`));
     await expect.poll(() => f.views.at(-1)?.p_view?.cal_key).toBe(DAY);
     await expect(key).toHaveText(/기준: 회의일/);
-    await expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1');
+    await (width >= 600 ? expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-chip')).toHaveCount(1) : expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1')); // NTP-달력2: 폭 600 이상은 수 대신 제목
     await expect(page.locator('#noteRows [data-nt-cal-undated]')).toHaveText('회의일 없음 1'); // 나 노트는 회의일이 없다
     await press(page.locator('#noteRows [data-nt-cal-day="2026-10-20"]'));
     await expect(page.locator('#noteRows [data-nt-cal-list="2026-10-20"] [data-nx-note]')).toHaveText([/가 노트/]);
@@ -262,7 +262,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     await press(page.locator('#noteRows [data-nt-folder]'));
     await press(page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: '갑 폴더' }));
     await expect(page.locator('#noteRows [data-nt-cal-key]')).toHaveText(/기준: 회의일/);
-    await expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1');
+    await (width >= 600 ? expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-chip')).toHaveCount(1) : expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1')); // NTP-달력2: 폭 600 이상은 수 대신 제목
     await noOverflow(page);
     expect(f.errors).toEqual([]);
   });

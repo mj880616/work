@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { openParts } from './helpers/now-detail-parts.mjs';
 // S69-01(사용자 11/24 06:40·06:46): 읽을 거리·저장한 글 글 보기에서 요약·시사점을 "매번 다시 만들고", "무한 로딩만 반복".
 // A29: 글을 열 때는 묻지 않고 요약·시사점 칩([data-nd-part])을 누른 뒤에 그린다. 아래 ①②③은 모두 '칩을 누른 뒤'의 동작이다.
@@ -63,7 +63,7 @@ async function start(page, width, opts) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
+  } else await clickView(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await expect(root(page).locator('[data-os-list] [data-nw-key]')).toHaveCount(2);

@@ -35,11 +35,12 @@ test('PC 1280: 잊지 말기 줄은 없고, [노트]는 [일정] 앞 독립 줄,
  await expect(nav(page).locator('.nav-btn[data-view="basket"]')).toHaveCount(0);await expect(nav(page).locator('.nav-sub[aria-label="정리함"]')).toHaveCount(0);
  await expect(nav(page).locator('.nav-sub[aria-label="일정"] .nav-sub-btn')).toHaveText(['달력','할 일','하루 기록']);
  await expect(noteRow).toBeVisible();await expect(noteRow).toHaveText('노트');
- // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 파일 / 업무 자료 / 사진 / 읽기 / 조직·사업(NAV-파일·읽기합침)(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
- const readRow=nav(page).locator('.nav-btn[data-menu-id="read"]');
- const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-goto="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),readRow,nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
+ // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 읽을 거리 / 일정 / 달력…일기 / 파일 / 업무 자료 / 사진 / 조직·사업(NAV-파일·읽기합침)(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
+ // MENU125: 읽기 줄은 [노트] 바로 아래 하위 줄, 사진은 [파일] 하위 줄.
+ const readRow=nav(page).locator('[data-nav-sub="note"] [data-read-bar-item="feed"]');
+ const ys=[];for(const l of [noteRow,readRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-goto="library"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-view="photos"]'),nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
  expect([...ys].sort((a,b)=>a-b)).toEqual(ys);
- const n=await noteRow.boundingBox(),b=await readRow.boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
+ const n=await noteRow.boundingBox(),b=await nav(page).locator('.nav-btn[data-menu-id="files"]').boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
  await noteRow.click();
  await expect(page.locator('#basketView')).toBeVisible();
  await expect(page.locator('#basketView')).toHaveAttribute('data-kind','note');await expect(page.locator('[data-note-host]')).toBeVisible();
@@ -171,9 +172,9 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  for(const id of ['#calendarView','#tasksView','#diaryView'])await expect(page.locator(`${id} .schedule-switch button`)).toHaveText(['달력','할 일','하루 기록']);
  await expect(page.locator('.schedule-switch [data-view="journal"]')).toHaveCount(0);
  expect(await bare()).toBe(0);
- // 폰: 하단 탭 6칸·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
+ // 폰: 하단 탭(MENU125: 메뉴 6칸 + [메뉴])·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
  // MENU-폰막대(요청 4123번): 하단바는 숨긴 메뉴 뺀 모든 메뉴(저장 칸 다음 위 메뉴), [메뉴] 창에는 메뉴 줄이 없다.
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','파일','사진','읽기','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','파일','생활','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
  await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
