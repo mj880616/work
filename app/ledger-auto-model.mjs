@@ -43,7 +43,7 @@ export function affectsLedger(saved, baseUrl) {
 //   drop: 이번 묶음만 버림(다음 저장이 다시 부름)
 const OFF = new Set(['not_ready', 'unsupported_kind', 'ledger_not_ready', 'ai_not_configured', 'daily_limit', 'monthly_limit', 'ai_monthly_cap', 'forbidden', 'session_required']);
 const RETRY = new Set(['ai_busy', 'ai_timeout', 'ledger_busy', 'ledger_unavailable', 'usage_unavailable', 'read_unavailable', 'offline']);
-const COUNTS = ['records_new', 'changes_linked', 'sources_added', 'needs_check'];
+const COUNTS = ['records_new', 'changes_linked', 'sources_added', 'needs_check', 'replaced'];
 export function autoOutcome(r) {
   if (r && r.ok === true) {
     const d = r.data || {};
