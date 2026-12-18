@@ -123,7 +123,7 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     await page.locator('#lifeClothSheet [data-ls-name]').press('Enter');
     await expect(names(page)).toHaveText(['가상 티셔츠']);
     const root = s.folders.find(f => f.name === '옷장'), top = s.folders.find(f => f.name === '상의');
-    expect(root.table_view).toEqual({ wardrobe: { on: true }, life: 'wardrobe' }); expect(root.props_def.length).toBe(15); expect(top.parent_id).toBe(root.id);
+    expect(root.table_view).toEqual({ wardrobe: { on: true }, life: 'wardrobe' }); expect(root.props_def.length).toBe(19); expect(top.parent_id).toBe(root.id);
     const made = s.notes.find(n => n.title === '가상 티셔츠');
     expect(made.metadata.folder_id).toBe(top.id); expect(made.props).toEqual({ [root.props_def.find(p => p.name === '여름').id]: true });
     expect(errors).toEqual([]);
@@ -220,7 +220,7 @@ test('노트 폴더 ⋯: 옷장이 이미 있으면 [생활 옷장으로]가 없
   await page.locator(`#basketView [data-nx-tree] [data-nx-folder="${U(5)}"]`).first().click({ button: 'right' });
   await page.locator('#noteDocMenu [data-nx-wardrobe]').click();
   await expect.poll(() => now(page)).toBe('wardrobe'); await expect(names(page)).toHaveText(['가상 외투']);
-  expect(s.folders[0].table_view.life).toBe('wardrobe'); expect(s.folders[0].props_def.length).toBe(15);
+  expect(s.folders[0].table_view.life).toBe('wardrobe'); expect(s.folders[0].props_def.length).toBe(19);
 });
 
 test('전체 검색: 옷 노트 줄에 생활 표시, 누르면 생활 › 옷장의 그 한 벌, 뒤로가기 한 번 = 홈 · 다른 노트 줄은 그대로', async ({ page }) => {
@@ -236,4 +236,46 @@ test('전체 검색: 옷 노트 줄에 생활 표시, 누르면 생활 › 옷�
   await expect.poll(() => now(page)).toBe('wardrobe'); await expect(detail(page).locator('[data-lw-title]')).toHaveValue('가상 면바지');
   await page.goBack(); await expect.poll(() => now(page)).toBe('home');
   expect(errors).toEqual([]);
+});
+
+// 요청 4749번: 그림 칸은 그대로 두고 [자세히] 보기를 더한다.
+for (const [label, width, height, touch] of SIZES) test.describe(`자세히 ${label}`, () => {
+  test.use({ hasTouch: touch });
+  test('[자세히]: 사진 옆 글, 보기 모양 서버 저장(새로 열어도 그대로), 다시 누르면 그림 칸', async ({ page }) => {
+    const { errors, s } = await open(page, width, height), look = view(page).locator('[data-lw-look]');
+    await expect(look).toHaveAttribute('aria-pressed', 'false');
+    await look.click(); await expect(look).toHaveAttribute('aria-pressed', 'true'); await expect(look).toBeFocused();
+    await expect(view(page).locator('.lw-grid')).toHaveCount(0); await expect(names(page)).toHaveText(['가상 남색 셔츠', '가상 회색 니트', '가상 면바지']);
+    await expect(view(page).locator(`[data-lw-card="${U(101)}"] .lw-line`)).toHaveText('회색 · 가을');
+    await expect.poll(() => s.views.at(-1)?.p_view).toEqual({ wardrobe: { on: true, look: 'detail' }, life: 'wardrobe' });
+    const row = view(page).locator(`[data-lw-card="${U(101)}"]`), pic = await row.locator('.lw-pic').boundingBox(), text = await row.locator('.lw-t').boundingBox(), conds = await row.locator('[data-lw-cond]').first().boundingBox();
+    expect(text.x).toBeGreaterThan(pic.x + pic.width); expect(conds.x).toBeGreaterThan(pic.x + pic.width - 1); expect(conds.y).toBeGreaterThan(text.y);
+    expect(await over(page)).toBeLessThanOrEqual(0);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${width}.png` });
+    await page.evaluate(() => window.KPTURouter.go('home')); await page.evaluate(() => window.KPTURouter.go('wardrobe')); await expect(view(page).locator('.lw-rows')).toBeVisible();
+    await look.click(); await expect(view(page).locator('.lw-grid')).toBeVisible(); await expect.poll(() => s.views.at(-1)?.p_view).toEqual({ wardrobe: { on: true }, life: 'wardrobe' });
+    s.fail.add('view'); await look.click(); await expect(look).toHaveAttribute('aria-pressed', 'false'); await expect(view(page).locator('.lw-grid')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('[자세히]: 상태 한 번 누르기(하나만·애착템은 따로, 예전 옷장은 칸부터 더함), 메모 바로 적기는 다시 그려도 남음', async ({ page }) => {
+    const { errors, s, row } = await open(page, width, height, { folders: closet({ wardrobe: { on: true, look: 'detail' }, life: 'wardrobe' }) });
+    const card = view(page).locator(`[data-lw-card="${U(101)}"]`), chip = t => card.getByRole('button', { name: t, exact: true });
+    const value = name => { const p = s.folders[0].props_def.find(x => x.name === name), v = p && row(U(101)).props?.[p.id]; return p?.options ? p.options.find(o => o.id === v)?.name ?? null : v ?? null; };
+    expect(s.folders[0].props_def.some(p => p.name === '옷 상태')).toBe(false);
+    await chip('좋음').click(); await expect(chip('좋음')).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => value('옷 상태')).toBe('좋음');
+    await chip('애착템').click(); await chip('수선 필요').click();
+    await expect(chip('좋음')).toHaveAttribute('aria-pressed', 'false'); await expect.poll(() => [value('옷 상태'), value('애착템')]).toEqual(['수선 필요', true]);
+    expect(s.folders[0].props_def.filter(p => p.name === '옷 상태')).toHaveLength(1);
+    await chip('수선 필요').click(); await expect.poll(() => value('옷 상태')).toBe(null);
+    await expect(detail(page)).toBeHidden();
+    const memo = card.locator('[data-lw-memo-in]');
+    await memo.click(); await memo.pressSequentially('가상 메모');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('kptu:feature-lock-changed')));
+    await expect(memo).toHaveValue('가상 메모'); await expect(memo).toBeFocused(); await memo.pressSequentially(' 둘');
+    await view(page).locator('[data-lw-kind=""]').click(); await expect.poll(() => row(U(101)).raw_text).toBe('가상 메모 둘');
+    await expect(memo).toHaveValue('가상 메모 둘');
+    await card.locator('[data-lw-open]').click(); await expect(detail(page).locator('[data-lw-memo]')).toHaveValue('가상 메모 둘');
+    expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
+  });
 });

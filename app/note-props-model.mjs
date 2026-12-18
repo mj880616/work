@@ -208,7 +208,7 @@ export const PROP_TEMPLATES = [
     {name:'상태', type:'status', options:[['좋음', 3, 'doing'], ['보통', 8, 'doing'], ['나쁨', 2, 'doing'], ['쉼', 5, 'todo'], ['떠나보냄', 7, 'done']]},
     {name:'문제', type:'text'},
   ]},
-  // 옷장 틀(설계 docs/design/wardrobe.md 2-1·4-4(4) 결정 28): 칸 15개. 실측 숫자 칸(결정 15)은 핏 셈과 함께 [내 몸] PR(X1-2c)이 더한다.
+  // 옷장 틀(설계 docs/design/wardrobe.md 2-1·4-4(4) 결정 28): 칸 19개. 실측 숫자 칸(결정 15)은 핏 셈과 함께 [내 몸] PR(X1-2c)이 더한다.
   {key:'wardrobe', name:'옷장', props:[
     {name:'브랜드', type:'text'},
     {name:'사이즈', type:'text'},
@@ -225,11 +225,18 @@ export const PROP_TEMPLATES = [
     {name:'상태', type:'status', options:[['입음', 2, 'doing'], ['보관', 8, 'todo'], ['정리 예정', 7, 'done']]},
     {name:'관리법', type:'text'},
     {name:'마지막 입은 날', type:'date'},
+    // [자세히] 보기(요청 4749번)가 쓰는 칸 넷 — 예전 옷장에는 처음 누를 때 저절로 더한다(note-wardrobe-model.mjs DETAIL_PROPS).
+    {name:'옷 상태', type:'select', options:[['좋음', 3], ['보통', 8], ['수선 필요', 4]]},
+    {name:'애착템', type:'check'},
+    {name:'특이사항', type:'text'},
+    {name:'실측', type:'text'},
   ]},
 ];
 // 틀 하나로 새 칸 세트(지금 칸 세트 뒤에 이어 붙임 — 지운 칸은 그대로, id는 새로). 모르는 틀이면 throw.
-export function templateDef(def, key, rand) {
-  const t = PROP_TEMPLATES.find(x => x.key === key); if (!t) throw new Error('틀을 찾지 못했어요.');
+// only = 그 이름의 칸만(옷장 [자세히] 칸 더하기).
+export function templateDef(def, key, rand, only = null) {
+  const found = PROP_TEMPLATES.find(x => x.key === key); if (!found) throw new Error('틀을 찾지 못했어요.');
+  const t = only ? {...found, props:found.props.filter(p => only.includes(p.name))} : found;
   let list = Array.isArray(def) ? [...def] : [];
   if (live(list).length + t.props.length > PROP_LIMIT || list.length + t.props.length > PROP_ALL_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
   for (const src of t.props) {

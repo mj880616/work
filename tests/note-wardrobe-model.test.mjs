@@ -64,10 +64,27 @@ test('아이콘 모양·색: 종류 이름 낱말, 색 칸 항목 이름', () =>
   assert.equal(m.colorOfItem({props: {}}, 'r', fs), null);
 });
 
-test('옷장 틀: 칸 15개, 가격은 원 단위, 색 12가지, 상태 셋(정리 예정 = 끝 묶음)', () => {
+test('옷장 틀: 칸 19개, 가격은 원 단위, 색 12가지, 상태 셋(정리 예정 = 끝 묶음)', () => {
   const def = templateDef(null, 'wardrobe', {getRandomValues: a => { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; }});
-  assert.equal(def.length, 15);
+  assert.equal(def.length, 19);
   assert.equal(def.find(p => p.name === '가격').unit, '원');
   assert.equal(def.find(p => p.name === '색').options.length, 12);
   assert.deepEqual(def.find(p => p.name === '상태').options.map(o => [o.name, o.group]), [['입음', 'doing'], ['보관', 'todo'], ['정리 예정', 'done']]);
+});
+
+test('[자세히]: 보기 모양은 폴더 설정 한 칸(다른 설정 그대로), 예전 옷장에는 없는 칸만 더하고 지운 칸은 되살리지 않음, 한 줄 글', async () => {
+  const m = await import('../app/note-wardrobe-model.mjs'), {templateDef, removeProp} = await import('../app/note-props-model.mjs');
+  const f = {id:'r', parent_id:null, table_view:{cols:['p_abcdefgh'], wardrobe:{on:true, fit:true}, life:'wardrobe'}};
+  const on = m.wardrobeLookView(f, 'detail');
+  assert.deepEqual(on, {cols:['p_abcdefgh'], wardrobe:{on:true, fit:true, look:'detail'}, life:'wardrobe'});
+  assert.equal(m.wardrobeLook({table_view:on}), 'detail'); assert.deepEqual(m.wardrobeLookView({table_view:on}, 'grid'), f.table_view); assert.equal(m.wardrobeLook(f), 'grid');
+  const full = templateDef(null, 'wardrobe'), old = full.filter(p => !m.DETAIL_PROPS.includes(p.name)), root = {...f, props_def:old};
+  const next = m.withDetailProps(root, [root]);
+  assert.deepEqual(next.slice(0, old.length), old); assert.deepEqual(next.slice(old.length).map(p => p.name), [...m.DETAIL_PROPS]);
+  assert.deepEqual(next.find(p => p.name === m.CONDITION).options.map(o => o.name), [...m.CONDITIONS]);
+  assert.equal(m.withDetailProps({...root, props_def:full}, [{...root, props_def:full}]), null);
+  const gone = {...root, props_def:removeProp(full, full.find(p => p.name === '실측').id)}; assert.equal(m.withDetailProps(gone, [gone]), null);
+  const id = n => full.find(p => p.name === n).id, opt = full.find(p => p.name === '색').options[0];
+  assert.deepEqual(m.detailLine({props:{[id('브랜드')]:'가상상회', [id('색')]:opt.id, [id('봄')]:true, [id('가을')]:true}}, full), ['가상상회', opt.name, '봄·가을']);
+  assert.deepEqual(m.detailLine({props:null}, full), []);
 });

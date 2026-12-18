@@ -6,7 +6,7 @@ import {readNoteFolders, createNoteFolder, deleteNoteFolder, setNoteFolderTableV
 import {templateDef, effectiveProps} from './note-props-model.mjs';
 import {noteFolderId} from './note-tree.mjs';
 import {nextSortOrder, folderSiblings} from './library-tree.js';
-import {wardrobeFolder, wardrobeOnView, wardrobeOffView, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
+import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withDetailProps, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
 import {lifeOf} from './life-folders.mjs';
 
 export const WARDROBE_NAME = '옷장';
@@ -80,4 +80,11 @@ export async function moveCloth(note, folders, kind, rt = window.KPTURuntime) {
   const place = await ensurePlace(folders, kind, rt);
   const saved = await setNoteFolderRef(note, place.kind, rt);
   return {...place, saved};
+}
+// [그림 칸]·[자세히] 보기 모양 저장(폴더 보기 설정 한 칸). 저장된 보기 설정을 돌려준다.
+export async function saveLook(root, look, rt = window.KPTURuntime) { return setNoteFolderTableView(root.id, wardrobeLookView(root, look), rt); }
+// 예전 옷장에 [자세히] 칸이 없으면 더한다(처음 누를 때 한 번). 바뀐 폴더 목록을 돌려준다.
+export async function ensureDetailProps(root, folders, rt = window.KPTURuntime) {
+  const def = withDetailProps(root, folders);
+  return def ? replace(folders, root.id, {props_def: await setNoteFolderProps(root.id, def, rt)}) : folders;
 }
