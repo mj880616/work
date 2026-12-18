@@ -30,7 +30,10 @@ test('폰 앱 사진 412: 맨 위 칸 꾹 누름 → 떼지 않고 아래로 끌
   await expect.poll(() => page.evaluate(() => window.__KPTU_PULL_REFRESH__ === true)).toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
   const cdp = await page.context().newCDPSession(page);
-  const first = await cells.first().boundingBox(), last = await cells.last().boundingBox();
+  // MENU125: [사진]은 [파일] 칸 하위 줄이라 폰에서 하단바 바로 위에 전환 줄이 뜬다 — 그 줄에 가린 칸은 손가락이 닿지 못하니 끌 곳(끝 칸)은 줄 위에 온전히 보이는 칸까지로 본다.
+  const dockTop = await page.evaluate(() => { const el = document.querySelector('#photosView [data-menu-sub-tabs]'), r = el?.getBoundingClientRect(); return r && r.height ? r.top : innerHeight; });
+  const boxes = (await cells.evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; }))).filter(r => r.y + r.height / 2 < dockTop - 2);
+  const first = boxes[0], last = boxes.at(-1);
   const a = [first.x + first.width / 2, first.y + first.height / 2], b = [last.x + last.width / 2, last.y + last.height / 2];
   expect(b[1], '끝 칸이 첫 칸보다 아래(아래로 끄는 손가락)').toBeGreaterThan(a[1] + 20);
 
@@ -43,7 +46,7 @@ test('폰 앱 사진 412: 맨 위 칸 꾹 누름 → 떼지 않고 아래로 끌
   await page.evaluate(() => window.scrollTo(0, 0));
   pull = await finger(page, cdp, line(a, b), 650);
   expect(pull, '꾹 누른 손가락은 당기기가 아니다').toEqual(['pull:on', 'pull:off']);
-  const n = await cells.count();
+  const n = boxes.length;
   await expect(page.locator('#photosView [data-photos-sel-count]')).toHaveText(`${n}개 선택됨`);
   expect(state.errors).toEqual([]);
 });
