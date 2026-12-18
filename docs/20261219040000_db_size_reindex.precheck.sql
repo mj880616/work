@@ -9,7 +9,7 @@
 -- expect: old backup KB = 기록
 -- expect: other public indexes hash = 기록
 -- expect: read only transaction = 기록(on이면 migration 머리글의 대체 조각을 쓴다)
-select 'new migration absent' as item, case when not exists (select 1 from supabase_migrations.schema_migrations where version = '20261217140000') then '예' else '아니오' end as value
+select 'new migration absent' as item, case when not exists (select 1 from supabase_migrations.schema_migrations where version = '20261219040000') then '예' else '아니오' end as value
 union all select 'four index definitions as expected', case when
   pg_get_indexdef(to_regclass('public.app_cloud_items_recent_src_idx')) = 'CREATE INDEX app_cloud_items_recent_src_idx ON public.app_cloud_items USING btree (workspace_id, source, modified_at DESC NULLS LAST, item_id) WHERE ((NOT is_folder) AND (NOT trashed))'
   and pg_get_indexdef(to_regclass('public.app_cloud_items_big_src_idx')) = 'CREATE INDEX app_cloud_items_big_src_idx ON public.app_cloud_items USING btree (workspace_id, source, size_bytes DESC NULLS LAST, modified_at DESC NULLS LAST, item_id) WHERE ((NOT is_folder) AND (NOT trashed))'

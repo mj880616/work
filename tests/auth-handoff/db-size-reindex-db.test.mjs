@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// DBSIZE125 PR-A(20261217140000_db_size_reindex, 요청 #3646, SQL Editor 전용, 조각 6개):
+// DBSIZE125 PR-A(20261219040000_db_size_reindex, 요청 #3646, SQL Editor 전용, 조각 6개):
 // 조각 1 사전 확인 + 이름 규칙 밖 옛 백업 지우기 → 조각 2~5 REINDEX INDEX CONCURRENTLY(한 줄씩) → 조각 6 사후 확인 + 기록.
 // 정의가 다르면·크기가 너무 크면·빈 색인이 남았으면 멈춤, 부푼 색인이 실제로 줄어듦, 통째 붙이기는 조각 2에서 멈추고 기록 없음, rollback 두 번.
 import test from 'node:test';
@@ -12,7 +12,7 @@ import {createServer} from 'node:net';
 import pg from 'pg';
 import {trackPool,closePool} from './pg-close.mjs';
 import {prepareMigration} from '../../scripts/ops/db-migration-plan.mjs';
-const version='20261217140000',name='db_size_reindex',stem=version+'_'+name;
+const version='20261219040000',name='db_size_reindex',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];

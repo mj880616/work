@@ -3,7 +3,7 @@
 -- expect: database size MB = 기록
 -- expect: four indexes MB = 기록
 select 'migration recorded' as item, case when (select count(*) from supabase_migrations.schema_migrations
-  where version = '20261217140000' and name = 'db_size_reindex') = 1 then '예' else '아니오' end as value
+  where version = '20261219040000' and name = 'db_size_reindex') = 1 then '예' else '아니오' end as value
 union all select 'old backup gone', case when to_regclass('ops_backup.onedrive_photos_taken_fix_20261029') is null then '예' else '아니오' end
 union all select 'four index definitions as expected', case when
   pg_get_indexdef(to_regclass('public.app_cloud_items_recent_src_idx')) = 'CREATE INDEX app_cloud_items_recent_src_idx ON public.app_cloud_items USING btree (workspace_id, source, modified_at DESC NULLS LAST, item_id) WHERE ((NOT is_folder) AND (NOT trashed))'

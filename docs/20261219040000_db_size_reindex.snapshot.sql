@@ -4,5 +4,5 @@ select 'index' as kind, indexname as name, indexdef || ' /size=' || (pg_relation
  where schemaname = 'public' and indexname in ('app_cloud_items_recent_src_idx', 'app_cloud_items_big_src_idx', 'app_cloud_items_pkey', 'app_photo_words_unique')
 union all select 'old backup', 'ops_backup.onedrive_photos_taken_fix_20261029', (pg_total_relation_size(c.oid) / 1024)::text || 'KB'
   from pg_class c where c.oid = to_regclass('ops_backup.onedrive_photos_taken_fix_20261029')
-union all select 'history', version, name from supabase_migrations.schema_migrations where version = '20261217140000'
+union all select 'history', version, name from supabase_migrations.schema_migrations where version = '20261219040000'
 order by 1, 2;

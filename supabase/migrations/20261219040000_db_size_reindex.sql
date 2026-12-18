@@ -16,7 +16,7 @@
 --   reindex index public.app_cloud_items_recent_src_idx; reindex index public.app_cloud_items_big_src_idx; reindex index public.app_cloud_items_pkey; reindex index public.app_photo_words_unique; commit;
 --   (조각 1·6은 맨 위 begin; 다음 줄에 set transaction read write; 를 더한다.)
 -- ★ 되돌릴 수 없는 부분 ★ 지운 옛 백업 사본은 되살릴 수 없다(사용자 결정). 색인 다시 만들기는 정의가 같아 되돌릴 것이 없다.
--- 짝: docs/20261217140000_db_size_reindex.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261219040000_db_size_reindex.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 
 -- ===== 조각 1: 사전 확인 + 이름 규칙 밖 옛 백업 지우기
 begin;
@@ -26,7 +26,7 @@ do $$
 declare
   v_backup regclass := to_regclass('ops_backup.onedrive_photos_taken_fix_20261029');
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217140000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261219040000')
      or to_regclass('public.app_cloud_items') is null
      or to_regclass('public.app_photo_words') is null
      or pg_catalog.pg_get_indexdef(to_regclass('public.app_cloud_items_recent_src_idx'))
@@ -75,7 +75,7 @@ reindex index concurrently public.app_photo_words_unique;
 begin;
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217140000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261219040000')
      or to_regclass('ops_backup.onedrive_photos_taken_fix_20261029') is not null
      or pg_catalog.pg_get_indexdef(to_regclass('public.app_cloud_items_recent_src_idx'))
         is distinct from 'CREATE INDEX app_cloud_items_recent_src_idx ON public.app_cloud_items USING btree (workspace_id, source, modified_at DESC NULLS LAST, item_id) WHERE ((NOT is_folder) AND (NOT trashed))'
@@ -97,5 +97,5 @@ begin
 end
 $$;
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261217140000', 'db_size_reindex', array['DBSIZE125 #3646: drop old hand-made backup copy ops_backup.onedrive_photos_taken_fix_20261029 (no migration record, user decision); REINDEX INDEX CONCURRENTLY public.app_cloud_items_recent_src_idx, app_cloud_items_big_src_idx, app_cloud_items_pkey, app_photo_words_unique with the same definitions; no table, column, data, policy, RLS, privilege, function or schedule change']);
+values ('20261219040000', 'db_size_reindex', array['DBSIZE125 #3646: drop old hand-made backup copy ops_backup.onedrive_photos_taken_fix_20261029 (no migration record, user decision); REINDEX INDEX CONCURRENTLY public.app_cloud_items_recent_src_idx, app_cloud_items_big_src_idx, app_cloud_items_pkey, app_photo_words_unique with the same definitions; no table, column, data, policy, RLS, privilege, function or schedule change']);
 commit;
