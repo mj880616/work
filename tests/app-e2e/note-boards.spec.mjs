@@ -143,7 +143,7 @@ test('PC: 보드 없음 = [+ 새 보드]와 빈 안내([전체] 없음) → 새 
   await expect(page.locator('[data-nbw-none]')).toBeHidden();
   // 다시 보드: 붙은 칸 자리 그대로(다른 보기 갔다 와도).
   const left = await page.locator('[data-nb-card="n1"]').evaluate(n => n.style.left);
-  await page.locator('.nv-switch [data-note-view="list"]').click(); await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('.nv-switch [data-note-view="list"]').click(); await page.locator('[data-read-bar-item="board"]:visible').click();
   await expectCurrent(page, '국회 대응');
   await expect(page.locator('[data-nb-card="n1"]')).toHaveCSS('left', left);
   expect(errors).toEqual([]);

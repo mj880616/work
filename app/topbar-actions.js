@@ -134,6 +134,8 @@ iconRows.forEach(decorate);
 // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리·사업 관리·주간 보고)도 같은 길. 이름은 고친 이름 칸을 거친 글자(word(이름, wordSlot) — 큰 탭과 같은 이름)라
 // index.html에는 빈 상자만 두고(빌드 얼굴 단어가 그 글자를 다른 자리 이름으로 바꾸지 않게) 여기서 처음 그린다. 같은지는 화면 이름 + 보이는 이름으로 본다.
 // 메뉴 순서 답(layout)이 아직 없으면 기능 목록을 모르는 것(null = 빼지 않음)으로 같은 목록을 그린다.
+// MENU125b: [노트] 칸 줄의 보기 이름(tab) → 노트 화면 주소의 보기(nv). 밑줄·메모 줄은 밑줄 쪽으로 열린다.
+const NV_OF_TAB={marks:'highlight'};
 const subLabel=s=>s.wordSlot?word(s.label,s.wordSlot):s.label;
 function paintNavSubs(layout){
   if(!appNav)return;
@@ -148,7 +150,7 @@ function paintNavSubs(layout){
     if(entry&&head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)} // MENU125: [노트]는 화면 이름(view)이 없는 칸(노트 화면) — 머리 주소는 그대로 둔다
     head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry))); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
     if(want!==have)box.replaceChildren(...rows.map(r=>{
-      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
+      const a=document.createElement('a');a.className='nav-sub-btn';a.href=r.view==='basket'?`./?view=basket&pane=note${r.tab?`&nv=${NV_OF_TAB[r.tab]||r.tab}`:''}`:`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
       // 보이는 줄 목록이 화면 목록과 다른 칸(rows — [읽기]): 누르기는 아래 막대와 같은 길(read-bar.js data-read-bar-item), 고른 표시는 라우터가 맡는 화면·보기로(data-nav-views·data-nav-tab).
       if(item.rows){a.dataset.readBarItem=r.id;a.dataset.navViews=r.views.join(' ');if(r.tab)a.dataset.navTab=r.tab;if(r.view===entry&&!r.tab)a.dataset.navEntry=r.view;}
       else if(r.view===entry)a.dataset.goto=r.view;else a.dataset.view=r.view;

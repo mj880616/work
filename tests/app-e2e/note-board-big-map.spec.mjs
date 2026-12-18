@@ -17,7 +17,7 @@ async function bigBoard(page, width, { throttle = 1 } = {}) {
   if (throttle > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle }); }
   const open = await page.evaluate(() => new Promise(done => {
     const t0 = performance.now();
-    document.querySelector('.nv-switch [data-note-view="board"]').click();
+    document.querySelector('[data-read-bar-item="board"]:visible').click();
     const tick = () => {
       const box = document.querySelector('[data-note-board]');
       if (box && Number(box.dataset.nbTexts) >= 1000) requestAnimationFrame(() => done(performance.now() - t0));
@@ -105,7 +105,7 @@ test('무한 판: 왼쪽·위 멀리(음수 좌표) 둔 주제가 그 자리로 
   await page.evaluate(() => window.KPTURouter.go('home'));
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await page.locator('[data-note-board] [data-nb-fit]').click();
   const node = page.locator('[data-nb-texts] [data-nb-text]').filter({ hasText: '멀리 둔 주제' });
   await expect(node).toBeVisible();

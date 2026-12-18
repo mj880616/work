@@ -58,7 +58,7 @@ async function fixture(page, width, { stacked = false } = {}) {
 async function openBoard(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card].nb-card-photo')).toHaveCount(3);
   await page.locator('[data-nb-fit]').click();
 }

@@ -50,7 +50,7 @@ for (const width of [1280, 884, 412, 344]) test(`노트 목록에 빠른 입력 
   expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
   expect(b.x + b.width).toBeLessThanOrEqual(width);
   // 일곱 칸이 모두 탭 줄 안에 다 보인다(좁은 폰에서 잘리거나 넘치지 않음).
-  const lastTab = await page.locator('[data-note-view="calendar"]').boundingBox();
+  const lastTab = await page.locator('[data-read-bar-item="calendar"]:visible').boundingBox();
   expect(lastTab.x + lastTab.width).toBeLessThanOrEqual(t.x + t.width + 1);
   const firstTab = await page.locator('[data-note-view="folder"]').boundingBox();
   expect(firstTab.x).toBeGreaterThanOrEqual(Math.max(0, t.x - 1));

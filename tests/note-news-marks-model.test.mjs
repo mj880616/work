@@ -75,12 +75,10 @@ test('밑줄 한 규칙: 출처(저장한 글·News·사회운동·텔레그램�
 test('두 화면이 같은 함수·같은 원본을 쓴다(복사본·따로 거르기 없음)', () => {
   const nnm = readFileSync(new URL('../app/note-news-marks.js', import.meta.url), 'utf8');
   const rd = readFileSync(new URL('../app/reading.js', import.meta.url), 'utf8');
-  for (const src of [nnm, rd]) {
-    assert.match(src, /visibleMarks\(highlightsNow\(\)/);
-    assert.match(src, /marksNewsOn\(/);
-  }
-  assert.match(rd, /highlightRowHtml\(h, \{src: sourceTag\(h\)\}\)/, '줄 모양도 같은 부품');
-  assert.doesNotMatch(rd, /markKeysOf|entryMarked/, '옛 글 줄 거르기([밑줄] = 밑줄 그은 저장한 글)는 없앴다');
+  // MENU125b(2026-12-17 사용자 결정): 밑줄 모아 보기는 노트 안 [밑줄·메모] 칸 한 곳(note-news-marks.js) — 저장한 글 화면에는 따로 그리는 코드가 없다.
+  assert.match(nnm, /visibleMarks\(highlightsNow\(\)/);
+  assert.match(nnm, /marksNewsOn\(/);
+  assert.doesNotMatch(rd, /visibleMarks|marksNewsOn|highlightRowHtml|markKeysOf|entryMarked/, '저장한 글 화면에는 옛 [밑줄] 보기 코드가 없다');
 });
 
 // NOTE-밑줄탭(2026-11-30): 노트 [밑줄] 보기 출처 칩 — 전체 + 있는 출처만, 칩마다 개수, 칩 이름 = 줄 앞 출처 꼬리표.

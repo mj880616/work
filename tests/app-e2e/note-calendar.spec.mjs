@@ -71,7 +71,7 @@ for (const width of [412, 884, 1440]) test(`[달력] 보기: 탭 노출·만든 
   await expect(tabs).toHaveText(['폴더', '목록', '보드', '태그', '메모', '밑줄', '달력']);
   const sw = await page.locator('.nv-switch').boundingBox();
   expect(sw.x).toBeGreaterThanOrEqual(0); expect(sw.x + sw.width).toBeLessThanOrEqual(width);
-  const tab = page.locator('.nv-switch [data-note-view="calendar"]');
+  const tab = page.locator('[data-read-bar-item="calendar"]:visible');
   await press(page, tab, width);
   await expect(tab).toHaveAttribute('aria-pressed', 'true');
   await expect(cal(page)).toBeVisible();
@@ -148,7 +148,7 @@ test('[달력] 폰 밀기: 밑줄 → 달력 → 밑줄 (412)', async ({ page })
     fire('touchstart', x, 'touches'); fire('touchend', x + dx, 'changedTouches');
   }, dx);
   await swipe(-120);
-  await expect(page.locator('.nv-switch [data-note-view="calendar"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-read-bar-item="calendar"]:visible')).toHaveAttribute('aria-pressed', 'true');
   await expect(cal(page)).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-10-06T01:00:05Z')); // 밀기 뒤 잠깐(400ms) 다시 밀기를 막는 시계를 넘긴다(시험 시계는 멈춰 있다).
   await swipe(120);

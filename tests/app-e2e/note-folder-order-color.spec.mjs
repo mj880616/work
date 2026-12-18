@@ -178,7 +178,7 @@ test.describe('PC 1440', () => {
     await page.locator('[data-note-view="list"]').click();
     await expect(page.locator('#noteRows .nx-path[data-fc="5"]').first()).toBeVisible();
     await expect(page.locator('#noteRows .nx-path[data-fc]:not([data-fc="5"])')).toHaveCount(0);
-    await page.locator('[data-note-view="board"]').click();
+    await page.locator('[data-read-bar-item="board"]:visible').click();
     // S87-09 A안: 보드 카드는 상자·바탕이 없는 아이콘 + 제목이라 폴더 색을 칠하지 않는다(나무·꼬리표·폴더 창만 같은 색).
     await expect(page.locator('.nb-card')).toHaveCount(4);
     await expect(page.locator('.nb-card[data-fc]')).toHaveCount(0);

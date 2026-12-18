@@ -9,10 +9,10 @@ export const TITLE_MAX = 500, SITE_MAX = 120, BODY_MAX = 200000, URL_MAX = 2000,
 export const LIST_COLS = 'id,url,title,site,saved_at,read_at,body_state,body_at,business_area_id,updated_at,origin,news_article_id,outside_article_id';
 // lead(본문을 못 찾아 소개 글만)·login(로그인 화면이 옴)은 S70-40a READ-실패까닭에서 더함(DB 20261125170000_reading_body_state_login_lead).
 export const BODY_STATES = Object.freeze(['pending', 'ok', 'paywall', 'lead', 'bot_check', 'robots', 'too_big', 'blocked', 'login', 'failed']);
-// 거르기 칩: [전체] [안 읽음 n] [밑줄] [메모]. 처음은 전체(S70-24 READ-저장한글기본전체, 명진 11/25 "전체를 기본으로").
+// 거르기 칩: [전체] [안 읽음 n]. 처음은 전체(S70-24 READ-저장한글기본전체, 명진 11/25 "전체를 기본으로").
 // S68-29(명진 11/23 02:23 "news 란을 만들라는 게 아니라 뉴스에서 보관하면 그냥 여기로 오는 개념"): News에서 보낸 글을 따로 거르는 칩은 없다 — 평범한 읽을 거리 줄.
-// S69-94 NOTE-메모통일: [메모] = 이 화면 글에 남긴 메모만 모아 보기(노트 [메모]와 같은 메모 목록·같은 줄).
-export const FILTERS = Object.freeze(['all', 'unread', 'marks', 'memos']);
+// MENU125b(2026-12-17 사용자 결정, 안 A): [밑줄]·[메모]는 노트 안 [밑줄·메모] 칸 한 곳이라 이 화면 거르기는 둘뿐이다(옛 ?tab=marks·memos는 모르는 값 → [전체], 라우터가 옛 주소를 그 칸으로 보낸다).
+export const FILTERS = Object.freeze(['all', 'unread']);
 export const DEFAULT_FILTER = 'all';
 export const keepFilter = v => (FILTERS.includes(v) ? v : DEFAULT_FILTER);
 
@@ -64,24 +64,19 @@ export function entriesOf(rows) {
     .sort((a, b) => String(b.at).localeCompare(String(a.at)) || String(a.key).localeCompare(String(b.key)));
 }
 export const entryUnread = e => !!e?.row && !e.row.read_at;
-// 거르기([안 읽음]·[전체] — [밑줄]은 글 줄이 아니라 밑줄 줄 목록이라 reading.js가 visibleMarks로 그린다, S69-04). keep: 지금 열어 둔 줄 key — [안 읽음]에서 열자마자 읽음이 되어도(S68-45) 닫을 때까지 그 자리에 남는다(PC 두 칸 목록이 튀지 않게).
+// 거르기([안 읽음]·[전체]). keep: 지금 열어 둔 줄 key — [안 읽음]에서 열자마자 읽음이 되어도(S68-45) 닫을 때까지 그 자리에 남는다(PC 두 칸 목록이 튀지 않게).
 export function filterEntries(entries, filter, keep = '') {
   const f = keepFilter(filter), list = Array.isArray(entries) ? entries : [];
   if (f === 'unread') return list.filter(e => entryUnread(e) || (!!keep && e.key === keep));
-  if (f === 'marks' || f === 'memos') return [];
   return list;
 }
 export const unreadCount = entries => (Array.isArray(entries) ? entries.filter(entryUnread).length : 0);
-// marks: [밑줄] 탭 숫자 = 노트 › 밑줄과 같은 밑줄 수(visibleMarks 목록 길이, 모르면 null).
-export function filterOptions(entries, marks = null, memos = null) {
-  const list = Array.isArray(entries) ? entries : [];
-  const n = unreadCount(list), m = Number.isInteger(marks) ? marks : 0, c = Number.isInteger(memos) ? memos : 0;
-  return [{value: 'all', label: '전체'}, {value: 'unread', label: n ? `안 읽음 ${n}` : '안 읽음'}, {value: 'marks', label: m ? `밑줄 ${m}` : '밑줄'}, {value: 'memos', label: c ? `메모 ${c}` : '메모'}];
+export function filterOptions(entries) {
+  const n = unreadCount(Array.isArray(entries) ? entries : []);
+  return [{value: 'all', label: '전체'}, {value: 'unread', label: n ? `안 읽음 ${n}` : '안 읽음'}];
 }
 // 빈 목록 한 줄.
 export function emptyText(filter, total) {
-  if (filter === 'marks') return '저장한 밑줄이 없어요';
-  if (filter === 'memos') return '남긴 메모가 없어요 · 글 아래 [메모 남기기]';
   if (!total) return '저장한 글이 없어요 — [+ 추가]에 주소를 넣거나 폰에서 공유 → WORK ON+ 저장한 글';
   return '안 읽은 글이 없어요';
 }

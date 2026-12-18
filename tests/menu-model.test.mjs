@@ -381,19 +381,19 @@ test('MULTI-처음쓰는사람 ④ → MENU125: withFeatures — 메뉴 칸은 �
   assert.equal(ITEMS.some(i => i.feature), false, '메뉴 칸 자체에는 운영자 기능 키가 없다');
   const before = withFeatures(d, null);
   assert.deepEqual(before.off, []); assert.deepEqual(before.rest, d.rest); assert.deepEqual(before.tail, d.tail);
-  assert.deepEqual(before.subs, {note: ['outside', 'recs', 'reading', 'arsenal'], files: ['library', 'files', 'photos'], life: ['habits', 'wardrobe', 'plants'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
+  assert.deepEqual(before.subs, {note: ['basket', 'outside', 'recs', 'reading', 'arsenal'], files: ['library', 'files', 'photos'], life: ['habits', 'wardrobe', 'plants'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
   assert.deepEqual(before.views, {note: null, files: 'library', life: 'habits', team: 'team'}); assert.equal(before.trimmed, false);
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
   assert.deepEqual({bar: none.bar, rest: none.rest, tail: none.tail, hidden: none.hidden}, d, '기능 키 없는 새 계정도 메뉴 칸은 같다');
-  assert.deepEqual(none.subs, {note: ['reading'], files: ['library', 'files', 'photos'], life: ['habits', 'wardrobe', 'plants'], team: ['team', 'meetings', 'weekly']}, 'V93-FT1 보강: [파일] 하위 줄은 드라이브·업무 자료 둘 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
+  assert.deepEqual(none.subs, {note: ['basket', 'reading'], files: ['library', 'files', 'photos'], life: ['habits', 'wardrobe', 'plants'], team: ['team', 'meetings', 'weekly']}, 'V93-FT1 보강: [파일] 하위 줄은 드라이브·업무 자료 둘 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
   assert.deepEqual(none.views, {note: null, files: 'library', life: 'habits', team: 'team'}, '[노트]는 화면 이름이 없는 칸(노트 화면) — 누르면 노트가 열린다');
   assert.equal(none.trimmed, true);
   const op = withFeatures(d, ['calls', 'telegram', 'files', 'gdrive_photos', 'arsenal', 'outside', 'family']);
   assert.deepEqual(op.off, []); assert.deepEqual({bar: op.bar, rest: op.rest, tail: op.tail, hidden: op.hidden}, d);
   assert.deepEqual(op.views, {note: null, files: 'library', life: 'habits', team: 'team'}); assert.equal(op.trimmed, false);
   // 일부만(예: 아스날 키만 있는 계정): 아스날 줄만 남고 읽기 줄은 저장한 글이 먼저.
-  assert.deepEqual(withFeatures(d, ['arsenal']).subs.note, ['reading', 'arsenal']);
+  assert.deepEqual(withFeatures(d, ['arsenal']).subs.note, ['basket', 'reading', 'arsenal']);
   assert.equal(withFeatures(d, ['arsenal']).views.note, null);
 });
 test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로필 줄의 뜻은 메뉴 모델 한 곳', () => {
@@ -405,16 +405,16 @@ test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로�
   assert.equal(iconOfView('files'), filesItem.icon, '[드라이브] 줄 그림 = [파일] 칸 그림');
   assert.equal(viewLabel('brief'), ''); assert.equal(iconOfView('brief'), '');
   assert.equal(ITEMS.find(i => i.id === 'files').subDock, 'bottom', 'V93-FT1: 폰 [파일] 하위 탭 줄은 하단바 위'); assert.deepEqual(ITEMS.filter(i => i.subDock).map(i => i.id), ['files', 'life'], '[파일]·[생활]만 하단바 위(LIFE-L1), [읽기]는 그대로(칸 맨 위)');
-  assert.deepEqual(subsOf('note').map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
+  assert.deepEqual(subsOf('note').map(s => [s.view, s.label, s.feature || '']), [['basket', '노트', ''], ['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   assert.deepEqual(subsOf('calendar'), [], '일정 하위 줄은 index.html 그대로(이 표 밖)');
-  // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 보이는 줄 = 아래 막대와 같은 4줄. 추천·아스날은 '읽을 거리' 줄이 맡는 화면.
-  assert.deepEqual(navRowsOf('note').map(r => [r.id, r.label, r.view, r.views.join(' '), r.tab]), [['feed', '읽을 거리', 'outside', 'outside recs arsenal', ''], ['saved', '저장한 글', 'reading', 'reading', ''], ['marks', '밑줄', 'reading', 'reading', 'marks'], ['memos', '메모', 'reading', 'reading', 'memos']]);
-  assert.deepEqual(navRowsOf('note', []).map(r => r.id), ['saved', 'marks', 'memos'], '운영자 기능이 없으면 읽을 거리 줄 없음');
-  assert.deepEqual(navRowsOf('note', ['arsenal']).map(r => [r.id, r.view]), [['feed', 'arsenal'], ['saved', 'reading'], ['marks', 'reading'], ['memos', 'reading']]);
+  // MENU125b(2026-12-17 03:27 사용자 결정, 안 A): [노트] 보이는 줄 = 아래 막대와 같은 6줄. 앞 넷은 노트 화면(basket)의 보기, 추천·아스날은 '읽을 거리' 줄이 맡는 화면.
+  assert.deepEqual(navRowsOf('note').map(r => [r.id, r.label, r.view, r.views.join(' '), r.tab]), [['note', '노트', 'basket', 'basket', ''], ['board', '보드', 'basket', 'basket', 'board'], ['calendar', '달력', 'basket', 'basket', 'calendar'], ['marks', '밑줄·메모', 'basket', 'basket', 'marks'], ['feed', '읽을 거리', 'outside', 'outside recs arsenal', ''], ['saved', '저장한 글', 'reading', 'reading', '']]);
+  assert.deepEqual(navRowsOf('note', []).map(r => r.id), ['note', 'board', 'calendar', 'marks', 'saved'], '운영자 기능이 없으면 읽을 거리 줄 없음');
+  assert.deepEqual(navRowsOf('note', ['arsenal']).map(r => [r.id, r.view]), [['note', 'basket'], ['board', 'basket'], ['calendar', 'basket'], ['marks', 'basket'], ['feed', 'arsenal'], ['saved', 'reading']]);
   assert.deepEqual(navRowsOf('files').map(r => [r.id, r.view, r.tab]), [['library', 'library', ''], ['files', 'files', ''], ['photos', 'photos', '']], 'rows가 없는 칸은 하위 화면 하나가 줄 하나');
   for (const v of ['outside', 'recs', 'arsenal']) assert.equal(navRowAt('note', v), 'feed', `${v} 화면에서 고른 줄 = 읽을 거리`);
   assert.equal(navRowAt('note', 'reading'), 'saved'); assert.equal(navRowAt('note', 'reading', 'unread'), 'saved');
-  assert.equal(navRowAt('note', 'reading', 'marks'), 'marks'); assert.equal(navRowAt('note', 'reading', 'memos'), 'memos');
+  assert.equal(navRowAt('note', 'basket'), 'note'); assert.equal(navRowAt('note', 'basket', 'board'), 'board'); assert.equal(navRowAt('note', 'basket', 'calendar'), 'calendar'); assert.equal(navRowAt('note', 'basket', 'marks'), 'marks');
   assert.equal(navRowAt('note', 'files'), null); assert.equal(navRowAt('files', 'library'), 'library');
   assert.equal(viewOf('files'), 'library'); assert.deepEqual(subsOf('files').map(s => s.view), ['library', 'files', 'photos'], 'FILETAB: [업무 자료 | 드라이브 | 사진]'); assert.equal(viewOf('note'), null, '[노트]는 화면 이름이 없는 칸'); assert.equal(viewOf('read'), null, 'MENU125: 옛 [읽기] 칸은 없다'); assert.equal(viewOf('nope'), null);
   assert.equal(viewLabel('photos'), '사진'); assert.equal(iconOfView('photos'), ITEMS.find(i => i.id === 'files').sub.find(x => x.view === 'photos').icon); assert.equal(viewLabel('library'), '업무 자료'); assert.equal(viewLabel('reading'), '저장한 글'); assert.equal(viewLabel('outside'), '읽을 거리');
@@ -460,7 +460,7 @@ test('MULTI-하단바기본노트: index.html 처음 모양 = 기본 구성(폰 
   const subRows = id => [...side.match(new RegExp(`data-nav-sub="${id}">([\\s\\S]*?)</div>`))[1].matchAll(/<a class="nav-sub-btn" data-nav-key="([^"]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]);
   for (const id of ['files', 'note']) assert.deepEqual(subRows(id), navRowsOf(id).map(r => [navRowKey(r, viewOf(id)), r.label]), id);
   assert.deepEqual(subRows('files').map(r => r[1]), ['업무 자료', '드라이브', '사진']); // MENU125: [사진]은 [파일] 안 하위 줄 셋째 — // FILETAB 순서 바꿈 · V93-FT1: [자료 요약] 줄 없음 · 보강: [드라이브] 줄
-  assert.deepEqual(subRows('note').map(r => r[1]), ['읽을 거리', '저장한 글', '밑줄', '메모'], 'MENU125: [읽기]는 [노트] 안');
+  assert.deepEqual(subRows('note').map(r => r[1]), ['노트', '보드', '달력', '밑줄·메모', '읽을 거리', '저장한 글'], 'MENU125b: [노트] 안 6칸');
   assert.doesNotMatch(tabs + side.replace(/<div class="nav-sub"[\s\S]*?<\/div>/g, '').replace(/<!--[\s\S]*?-->/g, ''), /data-menu-id="read"|data-view="photos"|>읽기<|>사진</, 'MENU125: [읽기]·[사진]은 메뉴 칸이 아니다(하단바·왼쪽 메뉴 6칸, 사진은 [파일] 하위 줄)');
   assert.match(side, /data-goto="library"[^>]*>업무 자료</, '[업무 자료]는 머리와 같은 화면(data-goto)');
   assert.doesNotMatch(side + tabs + sheet, />자료 요약</, 'V93-FT1: 메뉴 어디에도 자료 요약 없음(하위 줄 포함)');

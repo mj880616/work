@@ -64,7 +64,7 @@ async function fixture(page, width) {
 async function openBoard(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(3);
 }
 const card = (page, id) => page.locator(`[data-nb-card="${id}"]`);
@@ -249,7 +249,7 @@ test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌�
   await page.locator('.nv-switch [data-note-view="list"]').click();
   await expect(page.locator('[data-note-rows]')).toContainText('가 생각');
   await expect(page.locator('[data-note-rows]')).not.toContainText('고친 생각');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(texts(page)).toHaveCount(2);
   // 고른 상자(키보드 초점) 위 막대의 [삭제] → 상자와 붙은 선이 함께 사라진다.
   await box1.locator('.nb-tx').focus();

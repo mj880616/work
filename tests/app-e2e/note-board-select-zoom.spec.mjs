@@ -191,7 +191,7 @@ test('PC: 비율 글자·80~120% 목록·[맞추기]·전체 화면(Esc·뒤로�
   await expect(wrap).toHaveClass(/nbw-full/);
   await page.goBack();
   await expect(wrap).not.toHaveClass(/nbw-full/);
-  await expect(page.locator('.nv-switch [data-note-view="board"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-read-bar-item="board"]:visible')).toHaveAttribute('aria-pressed', 'true');
   await expect(cards(page)).toHaveCount(2);
   expect(errors).toEqual([]);
 });

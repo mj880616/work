@@ -75,7 +75,7 @@ async function fixture(page, width, { legacy = false, seed = [] } = {}) {
 async function openBoard(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await page.locator('[data-read-bar-item="board"]:visible').click();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
 }
 const nodes = page => page.locator('[data-nb-texts] [data-nb-text]:not([data-nb-text=""])');
