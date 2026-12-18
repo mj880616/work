@@ -20,6 +20,7 @@ const KNOWN = [
   'files-trash.js' /* PHONE-폴더휴지통: [파일] 이 폰 휴지통 시트 줄 ⋯([원래 자리로 복구]·[영구 삭제] 시트 안 펼침, data-ctx="off" — 맨 위 겹 시트 안 줄이라 우클릭 메뉴 없음, tests/app-e2e/files-phone-app-trash.spec.mjs) */,
   'tg-contacts.js' /* TGSEND2 텔레그램 주소록 줄 ⋯([수정]·[삭제]) — 우클릭·꾹 누르기는 공용 row-menu.js bindRowMenuInput이 같은 메뉴를 연다(tests/app-e2e/tg-contacts.spec.mjs) */,
   'life-wardrobe.js' /* LIFE-L2 옷 카드·한 벌·옷장 ⋯ — 카드 우클릭·⋯가 같은 메뉴(life-wardrobe.spec.mjs) */,
+  'life-plants.js' /* LIFE-L3 식물 카드·한 그루·기록 줄 ⋯ — 카드·기록 줄 우클릭·⋯가 같은 메뉴(life-plants.spec.mjs) */,
   'memo-lines.js' /* MML1 메모 모아 보기 줄 ⋯([원문에서 보기]·[메모 수정]·[복사]·[삭제]) — 우클릭·꾹 누르기는 공용 row-menu.js bindRowMenuInput이 같은 메뉴를 연다(tests/app-e2e/note-memo-lines.spec.mjs) */,
   'text-highlights.js' /* 요청 #4324 글 속 메모 줄을 펼치면 끝에 ⋯([메모 수정]·[메모 삭제]) — 줄 안 shadow 칸이라 공용 우클릭이 못 보고, 우클릭·Shift+F10·꾹 누르기는 그 줄이 직접 같은 메뉴(row-menu.js bindRowMenuInput, tests/app-e2e/read-highlight-memo.spec.mjs) */,
   'note-trash.js' /* S69-27 노트 휴지통: 지운 노트 줄 ⋯([영구 삭제], <details>) — 줄(role listitem) 우클릭은 공용 context-menu.js가 그 ⋯을 연다(tests/app-e2e/note-folder-tree-read.spec.mjs) */,
