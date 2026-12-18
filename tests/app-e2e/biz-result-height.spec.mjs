@@ -30,7 +30,11 @@ async function open(page,width=1280,height=900){
   return box;
 }
 // 결과 칸 최대 높이가 지금 자리 기준 '화면 아래 끝까지'(followMax와 같은 식)인지: 다르면 몇 px 어긋났는지.
-const off=page=>page.locator('#meetingList .mcol-result').evaluate(e=>{const top=e.getBoundingClientRect().top,want=Math.max(160,Math.floor(innerHeight-Math.max(12,top)-12));return Math.abs(parseFloat(e.style.getPropertyValue('--follow-max'))-want)});
+// 붙는 자리는 칸의 --follow-top(맨 위 줄 아래)이다(앞 식은 12로 두어, 칸이 붙은 뒤에는 맞지 않았다).
+const off=page=>page.locator('#meetingList .mcol-result').evaluate(e=>{const top=e.getBoundingClientRect().top,stuck=parseFloat(e.style.getPropertyValue('--follow-top'))||12,want=Math.max(160,Math.floor(innerHeight-Math.max(stuck,top)-12));return Math.abs(parseFloat(e.style.getPropertyValue('--follow-max'))-want)});
+// 칸 아래 끝 = 창 아래 끝(틈 12px). 단 문서를 끝까지 내린 상태면, 칸을 품은 줄 아래 카드 안쪽 여백이 12px보다 큰 만큼 붙은 칸이 줄과 함께 올라간다
+// (알려진 동작: docs/design/pc-scroll-audit.md '카드의 아래 안쪽 여백만큼 문서가 조금 더 내려간다'). 그 몫(slide)만큼은 허용한다.
+const gapBelow=page=>page.locator('#meetingList .mcol-result').evaluate(e=>{const b=e.getBoundingClientRect(),stuck=parseFloat(e.style.getPropertyValue('--follow-top'))||12,slide=b.top<stuck-1?Math.round(stuck-b.top):0;return Math.round(innerHeight-12-b.bottom)-slide});
 
 test('PC 1280: 보고를 열면 주간보고가 접히고 결과 칸은 화면 아래 끝까지, 접고 펼 때마다 칸 높이가 바로 맞는다',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -45,14 +49,14 @@ test('PC 1280: 보고를 열면 주간보고가 접히고 결과 칸은 화면 �
   await expect(fold).toHaveAttribute('aria-expanded','false');
   await expect.poll(()=>off(page)).toBeLessThanOrEqual(1);
   // 결과가 길어 칸이 화면 아래 끝(12px 띄움)까지 차고, 그 안에서만 넘어간다.
-  await expect.poll(()=>pane.evaluate(e=>Math.round(innerHeight-12-e.getBoundingClientRect().bottom))).toBeLessThanOrEqual(2);
+  await expect.poll(()=>gapBelow(page)).toBeLessThanOrEqual(2);
   expect(await pane.evaluate(e=>e.scrollHeight-e.clientHeight)).toBeGreaterThan(300);
   // 펼치면 칸이 아래로 내려가고 높이도 그 자리에 바로 맞는다. 다시 접으면 다시 화면 아래 끝까지.
   await fold.click();await expect(fold).toHaveAttribute('aria-expanded','true');
   await expect.poll(()=>off(page)).toBeLessThanOrEqual(1);
   await fold.click();await expect(fold).toHaveAttribute('aria-expanded','false');
   await expect.poll(()=>off(page)).toBeLessThanOrEqual(1);
-  await expect.poll(()=>pane.evaluate(e=>Math.round(innerHeight-12-e.getBoundingClientRect().bottom))).toBeLessThanOrEqual(2);
+  await expect.poll(()=>gapBelow(page)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });
 
@@ -64,6 +68,6 @@ test('PC 1280: 결과가 짧아도 칸은 창 아래 끝까지(칸 안 스크롤
   const pane=page.locator('#meetingList .mcol-result');
   await expect(pane.locator('#meetingRoundDetailModal.mrd-docked')).toBeVisible();
   await expect.poll(()=>off(page)).toBeLessThanOrEqual(1);
-  const m=await pane.evaluate(e=>({gap:innerHeight-12-e.getBoundingClientRect().bottom,over:e.scrollHeight-e.clientHeight}));
-  expect(m.over).toBeLessThanOrEqual(1);expect(Math.abs(m.gap)).toBeLessThanOrEqual(2);
+  const over=await pane.evaluate(e=>e.scrollHeight-e.clientHeight);
+  expect(over).toBeLessThanOrEqual(1);expect(Math.abs(await gapBelow(page))).toBeLessThanOrEqual(2);
 });

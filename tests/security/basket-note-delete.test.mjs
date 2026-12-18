@@ -34,7 +34,14 @@ function harness(options={}){
   const userClient=authorization=>{
     calls.userClients.push(authorization);
     if(options.noUserClient)throw new Error('ANON key missing');
-    return {rpc:async()=>({data:null,error:{message:'unused'}}),from:table=>{
+    return {rpc:async(name,args)=>{
+      // TRASH-자료실자료 ①: 공용 참조 확인 서버 함수 모델 — 부른 사람이 owner인 작업공간의 자료 file_id만(휴지통 자료 포함), 제목·내용은 안 돌려줌.
+      if(name!=='app_document_file_refs')return {data:null,error:{message:'unused'}};
+      calls.user.push({table:'rpc:'+name,filters:[],method:'rpc',limit:null,args});
+      if(options.documentsError)return {data:null,error:{message:'synthetic-secret'}};
+      const ids=new Set(state.documents.filter(r=>(r.workspace_id??WS)===args.p_workspace_id&&args.p_file_ids.includes(r.file_id)).map(r=>r.file_id));
+      return {data:[...ids].map(file_id=>({file_id})),error:null};
+    },from:table=>{
       const q={table,filters:[],method:'select',limit:null};calls.user.push(q);
       const b={select:()=>b,eq:(k,v)=>{q.filters.push(['eq',k,v]);return b;},neq:(k,v)=>{q.filters.push(['neq',k,v]);return b;},
         in:(k,v)=>{q.filters.push(['in',k,v]);return b;},contains:(k,v)=>{q.filters.push(['contains',k,containsParam(v)]);return b;},limit:n=>{q.limit=n;return b;},

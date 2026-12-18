@@ -1527,6 +1527,8 @@ jobs:
         run: node --test tests/photos-model.test.mjs
       - name: Check old screenshot cleanup line (PHOTO-더하기 P1 요청 #4180 — 30일 지난 스크린샷, ★·앨범 빼기, synthetic)
         run: node --test tests/photos-old-shots.test.mjs
+      - name: Check same-day photo suggestion (PHOTO-더하기 P2 요청 #4180 — 같은 날 사진 n장·그 장소, synthetic)
+        run: node --test tests/time-photos-suggest.test.mjs
       - name: Check photo zoom levels (PHOTO-연월보기, day→month→year steps·group months·representative photos, synthetic)
         run: node --test tests/photo-zoom-model.test.mjs
       - name: "Photo folder switches (PHOTO-폴더스위치: 폴더 줄 스위치·원드라이브 전체 보기·같은 이름 위치, synthetic)"
@@ -1756,7 +1758,7 @@ jobs:
         run: node --test tests/notice-sweep.test.mjs
 
       - name: Check library, project, share and upload units (STAB-단위시험등록)
-        run: node --test tests/library-prev-model.test.mjs tests/library-select.test.mjs tests/project-fold.test.mjs tests/share-pages-label.test.mjs tests/note-publish-model.test.mjs tests/share-photos.test.mjs tests/summary-copy-model.test.mjs tests/upload-file-copy.test.mjs
+        run: node --test tests/library-prev-model.test.mjs tests/library-select.test.mjs tests/project-fold.test.mjs tests/share-pages-label.test.mjs tests/note-publish-model.test.mjs tests/share-photos.test.mjs tests/summary-copy-model.test.mjs tests/upload-file-copy.test.mjs tests/share-host-origins.test.mjs
 
       - name: Check business report area tag and next plan (MTG-프로젝트합치기 2단계)
         run: node --test tests/business-area-model.test.mjs
