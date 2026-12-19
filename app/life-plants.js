@@ -150,7 +150,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
     const file = note && firstPhoto(note); if (!file) return;
     const key = `${note.id}:${file.drive_file_id}:${size}`;
     let pic = photos.get(key);
-    if (!pic || pic.isConnected) { pic = photoElement({id: note.id}, file, size, {rt, label: noteLineTitle(note), link: false, retry: size === 'large'}); photos.set(key, pic); }
+    if (!pic || pic.isConnected) { pic = photoElement({id: note.id}, file, size, {rt, label: noteLineTitle(note), link: false, retry: size === 'large', keep: size === 'small'}); photos.set(key, pic); }
     slot.replaceChildren(pic);
   }
   const cardEl = id => list.querySelector(`[data-lw-card="${CSS.escape(id)}"]`);

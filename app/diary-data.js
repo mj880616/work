@@ -393,13 +393,14 @@ export function forgetDiaryPhoto(noteId, fileId, size, failedUrl) {
   return flight.then(url => { if (url === failedUrl && photoCache.get(key) === flight) { photoCache.delete(key); photoReady.delete(key); URL.revokeObjectURL(url); } }, () => {});
 }
 // via(옷장 시트, 요청 4756): 'pic'·'photo'면 노트 첨부가 아니라 옷 노트에 적힌 시트 그림·사진이다 — 그 권한을 따로 보는 서버 함수 wardrobe-sheet에서 받는다.
-export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTURuntime, fetcher = globalThis.fetch, via = ''} = {}) {
+export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTURuntime, fetcher = globalThis.fetch, via = '', keep = false} = {}) {
   const scope = ownerScope(rt);
   if (scope !== cacheScope) { clearPhotoCache(); cacheScope = scope; }
   const key = `${noteId}:${fileId}:${size}`;
   if (photoCache.has(key)) return photoCache.get(key);
   // 동시에 몇 장까지만(photo-queue.mjs): 사진이 많은 화면이 서버를 한꺼번에 붙잡아 다른 읽기를 밀지 않게. 답 없는 요청은 PHOTO_WAIT_MS에 자리를 놓는다.
   const fresh = via === 'pic' && size === 'small'; // 작은 사본을 새로 만들 원본은 브라우저가 들고 있던 옛 그림을 쓰지 않는다
+  const kept = fresh || (keep && !via && size === 'small'); // keep: 늘 같은 목록 대표 사진(식물 카드)도 작은 사본을 남겨 한 번에 읽는다. 첨부 사진은 내용이 바뀌지 않는다
   const receive = () => inPhotoLane(async () => {
     if (!(await rt.session.ensure())) throw new Error('session');
     const token = rt.session.read()?.access_token;
@@ -413,7 +414,7 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
   }, {front: size === 'large'});
   // 시트 그림의 작은 것: 저장해 둔 작은 사본 먼저, 없으면 원본을 한 번 받아 줄여 쓰고 사본을 남긴다(photo-thumbs.js).
   const flight = (async () => {
-    if (!fresh) return receive();
+    if (!kept) return receive();
     const had = await findThumb(fileId, rt); if (had) return had;
     const whole = await receive(), small = await makeThumb(whole);
     if (small && scope === ownerScope(rt)) void saveThumb(fileId, small, rt).catch(() => {}); // 못 남겨도 그림은 보인다(다음에 다시 만든다)
@@ -425,9 +426,10 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
 }
 // One photo element (shared img-slot.js rule, PHOTO-못받은사진): light gray while loading, the reduced image once drawn, and a small ↻
 // when the photo view cannot answer (tap = that photo again). The day's large view (link:true) also keeps the "Drive에서 열기" link.
+// keep: 목록의 대표 사진처럼 열 때마다 다시 보는 작은 그림은 작은 사본을 서버에 남긴다(photo-thumbs.js). 사진마다 남기지 않는다(DB 크기).
 // lazy: 화면 가까이 올 때 받는다(작은 그림은 늘, 큰 그림은 목록처럼 여러 장을 늘어놓는 곳만 부르는 쪽이 켠다).
 // retry:false: 더 큰 누르기 칸의 바탕(달력 날짜 칸·하루 미리보기·목록 줄)이라 ↻는 표시만(img-slot.js passive).
-export function photoElement(row, file, size, {label = '', rt = window.KPTURuntime, link = true, retry = true, via = '', lazy = size === 'small'} = {}) {
+export function photoElement(row, file, size, {label = '', rt = window.KPTURuntime, link = true, retry = true, via = '', lazy = size === 'small', keep = false} = {}) {
   const box = document.createElement('span');
   box.className = 'diary-photo'; box.dataset.diaryPhoto = file.drive_file_id;
   const img = document.createElement('img');
@@ -439,7 +441,7 @@ export function photoElement(row, file, size, {label = '', rt = window.KPTURunti
   if (big) { slotTiming(box); slotPreview(box, readyDiaryPhotoUrl(row.id, file.drive_file_id, 'small')); }
   // 'shown' only after the browser really drew the image (load). An error (revoked URL, undecodable file) forgets the
   // cached copy and reads once more; a second failure shows the same ↻ as a failed photo view.
-  const attempt = tries => diaryPhotoUrl(row.id, file.drive_file_id, size, {rt, via}).then(url => {
+  const attempt = tries => diaryPhotoUrl(row.id, file.drive_file_id, size, {rt, via, keep}).then(url => {
     if (big) slotTiming(box, 'url');
     img.onload = () => { img.onload = img.onerror = null; holdPhotoMaker(box, () => localImageBlob(url)); box.dataset.state = 'shown'; slotShown(box); };
     img.onerror = () => {
