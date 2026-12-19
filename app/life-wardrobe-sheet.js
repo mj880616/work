@@ -1,9 +1,11 @@
 // 생활 › 옷장의 시트 가져오기(요청 4756번, 설계 docs/design/wardrobe-sheet.md): [시트 연결]·[시트 다시 읽기]·[이을 옷 선택]와 열 때 저절로 읽기.
 // 화면 상태(S)와 그리기는 life-wardrobe.js가 주인이다. 여기서는 읽고 저장한 뒤 결과를 onRows로 한 번에 넘긴다(옷마다 다시 그리지 않음).
-// 계산은 wardrobe-sheet-model.mjs, 서버 길은 life-wardrobe-data.js. 시트 글은 글자로만 그린다(esc). 기기 저장 없음.
+// 탭 '코디'의 줄은 옷을 다 이은 다음 코디 노트로 반영한다(코드 → 옷 노트).
+// 계산은 wardrobe-sheet-model.mjs·wardrobe-outfit-model.mjs, 서버 길은 life-wardrobe-data.js. 시트 글은 글자로만 그린다(esc). 기기 저장 없음.
 import {wardrobeItems} from './note-wardrobe-model.mjs';
-import {KIND, NAME, clothNow, planItems, sheetOf, sourceOf} from './wardrobe-sheet-model.mjs';
-import {applySheet, pickFiles, readSheet, saveSource} from './life-wardrobe-data.js';
+import {KIND, NAME, clothNow, codeKey, planItems, sheetOf, sourceOf} from './wardrobe-sheet-model.mjs';
+import {outfitSheet, planOutfits} from './wardrobe-outfit-model.mjs';
+import {applyOutfits, applySheet, goneOutfits, pickFiles, readSheet, saveSource} from './life-wardrobe-data.js';
 import {noteLineTitle} from './note-tree.mjs';
 import {ownerScope} from './diary-data.js';
 import {openBottomSheet} from './bottom-sheet.js';
@@ -19,7 +21,8 @@ const say = (text, opts = {}) => notify(text, {record: false, ...opts});
 export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsOf, hidden, inLine, takeFolders, onRows}) {
   let busy = null, seen = null, asks = [], told = '';
   const source = () => sourceOf(root());
-  const clothes = () => { const r = root(); return r ? wardrobeItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf, title: noteLineTitle}).map(x => x.note) : []; };
+  const listed = outfit => { const r = root(); return r ? wardrobeItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf, outfit, title: noteLineTitle}).map(x => x.note) : []; };
+  const clothes = () => listed(false);
   const plan = () => planItems(seen?.items || [], clothes().map(n => ({id: n.id, code: sheetOf(n)?.code || null, now: clothNow({title: noteLineTitle(n), props: n.props}, propsOf(n), kindFolderOf(n)?.name)})), source()?.gone);
   const fail = (error, quiet) => {
     const code = String(error?.message || ''), known = TEXT[code];
@@ -39,20 +42,25 @@ export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsO
     const before = S.folders, titles = new Map(S.notes.map(n => [n.id, n.title]));
     const out = await applySheet(before, jobs, {line: inLine, isCurrent: () => scope === ownerScope(rt)}, rt);
     if (scope !== ownerScope(rt)) return null;
-    const old = new Set(before); takeFolders(out.folders.filter(f => !old.has(f))); // 이 일이 더한 폴더와 칸만
-    onRows(out.rows, titles);
-    return out;
+    const ids = new Map(); for (const n of [...clothes(), ...out.rows.map(r => r.row)]) { const s = sheetOf(n); if (s) ids.set(codeKey(s.code), n.id); }
+    const worn = await applyOutfits(out.folders, planOutfits(seen.outfits || [], listed(true), noteLineTitle), ids, {gone: source()?.gone, line: inLine, isCurrent: () => scope === ownerScope(rt)}, rt)
+      .catch(() => ({folders: out.folders, rows: [], failed: 1, gone: [], skipped: 0})); // 코디를 못 넣어도 옷은 들어간 대로 보인다
+    if (scope !== ownerScope(rt)) return null;
+    const old = new Set(before); takeFolders(worn.folders.filter(f => !old.has(f))); // 이 일이 더한 폴더와 칸만
+    onRows([...out.rows, ...worn.rows], titles);
+    return {...out, worn, gone: [...out.gone, ...worn.gone]};
   }
   // 끝까지 반영했을 때만 판(stamp)을 적는다 — 고를 옷이 남았거나 저장에 실패했으면 다음에 열 때 다시 읽는다.
   async function settle(out) {
-    const now = source(), done = !asks.length && !out.failed, gone = out.gone.length ? [...now.gone, ...out.gone] : null;
+    const now = source(), done = !asks.length && !out.failed && !out.worn.failed, gone = out.gone.length ? [...now.gone, ...out.gone] : null;
     if ((done && seen.stamp !== now.stamp) || gone) await keep({...(done ? {stamp: seen.stamp} : {}), ...(gone ? {gone} : {})});
   }
   function report(out, {manual, extra = 0}) {
     const made = out.rows.filter(r => r.made).length, changed = out.rows.filter(r => r.changed && !r.made).length;
-    if (out.failed) { say(`옷 ${out.failed}벌을 저장하지 못했어요`, {error: true}); return; }
-    if (!manual && !made && !changed) return;
-    const line = [made || changed || !asks.length ? `새 옷 ${made} · 바뀐 옷 ${changed}` : '', asks.length ? `이을 옷 ${asks.length}` : '', extra ? `못 읽은 줄 ${extra}` : ''].filter(Boolean).join(' · ');
+    const wornMade = out.worn.rows.filter(r => r.made).length, wornChanged = out.worn.rows.filter(r => r.changed && !r.made).length, lost = extra + out.worn.skipped;
+    if (out.failed || out.worn.failed) { say(`${[out.failed && `옷 ${out.failed}벌`, out.worn.failed && `코디 ${out.worn.failed}벌`].filter(Boolean).join('·')}을 저장하지 못했어요`, {error: true}); return; }
+    if (!manual && !made && !changed && !wornMade && !wornChanged) return;
+    const line = [made || changed || (!asks.length && !wornMade && !wornChanged) ? `새 옷 ${made} · 바뀐 옷 ${changed}` : '', wornMade ? `새 코디 ${wornMade}` : '', wornChanged ? `바뀐 코디 ${wornChanged}` : '', asks.length ? `이을 옷 ${asks.length}` : '', lost ? `못 읽은 줄 ${lost}` : ''].filter(Boolean).join(' · ');
     say(line, asks.length ? {actions: [{label: '선택', run: ({close}) => { close(); openAsk(null); }}]} : {});
   }
   function read({manual = false} = {}) {
@@ -138,10 +146,11 @@ export function createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsO
     });
   }
 
-  // 앱에서 삭제한 옷의 코드: 시트에 줄이 남아 있어도 다시 만들지 않는다(되살린 옷은 코드로 그대로 이어진다).
-  function dropped(notes) {
-    const codes = notes.map(n => sheetOf(n)?.code).filter(Boolean), now = source(); if (!codes.length || !now) return;
-    void keep({gone: [...now.gone, ...codes]}).catch(() => say('삭제한 옷 표시를 저장하지 못했어요. 시트를 다시 읽으면 다시 생길 수 있어요', {error: true}));
+  // 앱에서 삭제한 옷의 코드와 코디: 시트에 줄이 남아 있어도 다시 만들지 않는다(되살린 것은 그대로 이어진다).
+  async function dropped(notes) {
+    const codes = notes.map(n => sheetOf(n)?.code).filter(Boolean), keys = notes.map(n => outfitSheet(n)?.outfit).filter(Boolean), r = root(); if (!r || !source() || !(codes.length || keys.length)) return;
+    try { const more = await goneOutfits(r, keys, rt), now = source(); if (now) await keep({gone: [...now.gone, ...codes, ...more]}); }
+    catch { say('삭제한 표시를 저장하지 못했어요. 시트를 다시 읽으면 다시 생길 수 있어요', {error: true}); }
   }
   return {read, openConnect, openAsk, dropped, connected: () => !!source(), askCount: () => asks.length, reset: () => { seen = null; asks = []; told = ''; }};
 }
