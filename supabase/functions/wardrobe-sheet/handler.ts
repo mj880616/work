@@ -19,7 +19,7 @@ export type SheetDeps = {
   env: (name: string) => string | undefined;
   ownerWorkspace: (userId: string) => Promise<string | null>;
   driveToken: (workspaceId: string) => Promise<string>;
-  photo: (fileId: string, mime: string, size: "small" | "large", workspaceId: string) => Promise<Response>;
+  photo: (fileId: string, mime: string, size: "small" | "large", workspaceId: string, keepAlpha?: boolean) => Promise<Response>;
   fetch?: typeof fetch;
   log?: (code: string) => void;
 };
@@ -172,7 +172,7 @@ export function createWardrobeSheetHandler(deps: SheetDeps) {
     const rows = res.ok ? await res.json().catch(() => null) : null;
     if (!Array.isArray(rows)) throw new Fail(502, "NOTE_READ_FAILED");
     if (rows[0]?.id !== note || rows[0]?.sheet?.[which] !== want) throw new Fail(404, "PICTURE_NOT_FOUND");
-    try { return await deps.photo(want, "image/png", size, workspaceId); }
+    try { return await deps.photo(want, "image/png", size, workspaceId, which === "pic"); }
     catch (e) {
       const status = (e as { status?: unknown })?.status;
       throw status === 404 ? new Fail(404, "PICTURE_NOT_FOUND") : new Fail(502, "PICTURE_UNAVAILABLE");
