@@ -452,7 +452,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
     const note = noteOf(id), files = new Map(notePhotoFiles(note).map(f => [f.drive_file_id, f])), chosen = new Set(); let busy = false;
     const rest = groupByDay(S.logs.get(id) || []).flatMap(g => g.rows).filter(r => r.id !== row.id); if (!note || !rest.length) return;
     const html = `<div class="bottom-sheet-head lw-form-head"><b>${esc(dayHead(row.day))} 기록에 합치기</b><button type="button" class="icon-btn" data-lm-close aria-label="닫기">✕</button><button type="button" class="primary" data-lm-save disabled>합치기</button></div>`
-      + `<div class="lp-merge" role="group" aria-label="합칠 기록 선택">${rest.map(r => `<button type="button" class="row-act lp-merge-row" data-lm-pick="${esc(r.id)}" aria-pressed="false"><span class="lp-merge-pic"></span><span class="lp-merge-text"><b>${esc(dayHead(r.day))}</b><span>${esc(entryLine(r, PLANT_DEF))}</span></span></button>`).join('')}</div><p class="lw-form-say" data-lm-say role="alert"></p>`;
+      + `<div class="lp-merge" role="group" aria-label="합칠 기록 선택">${rest.map(r => `<div class="lp-merge-item"><button type="button" class="row-act lp-merge-row" data-lm-pick="${esc(r.id)}" aria-pressed="false"><span class="lp-merge-pic"></span><span class="lp-merge-text"><b>${esc(dayHead(r.day))}</b><span>${esc(entryLine(r, PLANT_DEF))}</span></span></button></div>`).join('')}</div><p class="lw-form-say" data-lm-say role="alert"></p>`;
     const sheet = openBottomSheet({id: 'lifeMergeSheet', className: 'lw-sheet', label: '기록 합치기', html, trigger, host: document.querySelector('#appView') || document.body, onClick: b => {
       if (b.matches('[data-lm-close]')) void sheet.close();
       else if (b.matches('[data-lm-save]')) void save();

@@ -195,8 +195,9 @@
 .lp-photo img{ display:block; width:100%; max-height:60dvh; object-fit:contain; }
 .lp-gone{ color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 .lp-merge{ display:flex; flex-direction:column; padding-bottom:var(--ds-gap-bar); }
-#appView .lp-merge button.lp-merge-row{ display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; min-height:var(--ds-bar-touch); padding:var(--ds-gap-bar); border-bottom:var(--ds-line-width) solid var(--ds-line); border-radius:0; color:var(--kptu-ink); font-size:var(--ds-text-row); text-align:left; white-space:normal; }
-#appView .lp-merge button.lp-merge-row[aria-pressed="true"]{ background:var(--kptu-surface-subtle); color:var(--kptu-primary-text); }
+.lp-merge-item{ padding:var(--ds-gap-bar) 0; border-bottom:var(--ds-line-width) solid var(--ds-line); }
+#appView .lp-merge button.lp-merge-row{ display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; color:var(--kptu-ink); font-size:var(--ds-text-row); text-align:left; white-space:normal; }
+#appView .lp-merge button.lp-merge-row[aria-pressed="true"]{ color:var(--kptu-primary-text); }
 .lp-merge-row[aria-pressed="true"] .lp-merge-text b::before{ content:'✓ '; }
 .lp-merge-pic{ position:relative; flex:none; width:calc(var(--ds-bar-touch) * 1.4); aspect-ratio:1/1; border-radius:var(--ds-radius-control); overflow:hidden; background:var(--kptu-surface-subtle); }
 .lp-merge-pic:empty{ visibility:hidden; }
