@@ -4,11 +4,14 @@
 // - [자세히](요청 4749번): 같은 목록을 사진 옆 글(브랜드·색·사이즈·계절·특이사항)·상태·바로 적는 메모로. 보기 모양은 폴더 보기 설정에 서버 저장.
 // - 한 벌: 폰은 목록 자리에, PC는 오른쪽 칸. 노트 머리·본문 안내·'관련' 칸이 없다. 칸은 그 자리에서 고치면 화면부터, 서버는 뒤에서(quick-act, 실패하면 되돌림).
 // - 시트에서 가져오기(요청 4756번, 설계 docs/design/wardrobe-sheet.md): ⋯ [시트 연결]·[시트 다시 읽기]·[이을 옷 선택], 열 때 저절로. life-wardrobe-sheet.js.
-// - 뒤로가기: 판(bottom-sheet) → 고르기 → 한 벌 → 앞 화면, 한 겹씩. 기기 저장 없음(고른 종류·새 사진 미리보기는 화면 메모리).
-import {wardrobeFolder, wardrobeItems, kindChips, kindChoices, kindOf, drawingOf, drawingSrc, firstPhoto, shapeOf, SHAPE_PATHS, colorOfItem, colorCss, propNamed, SEASONS, wornDays, agoText, parsePrice, priceText, wardrobeLook, wardrobeLookView, detailLine, CONDITION, CONDITIONS, FAVORITE, FIT, FITS, MEASURE_MEMO, measureNames, measureText, parseMeasure} from './note-wardrobe-model.mjs';
+// - [옷 | 코디](요청 4756번, 설계 docs/design/wardrobe-outfit.md): 코디 목록과 코디 판은 같은 목록·한 벌 틀을 쓴다. 코디만의 것은 life-wardrobe-outfit.js.
+// - 뒤로가기: 판(bottom-sheet) → 고르기 → (코디에서 연 옷 →) 한 벌 → 앞 화면, 한 겹씩. 기기 저장 없음(고른 종류·새 사진 미리보기는 화면 메모리).
+import {wardrobeFolder, wardrobeItems, kindChips, kindChoices, kindOf, drawingOf, drawingSrc, firstPhoto, shapeOf, SHAPE_PATHS, colorOfItem, colorCss, propNamed, SEASONS, wornDays, cleanWorn, agoText, parsePrice, priceText, wardrobeLook, wardrobeLookView, detailLine, CONDITION, CONDITIONS, FAVORITE, FIT, FITS, MEASURE_MEMO, measureNames, measureText, parseMeasure} from './note-wardrobe-model.mjs';
 import {readWardrobe, createCloth, moveCloth, releaseFolder, saveLook, ensureDetailProps} from './life-wardrobe-data.js';
 import {createWardrobeSheet} from './life-wardrobe-sheet.js';
+import {createOutfits} from './life-wardrobe-outfit.js';
 import {sheetFile} from './wardrobe-sheet-model.mjs';
+import {outfitFolders, outfitOf, putWorn, restoreDay, wornBy} from './wardrobe-outfit-model.mjs';
 import {readNoteFolders} from './note-folders-data.js';
 import {effectiveProps, optionOf, setValue, PROP_TEMPLATES, TEXT_MAX} from './note-props-model.mjs';
 import {mergeSaved} from './life-folders.mjs';
@@ -18,7 +21,7 @@ import {saveNoteProps, renameNoteTitle, saveNoteDoc, setNoteWorn, readNoteDoc, d
 import {trashSubnotes} from './basket-record-delete.js';
 import {photoElement, uploadDiaryPhoto, shrinkPhoto, todayKey, ownerScope} from './diary-data.js';
 import {takeLifeOpen} from './basket-note-tasks.js';
-import {quickAct, freshRead} from './quick-act.js';
+import {quickAct, freshRead, isPending} from './quick-act.js';
 import {openBottomSheet, closeBottomSheet} from './bottom-sheet.js';
 import {openRowMenu, appMenuPoint} from './row-menu.js';
 import {createBackLayer, createSelectMode} from './select-mode.js';
@@ -35,7 +38,7 @@ import {notify} from './small-notice.js';
 import {fitAll} from './auto-grow.js';
 import * as lock from './feature-lock.js';
 
-const VIEW = 'wardrobe', EMPTY = '아직 옷이 없어요', EMPTY_HINT = '위 [＋ 새 옷]으로 사진부터 넣어요';
+const VIEW = 'wardrobe', EMPTY = '아직 옷이 없어요', EMPTY_HINT = '위 [＋ 새 옷]으로 사진부터 넣어요', EMPTY_OUTFIT = '아직 코디가 없어요', EMPTY_OUTFIT_HINT = '위 [＋ 새 코디]로 옷을 선택해 겹쳐 봐요';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const isImage = f => !!f && /^image\//.test(f.type || '');
 const dotHtml = css => `<span class="ui-color-dot" style="background:${esc(css)}" aria-hidden="true"></span>`;
@@ -43,19 +46,22 @@ const shapeHtml = (kindName, color) => `<svg class="lw-ico" viewBox="0 0 24 24" 
 const shirt = `<svg class="lw-act-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${SHAPE_PATHS.top}"/></svg>`;
 
 export function mountWardrobe(el, rt = window.KPTURuntime) {
-  const S = {phase: 'idle', folders: [], notes: [], kind: null, open: null, month: null, fresh: [], seq: 0, scope: ''};
+  const S = {phase: 'idle', folders: [], notes: [], kind: null, tab: 'cloth', open: null, from: null, month: null, fresh: [], seq: 0, scope: ''};
   const previews = new Map(), photos = new Map(); // 옷 id → 방금 고른 사진(이번 접속 미리보기) / 'id:파일' → 이미 만든 사진 요소(다시 그려도 깜박이지 않게)
   const wantKind = new Map(), dirty = new Map(), lines = new Map();     // 옷 id → 서버에 아직 안 간 칸 열쇠 / 옷 하나의 서버 쓰기 줄(판 확인이 서로 부딪히지 않게 한 번에 하나)
   el.innerHTML = '<div class="lw"><div class="lw-list" data-lw-list></div><div class="lw-detail" data-lw-detail hidden></div></div><input type="file" accept="image/*" hidden data-lw-file>';
   const list = el.querySelector('[data-lw-list]'), detail = el.querySelector('[data-lw-detail]'), filePick = el.querySelector('[data-lw-file]'), frame = el.querySelector('.lw');
   const router = () => window.KPTURouter, here = () => router()?.current === VIEW;
   const layer = createBackLayer('wardrobe-cloth', {onBack: () => { if (S.open) shut({fromBack: true}); }});
+  const inner = createBackLayer('wardrobe-from-outfit', {onBack: () => { if (S.from) shut({fromBack: true}); }}); // 코디에서 연 옷 한 겹
   const pick = createSelectMode({layer: 'wardrobe-select', onBack: () => drawList()});
 
   // ---------- 읽기 ----------
   const root = () => wardrobeFolder(S.folders);
   const folderOf = note => noteFolderId(note, S.folders);
   const noteOf = id => S.notes.find(n => n.id === id) || null;
+  const isOutfit = note => { const r = root(), id = r && note ? kindOf(folderOf(note), r.id, S.folders) : null; return !!id && outfitFolders(r.id, S.folders).some(f => f.id === id); };
+  const clothCount = () => { const r = root(); return r ? wardrobeItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}).length : 0; };
   const kindFolderOf = note => { const r = root(), id = r ? kindOf(folderOf(note), r.id, S.folders) : null; return id ? S.folders.find(f => f.id === id) : null; };
   const propsOf = note => effectiveProps(folderOf(note), S.folders);
   // 서버 일이 끝나며 받은 폴더 목록: 새 폴더와 칸 세트만 받는다. 그사이 화면에서 바꾼 보기 설정([자세히] 등)은 옛 목록으로 되돌리지 않는다.
@@ -74,22 +80,24 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       if (S.phase !== 'ready') { S.phase = 'fail'; draw(); return; }
       notify('옷장을 다시 읽지 못했어요', {error: true, record: false});
     }
-    const asked = takeLifeOpen(rt), want = asked || (S.open ? null : router()?.place?.(VIEW)?.cloth);
+    const asked = takeLifeOpen(rt), at = router()?.place?.(VIEW) || {}, want = asked || (S.open ? null : at.cloth || at.outfit);
+    if (!asked && !S.open && at.outfit) S.tab = 'outfit';
     if (want && noteOf(want)) { if (asked) S.kind = null; show(want, {focus: !!asked}); return; }
     if (asked) notify('옷을 찾지 못했어요. 휴지통에 있을 수 있어요', {error: true, record: false});
+    if (S.from && !noteOf(S.from)) S.from = null;
     if (S.open && !noteOf(S.open)) shut();
     draw();
   }
   function reset(scope = '') {
-    S.scope = scope; S.phase = 'idle'; S.folders = []; S.notes = []; S.kind = null; S.open = null; S.fresh = [];
-    sheet.reset(); pick.stop(); for (const url of previews.values()) URL.revokeObjectURL(url);
+    S.scope = scope; S.phase = 'idle'; S.folders = []; S.notes = []; S.kind = null; S.open = null; S.from = null; S.fresh = [];
+    sheet.reset(); outfits.reset(); pick.stop(); for (const url of previews.values()) URL.revokeObjectURL(url);
     previews.clear(); photos.clear(); dirty.clear(); lines.clear();
   }
 
   // ---------- 그리기: 목록 ----------
   function items() {
     const r = root(); if (!r) return [];
-    const rows = wardrobeItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf, kind: S.kind, title: noteLineTitle});
+    const rows = wardrobeItems({rootId: r.id, folders: S.folders, notes: S.notes, folderOf, ...(S.tab === 'outfit' ? {outfit: true} : {kind: S.kind}), title: noteLineTitle});
     const at = n => { const i = S.fresh.indexOf(n.id); return i < 0 ? S.fresh.length : i; };
     return S.fresh.length ? [...rows].sort((a, b) => at(a.note) - at(b.note)) : rows; // 방금 넣은 옷은 맨 앞(이번 접속)
   }
@@ -104,12 +112,17 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   }
   function cardHtml({note}) {
     const locked = hidden(note), name = locked ? '잠김' : noteLineTitle(note), color = locked ? null : colorOfItem(note, folderOf(note), S.folders);
-    const on = pick.active ? pick.has(note.id) : S.open === note.id;
+    const on = pick.active ? pick.has(note.id) : S.open === note.id, worn = S.tab === 'outfit';
     const dots = !pick.active && !locked && rowDotsShown({touchPath: true}) ? `<button type="button" class="icon-btn lw-more" data-lw-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
     return `<div class="lw-card${on ? ' is-on' : ''}" data-lw-card="${esc(note.id)}"${locked ? ' data-lw-locked' : ''}>${dots}<button type="button" class="row-act lw-open" data-lw-open="${esc(note.id)}"${pick.active ? ` aria-pressed="${on}"` : on ? ' aria-current="true"' : ''}>`
-      + `<span class="lw-pic">${locked ? shapeHtml('', null) : picHtml(note)}</span><span class="lw-name">${color?.css ? dotHtml(color.css) : ''}<span class="lw-t">${esc(name)}</span></span>${color ? `<span class="a11y-only">, ${esc(color.name)}</span>` : ''}</button></div>`;
+      + `<span class="lw-pic${worn ? ' lo-pic' : ''}"${worn && !locked ? ` data-lo-card="${esc(note.id)}"` : ''}>${locked ? shapeHtml('', null) : worn ? '' : picHtml(note)}</span><span class="lw-name">${color?.css ? dotHtml(color.css) : ''}<span class="lw-t">${esc(name)}</span></span>${color ? `<span class="a11y-only">, ${esc(color.name)}</span>` : ''}${worn ? `<span class="lo-meta">${locked ? '&nbsp;' : esc(metaText(note))}</span>` : ''}</button></div>`;
   }
-  const detailed = () => wardrobeLook(root()) === 'detail';
+  // 코디 카드 아래 한 줄: 계절 · 마지막 입은 날.
+  function metaText(note) {
+    const props = propsOf(note), last = wornDays(note)[0];
+    return [SEASONS.filter(s => note.props?.[propNamed(props, s, 'check')?.id] === true).join('·'), last ? agoText(last, todayKey()) : '아직 안 입음'].filter(Boolean).join(' · ');
+  }
+  const detailed = () => S.tab === 'cloth' && wardrobeLook(root()) === 'detail';
   function rowHtml({note}) {
     const locked = hidden(note), name = locked ? '잠김' : noteLineTitle(note), props = propsOf(note), id = esc(note.id);
     const on = pick.active ? pick.has(note.id) : S.open === note.id, edit = !pick.active && !locked;
@@ -125,13 +138,16 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
         + (note.doc ? (memo.trim() ? `<span class="lw-memo-read">${esc(memo)}</span>` : '') : `<textarea class="lw-memo-in" data-lw-memo-in="${id}" rows="1" placeholder="메모" aria-label="${esc(name)} 메모" data-autogrow>${esc(memo)}</textarea>`) + '</div>' : '') + '</div>';
   }
   function headHtml(shown) {
+    const r = root(), worn = S.tab === 'outfit', all = clothCount(), chips = !worn && r && S.notes.length ? kindChips({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}) : [];
+    const kinds = chips.length ? `<div class="lw-head"><div class="lw-chips" role="group" aria-label="종류">${chips.map(c => `<button type="button" class="ds-chip" data-lw-kind="${esc(c.id ?? '')}" aria-pressed="${c.id === S.kind}">${esc(c.name)} ${c.count}</button>`).join('')}</div></div>` : '';
     if (pick.active) {
-      const ids = pickable(shown), all = ids.length > 0 && ids.every(id => pick.has(id));
-      return `<div class="kptu-selbar" data-lw-bar role="toolbar" aria-label="선택한 옷">${sbCloseHtml('data-lw-pick-close')}<span class="kptu-sb-count" role="status">${pick.size}개 선택</span><span class="kptu-sb-acts">${sbAllHtml({attrs: 'data-lw-pick-all', on: all})}${sbActHtml({attrs: `data-lw-pick-delete${pick.size ? '' : ' disabled'}`, icon: 'trash', label: '삭제', danger: true})}</span></div>`;
+      const ids = pickable(shown), every = ids.length > 0 && ids.every(id => pick.has(id));
+      return `<div class="kptu-selbar" data-lw-bar role="toolbar" aria-label="선택한 ${worn ? '코디' : '옷'}">${sbCloseHtml('data-lw-pick-close')}<span class="kptu-sb-count" role="status">${pick.size}개 선택</span><span class="kptu-sb-acts">${sbAllHtml({attrs: 'data-lw-pick-all', on: every})}${sbActHtml({attrs: `data-lw-pick-delete${pick.size ? '' : ' disabled'}`, icon: 'trash', label: '삭제', danger: true})}</span></div>${kinds}`;
     }
-    const r = root(), chips = r && S.notes.length ? kindChips({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}) : [];
-    return `<div class="lw-head"><div class="lw-chips" role="group" aria-label="종류">${chips.map(c => `<button type="button" class="ds-chip" data-lw-kind="${esc(c.id ?? '')}" aria-pressed="${c.id === S.kind}">${esc(c.name)} ${c.count}</button>`).join('')}</div>`
-      + `${r && S.notes.length ? `<button type="button" class="ds-chip lw-look" data-lw-look aria-pressed="${detailed()}">자세히</button>` : ''}<button type="button" class="row-act lw-add" data-lw-new>＋ 새 옷</button><button type="button" class="icon-btn" data-lw-screen data-ctx="screen" aria-label="옷장 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></div>`;
+    const tab = (key, label) => `<button type="button" class="ds-seg-btn" data-lw-tab="${key}" aria-pressed="${S.tab === key}">${label}</button>`;
+    return `<div class="lw-head"><div class="ds-seg lw-tabs" role="group" aria-label="옷장 보기">${tab('cloth', '옷')}${tab('outfit', '코디')}</div><span class="lw-top-name"></span>`
+      + (worn ? `<button type="button" class="row-act lw-add" data-lo-new${all ? '' : ' disabled'}>＋ 새 코디</button>` : `${r && all ? `<button type="button" class="ds-chip lw-look" data-lw-look aria-pressed="${detailed()}">자세히</button>` : ''}<button type="button" class="row-act lw-add" data-lw-new>＋ 새 옷</button>`)
+      + `<button type="button" class="icon-btn" data-lw-screen data-ctx="screen" aria-label="옷장 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></div>${kinds}`;
   }
   const pickable = rows => rows.filter(x => !hidden(x.note)).map(x => x.note.id);
   let drawing = false;
@@ -146,12 +162,14 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     // 메모를 쓰는 중에 다시 그려도 쓰던 글·커서가 남는다.
     const pen = list.contains(document.activeElement) && document.activeElement.matches('[data-lw-memo-in]') ? document.activeElement : null;
     const writing = pen && {id: pen.dataset.lwMemoIn, value: pen.value, start: pen.selectionStart, end: pen.selectionEnd};
-    const held = list.contains(document.activeElement) ? document.activeElement.closest('[data-lw-open],[data-lw-kind],[data-lw-look],[data-lw-cond]') : null;
-    const back = held?.matches('[data-lw-look]') ? '[data-lw-look]' : held?.matches('[data-lw-cond]') ? `[data-lw-card="${CSS.escape(held.closest('[data-lw-card]').dataset.lwCard)}"] [data-lw-cond="${CSS.escape(held.dataset.lwCond)}"]` : held?.matches('[data-lw-open]') ? `[data-lw-open="${CSS.escape(held.dataset.lwOpen)}"]` : held ? `[data-lw-kind="${CSS.escape(held.dataset.lwKind)}"]` : '';
-    const body = rows.length ? `<div class="${detailed() ? 'lw-rows' : 'lw-grid'}" role="group" aria-label="옷 ${rows.length}벌">${rows.map(detailed() ? rowHtml : cardHtml).join('')}</div>` : emptyHtml(S.notes.length ? '이 종류의 옷 없음' : EMPTY, {hint: S.notes.length ? '' : EMPTY_HINT});
+    const held = list.contains(document.activeElement) ? document.activeElement.closest('[data-lw-open],[data-lw-kind],[data-lw-look],[data-lw-cond],[data-lw-tab]') : null;
+    const back = held?.matches('[data-lw-tab]') ? `[data-lw-tab="${held.dataset.lwTab}"]` : held?.matches('[data-lw-look]') ? '[data-lw-look]' : held?.matches('[data-lw-cond]') ? `[data-lw-card="${CSS.escape(held.closest('[data-lw-card]').dataset.lwCard)}"] [data-lw-cond="${CSS.escape(held.dataset.lwCond)}"]` : held?.matches('[data-lw-open]') ? `[data-lw-open="${CSS.escape(held.dataset.lwOpen)}"]` : held ? `[data-lw-kind="${CSS.escape(held.dataset.lwKind)}"]` : '';
+    const body = rows.length ? `<div class="${detailed() ? 'lw-rows' : 'lw-grid'}" role="group" aria-label="${S.tab === 'outfit' ? '코디' : '옷'} ${rows.length}벌">${rows.map(detailed() ? rowHtml : cardHtml).join('')}</div>`
+      : S.tab === 'outfit' && clothCount() ? emptyHtml(EMPTY_OUTFIT, {hint: EMPTY_OUTFIT_HINT}) : S.tab === 'outfit' ? emptyHtml(EMPTY, {hint: '[옷]에서 옷부터 넣어요'}) : emptyHtml(clothCount() ? '이 종류의 옷 없음' : EMPTY, {hint: clothCount() ? '' : EMPTY_HINT});
     drawing = true; list.innerHTML = headHtml(rows) + body; drawing = false;
     const chipBox = list.querySelector('.lw-chips'); if (chipBox) chipBox.scrollLeft = chipsAt;
-    for (const slot of list.querySelectorAll('[data-lw-photo]')) fillPhoto(slot, noteOf(slot.dataset.lwPhoto), 'small', slot.dataset.lwVia);
+    fillPhotos(list);
+    for (const slot of list.querySelectorAll('[data-lo-card]')) slot.replaceChildren(outfits.card(noteOf(slot.dataset.loCard)));
     fitAll(list); // 여러 줄 메모는 처음부터 다 보인다
     const bar = list.querySelector('[data-lw-bar]');
     if (bar) { bindSelectBarMenu(bar, {rows: () => [...pick.items || []].map(id => cardEl(id)).filter(Boolean), count: () => pick.size}); fitSelectBar(bar); }
@@ -161,6 +179,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   // 옷 사진: 앱에서 넣은 첫 사진, 없으면 시트의 사진 칸(드라이브 원본을 가리키기만 — 첨부가 아니다). via = 어느 길로 받나('' 노트 첨부 / 'photo' / 'pic').
   const sheetShot = (note, via) => { const id = sheetFile(note, via); return id ? {drive_file_id: id, via} : null; };
   function shownPhoto(note) { return firstPhoto(note) || sheetShot(note, 'photo'); }
+  function fillPhotos(box) { for (const slot of box.querySelectorAll('[data-lw-photo]')) fillPhoto(slot, noteOf(slot.dataset.lwPhoto), 'small', slot.dataset.lwVia); }
   function fillPhoto(slot, note, size, via = '') {
     const file = note && (via ? sheetShot(note, via) : shownPhoto(note)); if (!file) return;
     const key = `${note.id}:${file.drive_file_id}:${size}`;
@@ -183,6 +202,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     return `<input type="text" ${attr} value="${esc(v || '')}" maxlength="${TEXT_MAX}" placeholder="비어 있음" aria-label="${esc(p.name)}" autocomplete="off">`;
   }
   const fitHtml = (p, note) => `<span class="lw-fits" role="group" aria-label="${FIT}">${(p.options || []).map(o => `<button type="button" class="ds-chip" data-lw-fit="${esc(o.id)}" data-lw-fit-prop="${esc(p.id)}" aria-pressed="${note.props?.[p.id] === o.id}">${esc(o.name)}</button>`).join('')}</span>`;
+  const topHtml = (note, what) => `<div class="lw-top"><button type="button" class="icon-btn" data-lw-back aria-label="${S.from ? '코디로' : '목록으로'}">‹</button><span class="lw-top-name"></span><button type="button" class="icon-btn" data-lw-more="${esc(note.id)}" data-ctx="area" aria-label="이 ${what} 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></div>`;
   function detailHtml(note) {
     const props = propsOf(note), r = root(), color = propNamed(props, '색', 'select'), seasons = SEASONS.map(s => propNamed(props, s, 'check')).filter(Boolean);
     const main = MAIN.map(n => propNamed(props, n)).filter(Boolean), more = props.filter(p => !APART.includes(p.name) && p.name !== FIT && !measureNames(kindFolderOf(note)?.name).includes(p.name));
@@ -190,7 +210,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const sizes = measureNames(kindFolderOf(note)?.name).map(n => propNamed(props, n, 'number')).filter(Boolean), fit = propNamed(props, FIT, 'select');
     const memo = String(note.raw_text || '');
     const memoHtml = note.doc ? (memo.trim() ? fieldRow('메모', `<span class="lw-memo-read">${esc(memo)}</span>`) : '') : fieldRow('메모', `<textarea data-lw-memo rows="2" placeholder="비어 있음" aria-label="메모" data-autogrow>${esc(memo)}</textarea>`);
-    return `<div class="lw-top"><button type="button" class="icon-btn" data-lw-back aria-label="목록으로">‹</button><span class="lw-top-name"></span><button type="button" class="icon-btn" data-lw-more="${esc(note.id)}" data-ctx="area" aria-label="이 옷 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></div>`
+    return topHtml(note, '옷')
       + '<div data-lw-art hidden></div><div data-lw-hero></div>'
       + `<input type="text" class="lw-title" data-lw-title value="${esc(noteLineTitle(note))}" maxlength="200" aria-label="이름" autocomplete="off">`
       + '<p class="lw-facts" data-lw-facts></p>'
@@ -202,6 +222,13 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       + `<details class="lw-more-box"><summary>더 적기${more.length ? ` · ${esc(more.slice(0, 2).map(p => p.name).join('·'))}·메모` : ' · 메모'}</summary>${more.map(p => fieldRow(sizes.length && p.name === MEASURE_MEMO ? '실측 메모' : p.name, propHtml(p, note))).join('')}${memoHtml}</details>`
       + '<div data-lw-worn></div>';
   }
+  function outfitHtml(note) {
+    const props = propsOf(note), seasons = SEASONS.map(s => propNamed(props, s, 'check')).filter(Boolean), memo = String(note.raw_text || '');
+    return `${topHtml(note, '코디')}${outfits.boardHtml}<input type="text" class="lw-title" data-lw-title value="${esc(noteLineTitle(note))}" maxlength="200" aria-label="이름" autocomplete="off">`
+      + (note.doc ? (memo.trim() ? `<p class="lw-memo-read">${esc(memo)}</p>` : '') : `<textarea class="lw-memo-in" data-lw-memo rows="1" placeholder="메모" aria-label="메모" data-autogrow>${esc(memo)}</textarea>`)
+      + `<p class="lw-facts" data-lw-facts></p><div class="lw-acts"><button type="button" class="row-act" data-lw-wear>${shirt}오늘 입음</button></div>`
+      + (seasons.length ? fieldRow('계절', `<span class="lw-seasons" role="group" aria-label="계절">${seasons.map(p => propHtml(p, note)).join('')}</span>`) : '') + '<div data-lw-worn></div>';
+  }
   function drawDetail() {
     const note = S.open ? noteOf(S.open) : null, on = !!note && S.phase === 'ready';
     frame.classList.toggle('has-detail', on); detail.hidden = !on;
@@ -210,13 +237,17 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     // 종류가 바뀌면 그 종류의 실측 칸으로 다시 만든다(보던 자리·종류 칸 초점은 그대로).
     if (!same || detail.dataset.lwKindNow !== kindId) {
       const at = same ? detail.scrollTop : 0, onKind = same && document.activeElement?.matches?.('[data-lw-kind-set]');
-      detail.innerHTML = detailHtml(note); detail.dataset.lwId = note.id; detail.dataset.lwKindNow = kindId; detail.scrollTop = at;
+      detail.innerHTML = isOutfit(note) ? outfitHtml(note) : detailHtml(note); detail.dataset.lwId = note.id; detail.dataset.lwKindNow = kindId; detail.scrollTop = at;
       if (onKind) detail.querySelector('[data-lw-kind-set]')?.focus({preventScroll: true});
     }
     syncDetail(note);
   }
   // 열린 한 벌의 값만 맞춘다(칸을 다시 만들지 않아 쓰던 글·초점이 남는다). 글 쓰는 칸은 초점이 없을 때만 바꾼다.
   function syncDetail(note) {
+    if (isOutfit(note)) outfits.sync(note); else syncPics(note);
+    syncFacts(note);
+  }
+  function syncPics(note) {
     const art = detail.querySelector('[data-lw-art]'), pic = sheetFile(note, 'pic') || '';
     if ((art.dataset.look || '') !== pic) { art.dataset.look = pic; art.hidden = !pic; art.replaceChildren(); if (pic) { art.innerHTML = '<span class="lw-photo is-art"></span>'; fillPhoto(art.firstChild, note, 'large', 'pic'); } }
     const hero = detail.querySelector('[data-lw-hero]'), photo = shownPhoto(note), svg = drawingOf(note), look = previews.get(note.id) || photo?.drive_file_id || (svg ? 'svg' : 'none');
@@ -226,8 +257,10 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       hero.innerHTML = inner ? `<button type="button" class="row-act lw-hero" data-lw-photo-set aria-label="사진 바꾸기">${inner}</button>` : `<button type="button" class="row-act lw-hero is-empty" data-lw-photo-set>${iconSvg('camera', {size: 18})} 사진 넣기</button>`;
       const big = hero.querySelector('[data-lw-big]'); if (big) fillPhoto(big, note, 'large');
     }
+  }
+  function syncFacts(note) {
     const color = colorOfItem(note, folderOf(note), S.folders), worn = wornDays(note), today = todayKey();
-    detail.querySelector('[data-lw-facts]').innerHTML = [`<span>${color?.css ? dotHtml(color.css) : ''}${esc([kindFolderOf(note)?.name || '종류 없음', color?.name].filter(Boolean).join(' · '))}</span>`,
+    detail.querySelector('[data-lw-facts]').innerHTML = [...(isOutfit(note) ? [] : [`<span>${color?.css ? dotHtml(color.css) : ''}${esc([kindFolderOf(note)?.name || '종류 없음', color?.name].filter(Boolean).join(' · '))}</span>`]),
       `<span>${worn[0] ? `마지막 입음 ${esc(agoText(worn[0], today))}` : '아직 안 입음'}</span>`, ...(worn.length ? [`<span>입은 날 ${worn.length}번</span>`] : [])].join('');
     detail.querySelector('[data-lw-wear]').setAttribute('aria-pressed', String(worn.includes(today)));
     const box = detail.querySelector('[data-lw-worn]'), html = wornHtml(worn, today);
@@ -241,25 +274,40 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     put(detail.querySelector('[data-lw-title]'), noteLineTitle(note)); put(detail.querySelector('[data-lw-memo]'), String(note.raw_text || ''));
     for (const input of detail.querySelectorAll('[data-lw-prop]')) { const v = note.props?.[input.dataset.lwProp]; put(input, typeof v === 'number' ? priceText(v) : String(v ?? '')); }
     put(detail.querySelector('[data-lw-kind-set]'), kindFolderOf(note)?.id || '');
+    if (isOutfit(note)) fitAll(detail);
   }
   function draw() { drawList(); drawDetail(); }
 
   // ---------- 열기·닫기 ----------
   let scrollAt = 0;
-  function show(id, {focus = true} = {}) {
+  // from = 이 옷을 연 코디(뒤로가기 한 번 = 그 코디로).
+  function show(id, {focus = true, from = null} = {}) {
     const note = noteOf(id); if (!note) return;
     if (hidden(note)) { draw(); lock.askNotes(); return; }
     if (!S.open) scrollAt = window.scrollY;
-    S.open = id; S.month = null; layer.sync(true); router()?.setPlace?.(VIEW, {cloth: id}); draw();
-    if (detail.offsetWidth >= frame.offsetWidth - 1) window.scrollTo(0, 0);
+    outfits.stop(); S.from = from; if (!from) { S.tab = isOutfit(note) ? 'outfit' : 'cloth'; if (inner.isOpen) inner.close(); }
+    S.open = id; S.month = null; layer.sync(true); if (from) inner.sync(true); setPlace(); draw();
+    if (detail.offsetWidth >= frame.offsetWidth - 1) window.scrollTo(0, 0); else detail.scrollTop = 0;
     if (focus) detail.querySelector('[data-lw-back]')?.focus({preventScroll: true});
   }
+  // 주소에 적는 자리: 열린 옷·코디, 없으면 보고 있는 칸(새로고침해도 그 자리).
+  function setPlace() { const on = S.open && noteOf(S.open); router()?.setPlace?.(VIEW, on ? (isOutfit(on) ? {outfit: S.open} : {cloth: S.open}) : S.tab === 'outfit' ? {outfit: 'all'} : {}); }
   function shut({fromBack = false} = {}) {
-    const id = S.open; if (!id) return;
-    flushField();
-    S.open = null; layer.close({fromBack}); if (!fromBack) void layer.settled().then(() => { if (here() && !S.open) router()?.setPlace?.(VIEW, {}); });
+    const id = S.open, from = S.from; if (!id) return;
+    flushField(); outfits.stop();
+    if (from) {
+      S.from = null; S.open = from; S.month = null; inner.close({fromBack}); if (!fromBack) void inner.settled().then(() => { if (here() && S.open === from) setPlace(); }); else setPlace();
+      if (here()) { draw(); detail.querySelector(`[data-lo-layer="${CSS.escape(id)}"]`)?.focus({preventScroll: true}); }
+      return;
+    }
+    S.open = null; layer.close({fromBack}); if (!fromBack) void layer.settled().then(() => { if (here() && !S.open) setPlace(); });
     if (!here()) { drawDetail(); return; }
     draw(); window.scrollTo(0, scrollAt); cardEl(id)?.querySelector('[data-lw-open]')?.focus({preventScroll: true});
+  }
+  function setTab(tab) {
+    if (S.tab === tab) return;
+    pick.stop(); if (S.open) { S.from = null; if (inner.isOpen) inner.close(); shut(); }
+    S.tab = tab; setPlace(); draw();
   }
   const flushField = () => { const a = document.activeElement; if (a && detail.contains(a) && a.matches('input,textarea,select')) a.blur(); };
 
@@ -329,22 +377,25 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const now = note.props?.[prop.id], want = name === FAVORITE ? true : (prop.options || []).find(o => o.name === label)?.id;
     if (want) setProps(id, {[prop.id]: now === want ? null : want});
   }
-  function setWorn(id, day, on) {
-    const note = noteOf(id); if (!note) return;
-    const had = wornDays(note), next = now => on ? [day, ...now] : now.filter(d => d !== day);
-    const put = days => patchNote(id, n => ({...n, metadata: {...(n.metadata || {}), wardrobe: {...(n.metadata?.wardrobe || {}), worn: days}}}));
-    void quickAct({key: `cloth:${id}:worn:${day}`, apply: () => put(next(had)), revert: () => put(had), send: () => inLine(id, () => setNoteWorn({id}, next, rt))});
+  // by = 그날을 적는 코디(옷에서 직접 누르면 null). 사람이 옷에 따로 적은 날은 코디에서 빼도 남는다(wardrobe-outfit-model.mjs putWorn).
+  function setWorn(id, day, on, by = null) {
+    const note = noteOf(id), had = note?.metadata?.wardrobe || null, change = w => { const next = putWorn(w, day, on, by); return next && {...next, worn: cleanWorn(next.worn)}; }; if (!note || !change(had)) return;
+    const put = fn => patchNote(id, n => { const next = fn(n.metadata?.wardrobe); return next ? {...n, metadata: {...(n.metadata || {}), wardrobe: {...(n.metadata?.wardrobe || {}), ...next}}} : n; });
+    void quickAct({key: `cloth:${id}:worn:${day}:${by || ''}`, apply: () => put(change), revert: () => put(w => restoreDay(w, day, had)), send: () => inLine(id, () => setNoteWorn({id}, change, rt))});
   }
-  function wearToday(id) {
-    const note = noteOf(id), day = todayKey(); if (!note) return;
-    toggleWorn(id, day);
+  // 코디의 입은 날: 코디와, 빼 두지 않은 옷들에 같은 날을 적는다. 뺄 때는 이 코디가 적은 것만(그사이 코디의 옷이 바뀌어도 적어 둔 옷에서 뺀다).
+  function setOutfitWorn(id, day, on, only = null) {
+    const ids = only || (on ? outfitOf(noteOf(id)).filter(r => !r.hidden).map(r => r.note_id) : S.notes.filter(n => wornBy(n.metadata?.wardrobe, day).includes(id)).map(n => n.id));
+    setWorn(id, day, on); for (const cloth of ids) setWorn(cloth, day, on, id);
+    return ids;
   }
+  function wearToday(id) { toggleWorn(id, todayKey()); }
   // 입은 날 넣기·빼기 — [오늘 입음]·달력 칸·목록 [빼기]가 같은 길. 잘못 눌렀으면 같은 것을 다시 누르거나 [되돌리기].
   function toggleWorn(id, day) {
     const note = noteOf(id); if (!note || day > todayKey()) return;
-    const on = !wornDays(note).includes(day), label = day === todayKey() ? '오늘' : dateLabel(day, {today: todayKey()});
-    setWorn(id, day, on);
-    notify(`${label} 입음${on ? '' : ' 뺌'} · ${noteLineTitle(note)}`, {undo: async () => { setWorn(id, day, !on); return true; }});
+    const on = !wornDays(note).includes(day), label = day === todayKey() ? '오늘' : dateLabel(day, {today: todayKey()}), worn = isOutfit(note);
+    const ids = worn ? setOutfitWorn(id, day, on) : (setWorn(id, day, on), []);
+    notify(`${label} 입음${on ? '' : ' 뺌'} · ${noteLineTitle(note)}${worn && ids.length ? ` · 옷 ${ids.filter(noteOf).length}벌` : ''}`, {undo: async () => { if (worn) setOutfitWorn(id, day, !on, ids); else setWorn(id, day, !on); return true; }});
   }
   // 입은 날: 달력(날짜를 누르면 넣고 뺌, 앞날은 못 누름)과 목록(새 날 먼저)을 함께.
   function wornHtml(worn, today) {
@@ -372,11 +423,16 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       if (!noteOf(row.id)) { S.notes = [row, ...S.notes]; continue; }
       const meta = row.metadata || {};
       S.notes = S.notes.map(n => n.id !== row.id ? n : {...mergeSaved(n, row, dirty.get(n.id)), title: n.title === titles.get(n.id) ? row.title : n.title,
-        metadata: {...(n.metadata || {}), ...(moved && !wantKind.has(n.id) ? {folder_id: meta.folder_id, folder: meta.folder} : {}), wardrobe: {...(n.metadata?.wardrobe || {}), sheet: meta.wardrobe?.sheet}}});
+        metadata: {...(n.metadata || {}), ...(moved && !wantKind.has(n.id) ? {folder_id: meta.folder_id, folder: meta.folder} : {}), wardrobe: {...(n.metadata?.wardrobe || {}), sheet: meta.wardrobe?.sheet, ...(meta.wardrobe?.outfit && !isPending(`outfit:${n.id}`) ? {outfit: meta.wardrobe.outfit} : {})}},
+        ...(meta.wardrobe?.outfit && !isPending(`cloth:${n.id}:memo`) ? {raw_text: row.raw_text} : {})});
     }
     if (here() && rows.some(r => r.changed)) draw();
   }
   const sheet = createWardrobeSheet({rt, S, root, folderOf, kindFolderOf, propsOf, hidden, inLine, takeFolders, onRows: takeRows});
+
+  // ---------- 코디(life-wardrobe-outfit.js) ----------
+  const outfits = createOutfits({rt, S, detail, root, folderOf, kindFolderOf, propsOf, noteOf, hidden, inLine, patchNote, merge, takeFolders, openCloth: id => show(id, {from: S.open}), picHtml, fillPhotos,
+    onMade: note => { S.notes = [note, ...S.notes]; S.fresh = [note.id, ...S.fresh]; S.phase = 'ready'; show(note.id); notify(`코디를 저장했어요 · ${noteLineTitle(note)}`, {record: false}); }});
 
   // ---------- 사진 ----------
   let photoFor = null;
@@ -401,19 +457,24 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   // ---------- 지우기 ----------
   async function remove(ids) {
     const gone = ids.filter(noteOf); if (!gone.length) return;
-    const before = S.notes; pick.stop(); if (gone.includes(S.open)) { S.notes = S.notes.filter(n => !gone.includes(n.id)); shut(); } else { S.notes = S.notes.filter(n => !gone.includes(n.id)); draw(); }
+    const before = S.notes, what = isOutfit(noteOf(gone[0])) ? '코디' : '옷'; pick.stop(); if (gone.includes(S.open)) { S.notes = S.notes.filter(n => !gone.includes(n.id)); shut(); } else { S.notes = S.notes.filter(n => !gone.includes(n.id)); draw(); }
     await Promise.all(gone.map(id => lines.get(id)));
-    const result = await trashSubnotes(gone, {rt, text: n => `옷 ${n}벌을 휴지통으로 옮겼어요.`}).catch(() => ({status: 'failed', ids: []}));
+    const result = await trashSubnotes(gone, {rt, text: n => `${what} ${n}벌을 휴지통으로 옮겼어요.`}).catch(() => ({status: 'failed', ids: []}));
     const left = gone.filter(id => !result.ids.some(x => x.toLowerCase() === id.toLowerCase()));
-    if (result.status !== 'stale') sheet.dropped(before.filter(n => gone.includes(n.id) && !left.includes(n.id)));
+    if (result.status !== 'stale') void sheet.dropped(before.filter(n => gone.includes(n.id) && !left.includes(n.id)));
     if (!left.length || result.status === 'stale') return;
     S.notes = before.filter(n => left.includes(n.id) || S.notes.some(m => m.id === n.id)); if (here()) draw();
-    notify(result.message || '옷을 삭제하지 못했어요. 다시 시도해 주세요.', {error: true, record: false});
+    notify(result.message || `${what === '옷' ? '옷을' : '코디를'} 삭제하지 못했어요. 다시 시도해 주세요.`, {error: true, record: false});
   }
 
   // ---------- 메뉴 ----------
   function clothMenu(trigger, id, at = null) {
     const note = noteOf(id); if (!note || hidden(note)) return;
+    if (isOutfit(note)) {
+      const on = wornDays(note).includes(todayKey());
+      openRowMenu(trigger, {key: `cloth:${id}`, label: noteLineTitle(note), at, row: cardEl(id), items: [{id: 'wear', label: on ? '오늘 입음 빼기' : '오늘 입음'}, {id: 'delete', label: '삭제', last: true}], run: act => { if (act === 'wear') wearToday(id); else void remove([id]); }});
+      return;
+    }
     openRowMenu(trigger, {key: `cloth:${id}`, label: noteLineTitle(note), at, row: cardEl(id), items: [{id: 'photo', label: firstPhoto(note) ? '사진 바꾸기' : '사진 넣기', icon: 'upload'}, {id: 'delete', label: '삭제', last: true}],
       run: act => { if (act === 'photo') askPhoto(id); else void remove([id]); }});
   }
@@ -491,7 +552,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
         const file = F.file, id = got.note.id;
         takeFolders(got.folders); S.notes = [got.note, ...S.notes]; S.fresh = [id, ...S.fresh]; S.phase = 'ready'; if (S.kind && S.kind !== got.kind.id) S.kind = null;
         await sheet.close({focus: false});
-        if (file) setPhoto(id, file); else draw();
+        S.tab = 'cloth'; if (file) setPhoto(id, file); else draw();
         cardEl(id)?.querySelector('[data-lw-open]')?.focus({preventScroll: true});
         notify(`옷을 넣었어요 · ${title}`, {record: false, actions: [{label: '열기', run: ({close}) => { close(); show(id); }}]});
       } catch {
@@ -514,7 +575,9 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   list.addEventListener('click', e => {
     const b = e.target.closest?.('button'); if (!b || !list.contains(b)) return;
     if (b.matches('[data-lw-retry]')) { void load(); return; }
+    if (b.dataset.lwTab) { setTab(b.dataset.lwTab); return; }
     if (b.matches('[data-lw-new]')) { openNew(b); return; }
+    if (b.matches('[data-lo-new]')) { outfits.openNew(b); return; }
     if (b.matches('[data-lw-screen]')) { screenMenu(b); return; }
     if (b.matches('[data-lw-look]')) { setLook(detailed() ? 'grid' : 'detail'); return; }
     if (b.dataset.lwCond) { void setCondition(b.closest('[data-lw-card]').dataset.lwCard, b.dataset.lwCond); return; }
@@ -550,7 +613,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     all: () => { const ids = idsNow(); if (!ids.length) return false; pick.items = new Set(ids); drawList(); return true; },
     delete: () => { const at = document.activeElement?.closest?.('[data-lw-card]')?.dataset.lwCard, ids = pick.size ? [...pick.items] : at ? [at] : []; if (!ids.length) return false; void remove(ids); return true; },
   }, {active: e => here() && !detail.contains(e.target)});
-  bindEscClear(() => { if (!here()) return false; if (pick.active) { pick.stop(); drawList(); return true; } if (S.open) { shut(); return true; } return false; });
+  bindEscClear(() => { if (!here()) return false; if (outfits.cancelDrag()) return true; if (outfits.tuning()) { outfits.tuneOff(); return true; } if (pick.active) { pick.stop(); drawList(); return true; } if (S.open) { shut(); return true; } return false; });
   // 그림 칸 화살표: 좌우 한 칸, 위아래 한 줄.
   list.addEventListener('keydown', e => {
     const now = e.target.closest?.('[data-lw-open]'); if (!now || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -560,6 +623,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   });
   detail.addEventListener('click', e => {
     const b = e.target.closest?.('button'), id = S.open; if (!b || !id) return;
+    if (outfits.click(b)) return;
     if (b.matches('[data-lw-back]')) shut();
     else if (b.matches('[data-lw-photo-set]')) askPhoto(id);
     else if (b.matches('[data-lw-wear]')) wearToday(id);
@@ -585,6 +649,6 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   window.addEventListener('kptu:basket-notes-restored', () => { if (S.phase === 'ready') { if (here()) void load(); else S.phase = 'idle'; } });
   window.addEventListener('kptu:feature-lock-changed', () => { if (here() && S.phase === 'ready') { if (S.open && hidden(noteOf(S.open))) shut(); draw(); } });
   window.addEventListener('kptu:session-changed', () => { reset(''); if (here()) void load(); });
-  window.addEventListener('kptu:view-changed', e => { if (e.detail?.view === VIEW || !S.open && !pick.active) return; S.open = null; pick.stop(); drawDetail(); void closeBottomSheet({focus: false}); });
+  window.addEventListener('kptu:view-changed', e => { if (e.detail?.view === VIEW || !S.open && !pick.active) return; S.open = null; S.from = null; outfits.stop(); pick.stop(); drawDetail(); void closeBottomSheet({focus: false}); });
   return {enter: () => { void load().then(() => { if (here()) void sheet.read(); }); }};
 }

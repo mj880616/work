@@ -1,4 +1,4 @@
-// 옷장 시트 계산(app/wardrobe-sheet-model.mjs)과 저장 길(basket-data.js saveNoteSheet·life-wardrobe-data.js applySheet) — 화면 없는 시험. 자료는 모두 가짜.
+// 옷장 시트 계산(app/wardrobe-sheet-model.mjs)과 저장 길(basket-data.js saveWardrobeNote·life-wardrobe-data.js applySheet) — 화면 없는 시험. 자료는 모두 가짜.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../app/wardrobe-sheet-model.mjs';
@@ -115,15 +115,15 @@ test('연결 설정: 모양 검사, 다른 보기 설정은 남김 · 같은 코
 });
 
 // ---------- 저장 길 ----------
-test('saveNoteSheet: 입은 날·그림·다른 칸은 그대로 두고 이음만 더하며, 그사이 바뀌었으면 다시 읽고 쓴다', async () => {
+test('saveWardrobeNote: 입은 날·그림·다른 칸은 그대로 두고 이음만 더하며, 그사이 바뀌었으면 다시 읽고 쓴다', async () => {
   globalThis.window ??= new EventTarget();
-  const {saveNoteSheet} = await import('../app/basket-data.js');
+  const {saveWardrobeNote} = await import('../app/basket-data.js');
   const note = {id: 'n1', title: '가', props: {p_abcd1234: 1}, updated_at: '2026-12-01T00:00:00Z', attachments: [{drive_file_id: 'mine'}], metadata: {folder_id: 't', folder: '상의', pinned_at: null, wardrobe: {worn: ['2026-12-02', '2026-12-01'], svg: '<svg/>'}}};
   const calls = []; let miss = 1;
   const rt = {context: {read: () => ({workspace: {id: 'w'}})}, api: async (path, o = {}) => { if (o.method !== 'PATCH') return [note]; calls.push([decodeURIComponent(path), o.body]); return miss-- > 0 ? [] : [{...note, ...o.body}]; }};
-  const saved = await saveNoteSheet('n1', () => ({title: '나', props: {p_abcd1234: 2}, sheet: {code: 'K'}, folder: null}), rt);
+  const saved = await saveWardrobeNote('n1', () => ({title: '나', props: {p_abcd1234: 2}, wardrobe: {sheet: {code: 'K'}}, folder: null}), rt);
   assert.equal(calls.length, 2); assert.deepEqual(saved.metadata, {...note.metadata, wardrobe: {...note.metadata.wardrobe, sheet: {code: 'K'}}}); assert.equal('attachments' in calls[1][1], false);
   assert.match(calls[0][0], /updated_at=eq\.2026-12-01T00:00:00Z/); assert.match(calls[0][0], /worn->>0=eq\.2026-12-02.*worn->>2=is\.null/);
-  miss = 9; await assert.rejects(saveNoteSheet('n1', () => ({title: '나', props: null, sheet: {}}), rt), {code: 'note_changed'});
-  calls.length = 0; await saveNoteSheet('n1', () => null, rt); assert.equal(calls.length, 0);
+  miss = 9; await assert.rejects(saveWardrobeNote('n1', () => ({title: '나', props: null, wardrobe: {sheet: {}}}), rt), {code: 'note_changed'});
+  calls.length = 0; await saveWardrobeNote('n1', () => null, rt); assert.equal(calls.length, 0);
 });

@@ -26,16 +26,16 @@ export function kindOf(folderId, rootId, folders = []) {
   for (let guard = 0; id && byId.has(id) && guard < 200; guard++) { if (id === rootId) return prev; prev = id; id = byId.get(id).parent_id; }
   return null;
 }
-// 옷 목록: 옷장 나무 안 노트(코디 폴더 나무는 뺌), 종류 칩으로 거름. 차례 = 종류 폴더 차례 → 같은 종류 안은 이름(가나다).
-export function wardrobeItems({rootId, folders = [], notes = [], folderOf, kind = null, title = n => n.title || ''}) {
+// 옷 목록: 옷장 나무 안 노트(코디 폴더 나무는 뺌), 종류 칩으로 거름. outfit = true면 거꾸로 코디만. 차례 = 종류 폴더 차례 → 같은 종류 안은 이름(가나다).
+export function wardrobeItems({rootId, folders = [], notes = [], folderOf, kind = null, outfit = false, title = n => n.title || ''}) {
   const kinds = kindFolders(rootId, folders), order = new Map(kinds.map((f, i) => [f.id, i]));
-  const outfit = (folders || []).find(f => f.parent_id === rootId && f.name === OUTFIT_FOLDER)?.id || null;
+  const outfits = new Set((folders || []).filter(f => f.parent_id === rootId && f.name === OUTFIT_FOLDER).map(f => f.id));
   const items = [];
   for (const note of notes || []) {
     const fid = folderOf(note); if (!fid) continue;
     const k = fid === rootId ? null : kindOf(fid, rootId, folders);
     if (fid !== rootId && !k) continue; // 옷장 나무 밖
-    if (outfit && k === outfit) continue;
+    if (outfits.has(k) !== outfit) continue;
     if (kind && k !== kind) continue;
     items.push({note, kind:k});
   }

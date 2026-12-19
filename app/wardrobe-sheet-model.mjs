@@ -20,6 +20,7 @@ export const isFileId = v => typeof v === 'string' && DRIVE_ID.test(v);
 const clean = v => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
 const cut = (v, n) => [...v].slice(0, n).join('').trim();
 export const codeKey = v => clean(v).toUpperCase();
+export {clean as cleanText, cut as cutText, alike}; // 코디 탭(wardrobe-outfit-model.mjs)이 같이 쓴다
 
 // ---------- 칸 글자 → 값(못 읽으면 undefined = 그 칸은 건드리지 않음) ----------
 export function parseSeasons(raw) {
@@ -212,8 +213,9 @@ export function sourceValue({sheet, folder = null, stamp = '', gone = []}) {
   return {sheet, ...(folder ? {folder} : {}), ...(stamp ? {stamp} : {}), ...(gone.length ? {gone: [...new Set(gone.map(codeKey))].slice(-GONE_MAX)} : {})};
 }
 // 같은 옷장의 같은 코드는 늘 같은 노트 id — 두 기기가 함께 새 옷을 만들어도 하나만 남는다(둘째는 서버가 거절).
-export async function clothId(workspaceId, rootId, code) {
-  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`wardrobe-sheet:${workspaceId}:${rootId}:${codeKey(code)}`)))].slice(0, 16);
+export const clothId = (workspaceId, rootId, code) => stableNoteId('wardrobe-sheet', workspaceId, rootId, codeKey(code));
+export async function stableNoteId(kind, workspaceId, rootId, key) {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}:${workspaceId}:${rootId}:${key}`)))].slice(0, 16);
   h[6] = h[6] & 15 | 128; h[8] = h[8] & 63 | 128;
   const x = h.map(b => b.toString(16).padStart(2, '0')).join('');
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;

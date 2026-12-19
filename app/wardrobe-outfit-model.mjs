@@ -1,0 +1,209 @@
+// 옷장 코디(요청 4756번, 설계 docs/design/wardrobe.md 4-1~4-3·docs/design/wardrobe-outfit.md) — 화면·네트워크 없는 계산 한 곳.
+// 코디 한 벌 = '옷장/코디' 노트 metadata.wardrobe.outfit = [{note_id, layer, order, dx, dy, hidden, tuck}]. 옷 그림은 기기에서 만들지 않고 겹쳐 놓기만 한다(AI 없음).
+// 시트 '코디' 탭 글은 자료일 뿐이다(뜻을 실행하지 않고, 화면은 글자로만 그린다).
+import {SEASONS, OUTFIT_FOLDER, propNamed, shapeOf} from './note-wardrobe-model.mjs';
+import {setValue} from './note-props-model.mjs';
+import {alike, cleanText, codeKey, cutText, parseSeasons, stableNoteId} from './wardrobe-sheet-model.mjs';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const LAYERS_MAX = 12, OUTFIT_ROWS_MAX = 100, OUTFIT_NAME_MAX = 60, WHY_MAX = 300, SLOT_MAX = 5;
+// 그리는 차례(아래 → 위). 층 칩·목록은 거꾸로(겉옷부터) 보인다.
+export const LAYERS = Object.freeze(['bottom', 'top_in', 'top_out', 'outer', 'shoes', 'acc']);
+export const CHIP_LAYERS = Object.freeze(['outer', 'top_out', 'top_in', 'bottom', 'shoes', 'acc']);
+const LAYER_NAMES = {outer: '겉옷', top_out: '바깥 상의', top_in: '안쪽 상의', bottom: '하의', shoes: '신발', acc: '소품'};
+// 상의가 한 벌뿐이면 안·밖을 말하지 않는다.
+export const layerName = (layer, rows) => (/^top_/.test(layer) && rows.filter(r => /^top_/.test(r.layer)).length < 2 ? '상의' : LAYER_NAMES[layer]);
+const groupOf = layer => (/^top_/.test(layer) ? 'top' : layer);
+
+// ---------- 폴더 ----------
+export const outfitFolders = (rootId, folders = []) => (folders || []).filter(f => f.parent_id === rootId && f.name === OUTFIT_FOLDER);
+
+// ---------- 저장 모양 ----------
+const num = (v, max) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-max, Math.min(max, Math.round(v * 10) / 10)) : 0);
+// 서버에 있는 값은 믿지 않고 모양을 맞춘다: 모르는 층·같은 옷 두 번·상한 넘는 줄은 뺀다. 차례는 그리는 차례로.
+export function cleanOutfit(list) {
+  const seen = new Set(), rows = [];
+  for (const r of Array.isArray(list) ? list : []) {
+    if (!r || typeof r !== 'object' || !UUID.test(r.note_id) || !LAYERS.includes(r.layer)) continue;
+    const id = r.note_id.toLowerCase(); if (seen.has(id)) continue; seen.add(id);
+    rows.push({note_id: id, layer: r.layer, order: Number.isInteger(r.order) ? r.order : 0, dx: num(r.dx, 90), dy: num(r.dy, 125), hidden: r.hidden === true, tuck: r.layer === 'bottom' && r.tuck === true});
+  }
+  return number(rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => LAYERS.indexOf(a.layer) - LAYERS.indexOf(b.layer) || a.order - b.order || i - j).map(([r]) => r).slice(0, LAYERS_MAX));
+}
+function number(rows) { const n = new Map(); return rows.map(r => { const at = n.get(r.layer) || 0; n.set(r.layer, at + 1); return {...r, order: at}; }); }
+export const outfitOf = note => cleanOutfit(note?.metadata?.wardrobe?.outfit);
+export const entry = (noteId, layer) => ({note_id: noteId, layer, order: 99, dx: 0, dy: 0, hidden: false, tuck: false});
+const KIND_LAYER = {outer: 'outer', bottom: 'bottom', shoes: 'shoes', top: 'top_in'};
+export const layerFor = kindName => KIND_LAYER[shapeOf(kindName)] || 'acc';
+// 옷 더하기: 상의 첫 벌은 안쪽, 다음 벌부터 바깥. 이미 있는 옷·상한이면 그대로.
+export function addCloth(rows, noteId, kindName) {
+  if (rows.length >= LAYERS_MAX || rows.some(r => r.note_id === noteId)) return rows;
+  let layer = layerFor(kindName); if (layer === 'top_in' && rows.some(r => r.layer === 'top_in')) layer = 'top_out';
+  return cleanOutfit([...rows, entry(noteId, layer)]);
+}
+// 새 코디에서 누르기: 있으면 빼고, 없으면 더한다. 하의·신발은 한 벌, 상의·겉옷은 두 벌까지(넘으면 바깥 것을 바꿈).
+export function pickCloth(rows, noteId, kindName) {
+  if (rows.some(r => r.note_id === noteId)) return dropCloth(rows, noteId);
+  const group = groupOf(layerFor(kindName)), same = rows.filter(r => groupOf(r.layer) === group), max = {bottom: 1, shoes: 1, top: 2, outer: 2, acc: 4}[group];
+  return addCloth(same.length < max ? rows : dropCloth(rows, same.at(-1).note_id), noteId, kindName);
+}
+export const sameGroup = (layer, kindName) => groupOf(layer) === groupOf(layerFor(kindName));
+// 바꾸기: 층·차례·넣어 입기는 그대로, 옷만. 뺀 채였으면 다시 입는다.
+export const swapCloth = (rows, from, to) => (rows.some(r => r.note_id === to) ? rows : rows.map(r => r.note_id === from ? {...r, note_id: to, dx: 0, dy: 0, hidden: false} : r));
+export const dropCloth = (rows, id) => cleanOutfit(rows.filter(r => r.note_id !== id));
+export const toggleHidden = (rows, id) => rows.map(r => r.note_id === id ? {...r, hidden: !r.hidden} : r);
+export const toggleTuck = rows => { const on = rows.some(r => r.tuck); return rows.map(r => r.layer === 'bottom' ? {...r, tuck: !on} : r); };
+// 칩 줄 차례(겉옷부터, 같은 층은 바깥 것부터)와, 바로 안쪽에 같은 묶음 옷이 있어 ⇅를 둘 자리.
+export function chipRows(rows) {
+  const list = CHIP_LAYERS.flatMap(layer => rows.filter(r => r.layer === layer).reverse());
+  return list.map((r, i) => ({...r, swap: ['top', 'outer'].includes(groupOf(r.layer)) && !!list[i + 1] && groupOf(list[i + 1].layer) === groupOf(r.layer) ? list[i + 1].note_id : null}));
+}
+// ⇅: 두 옷의 자리(층·차례)만 맞바꾼다.
+export function swapOrder(rows, a, b) {
+  const x = rows.find(r => r.note_id === a), y = rows.find(r => r.note_id === b); if (!x || !y) return rows;
+  return cleanOutfit(rows.map(r => r === x ? {...x, layer: y.layer, order: y.order} : r === y ? {...y, layer: x.layer, order: x.order} : r));
+}
+// 그릴 옷(뺀 것 제외, 아래 → 위). 넣어 입기면 하의를 가장 안쪽 상의 바로 위에.
+export function drawOrder(rows) {
+  const shown = rows.filter(r => !r.hidden), low = shown.filter(r => r.layer === 'bottom'), rest = shown.filter(r => r.layer !== 'bottom');
+  const top = low.some(r => r.tuck) ? rest.findIndex(r => /^top_/.test(r.layer)) : -1;
+  return top < 0 ? [...low, ...rest] : [...rest.slice(0, top + 1), ...low, ...rest.slice(top + 1)];
+}
+
+// ---------- 몸과 옷 자리(무대 180 × 250 단위) ----------
+export const STAGE = Object.freeze({w: 180, h: 250});
+const CM = 1.27, MID = STAGE.w / 2;
+// 중립 윤곽 하나(눌러 보는 가상 사이트에서 승인된 모양, 사람 사진·이름 없음).
+export const BODY = Object.freeze({head: {x: 90, y: 26, r: 13}, neck: {x: 85, y: 36, w: 10, h: 8},
+  path: 'M70 46 Q90 40 110 46 L114 60 L118 122 L112 124 L108 70 L108 112 L111 136 L100 236 L92 236 L90 148 L88 236 L80 236 L69 136 L72 112 L72 70 L68 124 L62 122 L66 60Z'});
+// 종류 아이콘(note-wardrobe-model.mjs SHAPE_PATHS, 24칸)에서 옷이 차지하는 자리.
+// [x, y, 폭, 높이, 그림 가로/세로] — 바지·겉옷은 몸에 맞게 조금 좁히고, 신발은 한 짝 그림 둘을 나란히 둔다(48 × 24칸).
+const ICON_BOX = {top: [3, 3, 18, 18, .88], outer: [3, 3, 18, 18, .88], bottom: [5, 3, 14, 18, .6], shoes: [1.5, 9, 21, 11, 2], acc: [4, 3, 16, 17, 1], hanger: [3, 4, 18, 13, 1]};
+export const iconBox = shape => { const [x, y, w, h, ratio] = ICON_BOX[shape] || ICON_BOX.hanger; return {x: x / 24, y: y / 24, w: w / 24, h: h / 24, ratio}; };
+const FULL = {x: 0, y: 0, w: 1, h: 1, ratio: 1};
+// 소품은 이름에서 자리를 안다(모자 = 머리, 목도리 = 목, 허리띠 = 허리). 모르면 몸 옆에 차례로.
+const ACC = [['head', /모자|캡|비니|햇|버킷/], ['neck', /목도리|머플러|스카프|넥타이|워머/], ['waist', /벨트|허리띠/]];
+export const accSpot = name => (ACC.find(([, re]) => re.test(String(name || ''))) || ['side'])[0];
+/**
+ * 그림 한 장을 무대에 놓을 자리(무대 단위 left·top·width·height — 그림 칸 전체의 자리).
+ * box = 그림 안에서 옷이 실제로 있는 자리(0~1, ratio = 그림 가로/세로). 옷마다 그림 속 크기가 달라도 목선·허리선과 옷 길이로 맞춘다.
+ * length = 총장(cm, 없으면 종류 기본), place = 사람이 맞춘 {x, y, k}, nth = 몸 옆에 놓는 소품의 차례.
+ */
+export function placeGarment({layer, box = FULL, length = null, name = '', place = null, dx = 0, dy = 0, nth = 0, icon = false}) {
+  const b = box && box.w > 0 && box.h > 0 ? box : FULL, long = b.h / (b.w * (b.ratio || 1)); // 옷 세로/가로
+  let x = MID, y = 0, h, low = false;
+  const cm = (fallback, min, max) => Math.max(min, Math.min(max, typeof length === 'number' && length > 0 ? length : fallback)) * CM;
+  const fitW = (min, max) => { h = Math.max(min * long, Math.min(max * long, h)); };
+  if (layer === 'bottom') { y = 107; h = cm(long >= 1.45 || icon ? 102 : 50, 25, 110); fitW(44, 84); }
+  else if (layer === 'outer') { y = 39; h = cm(/코트|롱/.test(name) ? 100 : 74, 50, 130); fitW(64, 124); }
+  else if (layer === 'top_in' || layer === 'top_out') { y = layer === 'top_in' ? 40 : 39.5; h = cm(68, 40, 100); fitW(60, 116); }
+  else if (layer === 'shoes') { y = 245; low = true; h = 48 * long; h = Math.min(h, 30); }
+  else {
+    const spot = icon ? 'side' : accSpot(name); // 소품 아이콘은 가방 모양 하나뿐이라 늘 몸 옆에
+    if (spot === 'head') { y = 24; low = true; h = Math.min(34 * long, 30); }
+    else if (spot === 'neck') { y = 37; h = Math.min(38 * long, 80); }
+    else if (spot === 'waist') { y = 104; h = Math.min(46 * long, 30); }
+    else { x = 154; y = 120 - nth * 42; h = Math.min(34 * long, 46); }
+  }
+  const at = cleanPlace(place), k = at?.k || 1, height = h * k, fullH = height / b.h, fullW = fullH * (b.ratio || 1);
+  return {left: x + (at?.x || 0) + dx - (b.x + b.w / 2) * fullW, top: y + (at?.y || 0) + dy - (low ? b.y + b.h : b.y) * fullH, width: fullW, height: fullH};
+}
+// 옷마다 한 번 맞춘 자리: 옷 노트 metadata.wardrobe.place = {x, y, k}. 처음 자리면 null(적지 않음). 모든 코디가 같이 쓴다.
+export const PLACE = Object.freeze({x: 80, y: 120, min: .5, max: 2, step: .05});
+export function cleanPlace(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const k = typeof p.k === 'number' && Number.isFinite(p.k) ? Math.round(Math.max(PLACE.min, Math.min(PLACE.max, p.k)) * 100) / 100 : 1, x = num(p.x, PLACE.x), y = num(p.y, PLACE.y);
+  return x || y || k !== 1 ? {x, y, k} : null;
+}
+// 그림의 알파 값(가로 n칸·세로 n칸)에서 옷이 있는 자리. 투명한 곳이 없거나 다 비었으면 그림 전체.
+export function opaqueBox(alpha, n, ratio = 1) {
+  let x0 = n, y0 = n, x1 = -1, y1 = -1;
+  for (let i = 0; i < n * n; i++) if (alpha[i] > 24) { const x = i % n, y = (i / n) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? {...FULL, ratio} : {x: x0 / n, y: y0 / n, w: (x1 - x0 + 1) / n, h: (y1 - y0 + 1) / n, ratio};
+}
+
+// ---------- 입은 날: 코디가 적은 날과 사람이 옷에 따로 적은 날 ----------
+// 옷 노트 metadata.wardrobe.worn_by = {날: [그날을 적은 코디 노트 id]}. 사람이 직접 적은 날은 여기에 없다 → 코디에서 빼도 남는다.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const wornBy = (wardrobe, day) => { const got = wardrobe?.worn_by?.[day]; return Array.isArray(got) ? got.filter(id => typeof id === 'string' && UUID.test(id)) : []; };
+// wardrobe(지금 값) → 바뀐 {worn, worn_by} 또는 바뀔 것이 없으면 null. by = 코디 노트 id(사람이 옷에서 직접 누르면 null).
+export function putWorn(wardrobe, day, on, by = null) {
+  if (!DAY.test(day)) return null;
+  const old = Array.isArray(wardrobe?.worn) ? wardrobe.worn : [], had = old.includes(day), mine = wornBy(wardrobe, day), by_ = {};
+  for (const d of old) { const ids = wornBy(wardrobe, d); if (ids.length && d !== day) by_[d] = ids; }
+  let worn = old, left = [];
+  if (on) {
+    if (had && (!mine.length || !by || mine.includes(by))) return null;
+    worn = had ? old : [day, ...old]; left = by ? [...mine, by] : [];
+  } else {
+    if (!had || (by && !mine.includes(by))) return null;
+    left = by ? mine.filter(id => id !== by) : []; if (!left.length) worn = old.filter(d => d !== day);
+  }
+  if (left.length) by_[day] = left;
+  return {worn, worn_by: by_};
+}
+
+// 저장이 안 됐을 때 그날만 이전 모양으로(그사이 바뀐 다른 날은 그대로).
+export function restoreDay(wardrobe, day, before) {
+  const had = (before?.worn || []).includes(day), ids = wornBy(before, day), rest = (wardrobe?.worn || []).filter(d => d !== day), {[day]: _, ...by} = wardrobe?.worn_by || {};
+  return {worn: had ? [day, ...rest] : rest, worn_by: ids.length ? {...by, [day]: ids} : by};
+}
+
+// ---------- 시트 '코디' 탭 ----------
+const SLOTS = [['겉옷', 'outer'], ['바깥상의', 'top_out'], ['안쪽상의', 'top_in'], ['하의', 'bottom'], ['신발', 'shoes'], ['소품', 'acc']];
+const HEADS = new Map([['이름', 'name'], ['계절', 'season'], ['이유', 'why'], ...SLOTS]);
+// 줄들(첫 줄 = 제목) → [{key, name, season?, why?, slots:{층: [코드]}}]. 이름이 열쇠, 같은 이름 두 줄이면 먼저 나온 줄. 이름 칸이 없으면 빈 목록.
+export function readOutfits(rows) {
+  const list = Array.isArray(rows) ? rows : [], cols = new Map();
+  (Array.isArray(list[0]) ? list[0] : []).forEach((h, i) => { const k = HEADS.get(cleanText(h).replace(/[([（].*$/, '').replace(/\s/g, '')); if (k && !cols.has(k)) cols.set(k, i); });
+  if (!cols.has('name')) return [];
+  const seen = new Set(), out = [];
+  for (const row of list.slice(1, OUTFIT_ROWS_MAX + 1)) {
+    const at = k => (cols.has(k) ? cleanText(row?.[cols.get(k)]) : ''), name = cutText(at('name'), OUTFIT_NAME_MAX), key = outfitKey(name);
+    if (!key || seen.has(key)) continue; seen.add(key);
+    const slots = {}; for (const [, layer] of SLOTS) if (cols.has(layer)) slots[layer] = [...new Set(at(layer).split(/[,、，;\n]/).map(codeKey).filter(Boolean))].slice(0, SLOT_MAX);
+    out.push({key, name, season: parseSeasons(at('season')), why: cutText(at('why'), WHY_MAX) || undefined, slots});
+  }
+  return out;
+}
+export const outfitKey = name => cleanText(name).toLowerCase();
+export const outfitSheet = note => { const s = note?.metadata?.wardrobe?.sheet; return s && typeof s === 'object' && typeof s.outfit === 'string' && s.outfit ? s : null; };
+export const outfitId = (workspaceId, rootId, key) => stableNoteId('wardrobe-outfit', workspaceId, rootId, key);
+// 앱에서 삭제한 코디 표시(옷장 연결 설정 gone에 옷 코드와 함께 둔다). ':'는 옷 코드에 쓸 수 없는 글자라 섞이지 않고, 이름 대신 짧은 번호라 길이가 늘 같다.
+export const outfitGone = id => codeKey(`OUTFIT:${String(id).replace(/-/g, '').slice(0, 12)}`);
+// 시트 줄 하나를 코디 노트에 반영. note = 막 읽은 코디(새것이면 null), ids = 코드 → 옷 노트 id, defs = 코디 폴더의 칸.
+// 규칙은 옷과 같다: 처음 잇는 칸은 비어 있을 때만 채우고, 그 뒤로는 지금 값이 마지막으로 가져온 값과 같을 때만 바꾼다(다르면 사람이 수정한 것).
+// 시트의 빈 계절·이유는 건드리지 않고, 층 칸은 비우면 그 층이 빠진다. 모르는 코드는 그 자리만 비운다.
+// 돌려줌 {title, props, why(글), outfit, sheet, changed, same, empty(입을 옷이 하나도 없나)}.
+export function mergeOutfit(note, item, ids, defs = []) {
+  const old = outfitSheet(note), last = {...(old ? old.last : null)}, cells = {...(old ? old.cells : null)}, rows = note ? outfitOf(note) : [];
+  const take = (name, want, now) => { if (want === undefined) return now; const free = Object.hasOwn(last, name) ? now === last[name] : now === null; last[name] = want; return free ? want : now; };
+  const seasonNow = SEASONS.filter(s => note?.props?.[propNamed(defs, s, 'check')?.id] === true).join('·') || null;
+  const seasonWant = item.season && item.season.split('·').filter(s => propNamed(defs, s, 'check')).join('·') || undefined;
+  const season = take('season', seasonWant, seasonNow);
+  const props = season === seasonNow ? note?.props || null : SEASONS.reduce((out, s) => { const p = propNamed(defs, s, 'check'); return p ? setValue(out, p.id, season && season.split('·').includes(s) ? true : null) : out; }, note?.props || null);
+  const whyNow = String(note?.raw_text || '').trim() || null, why = (note?.doc ? whyNow : take('why', item.why, whyNow)) || '';
+  const used = new Set(); let outfit = rows;
+  for (const [, layer] of SLOTS) {
+    const codes = item.slots[layer]; if (!codes) continue;
+    const cell = codes.join(','), now = rows.filter(r => r.layer === layer), nowIds = now.map(r => r.note_id).join(',');
+    let want = codes.map(c => ids.get(c)).filter(id => id && !used.has(id));
+    // 칸은 그대로인데 옷을 못 찾는 것은 옷이 휴지통에 있는 것이다 — 되살리면 다시 보이게 자리를 남긴다.
+    if (old && cells[layer] === cell && typeof last[layer] === 'string' && want.join(',').length < last[layer].length) want = last[layer].split(',');
+    cells[layer] = cell;
+    if (note && !Object.hasOwn(last, layer) && !want.length) continue;
+    const next = take(layer, want.join(','), nowIds || (Object.hasOwn(last, layer) ? '' : null));
+    if (next === want.join(',')) for (const id of want) used.add(id); // 실제로 그 층에 놓인 옷만(사람이 바꾼 층은 시트 값이 놓이지 않음)
+    if ((next || '') !== nowIds) outfit = [...outfit.filter(r => r.layer !== layer), ...want.map((id, i) => ({...(rows.find(r => r.note_id === id) || entry(id, layer)), layer, order: i}))];
+  }
+  outfit = cleanOutfit(outfit);
+  const sheet = {outfit: item.key, last, cells};
+  const changed = !note || !alike(outfit, rows) || (why || null) !== whyNow || season !== seasonNow;
+  return {title: note?.title || item.name, props, why, outfit, sheet, changed, same: !changed && alike(sheet, old), empty: !outfit.length};
+}
+// 줄 → 지금 있는 코디(이어진 이름, 없으면 아직 안 이어진 같은 이름 하나) 또는 새 코디. notes = 지금 코디 노트, title = 노트 이름.
+export function planOutfits(items, notes, title = n => n.title || '') {
+  const byKey = new Map(), free = new Map();
+  for (const n of notes) { const s = outfitSheet(n); if (s) { if (!byKey.has(s.outfit)) byKey.set(s.outfit, n.id); } else { const k = outfitKey(title(n)); free.set(k, free.has(k) ? null : n.id); } }
+  return items.map(item => ({item, id: byKey.get(item.key) || free.get(item.key) || null}));
+}
