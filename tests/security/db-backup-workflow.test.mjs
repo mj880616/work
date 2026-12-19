@@ -263,3 +263,16 @@ test('도우미는 비밀값을 출력하지 않고 접속 값은 가린 뒤에�
   assert.match(resolve, /setEnv\('PGOPTIONS', '-c jit=true'\)/);
   assert.match(resolve, /setEnv\('PGSSLMODE', 'require'\)/);
 });
+
+test('백업은 읽기만 하는 역할로 접속하고, 임시 접속이 꺼져 있으면 초록불로 넘기지 않는다', () => {
+  const helper = read('scripts/ops/backup-db.mjs');
+  assert.match(helper, /BACKUP_DB_ROLE = 'supabase_read_only_user'/);
+  const resolve = helper.slice(helper.indexOf("command === 'resolve-host'"), helper.indexOf("command === 'classify'"));
+  assert.match(resolve, /setEnv\('PGUSER', poolerUser\(ref\)\)/);
+  assert.ok(resolve.indexOf('mask(poolerUser(ref))') < resolve.indexOf("setEnv('PGUSER'"));
+  assert.doesNotMatch(helper, /`postgres\.\$\{/);
+  const off = resolve.slice(resolve.indexOf("jitState === 'disabled'"), resolve.indexOf('mask(host)'));
+  assert.match(off, /::error::/);
+  assert.match(off, /return 1;/);
+  assert.doesNotMatch(off, /return 0;/);
+});

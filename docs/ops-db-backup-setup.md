@@ -28,11 +28,11 @@
 3. 왼쪽 원통 모양 **Database** → **Settings**(또는 Project Settings → **Database**).
    - **SSL Configuration**의 **Enforce SSL on incoming connections**가 켜져 있는지 본다. 꺼져 있으면 켠다.
    - **Enable temporary access**(임시 접속) 칸에서 켠다(Enable).
-   - 사람 → 역할 연결 칸(Map team members to Postgres roles)에서 **사용자 계정**을 **`postgres`** 역할에 연결한다. 기간 제한은 두지 않거나 길게, 네트워크 제한은 두지 않는다(GitHub 주소가 매번 바뀜).
+   - 사람 → 역할 연결 칸(Map team members to Postgres roles)에서 **사용자 계정**을 **`supabase_read_only_user`**(읽기만 하는 역할)에 연결한다. `postgres`는 고르지 않는다. 기간은 **Never**, 네트워크 제한은 두지 않는다(GitHub 주소가 매번 바뀜).
 4. 끝나면 CC에 "1단계 끝"이라고 알린다. 메뉴 이름이 다르면 "임시 접속 메뉴 못 찾음"이라고만 알린다.
 5. (설계 문서 1절) 같은 김에 요금제 이름·Backups 화면·Point in Time 켜짐 여부를 글로 알려 주면 좋다.
 
-> 백업은 `pg_dump`가 여는 **읽기 전용** 거래로만 읽는다. 쓰기는 하지 않는다. `postgres` 역할을 고른 까닭: 웹2·읽생기·로그인 계정 표를 빠짐없이 읽으려면 필요하다.
+> 백업은 `pg_dump`가 여는 **읽기 전용** 거래로만 읽는다. 쓰기는 하지 않는다. `supabase_read_only_user`는 웹2·읽생기·로그인 계정 표를 모두 읽을 수 있고 쓰기 권한이 없다(2026-12-19 운영에서 못 읽는 표 0개 확인).
 
 ## 2. GitHub — 비공개 백업 저장소 만들기
 
