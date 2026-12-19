@@ -144,3 +144,20 @@ test('어두운 화면: 무대 바탕이 밝아 몸 윤곽과 어두운 옷이 �
   const light = await detail(page).locator('.lo-board').evaluate(el => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), lum = v => { c.fillStyle = v; c.fillRect(0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return (r * 3 + g * 6 + b) / 10; }; return [lum(getComputedStyle(el).backgroundColor), lum(getComputedStyle(el.querySelector('.lo-body')).fill)]; });
   expect(light[0]).toBeGreaterThan(120); expect(light[0] - light[1]).toBeGreaterThan(18);
 });
+test('겉옷 밖으로 안쪽 옷이 안 나옴: 겉옷보다 넓은 빨간 니트를 파란 겉옷에 입히면 겉옷 줄 밖에 빨간 픽셀이 없고, 겉옷을 빼면 몸 윤곽이 다시 보이며 니트가 원래 크기로', async ({ page }) => {
+  const pics = { [art(1)]: artPng([[0, 5, 100, 80, [255, 0, 0]]]), [art(2)]: artPng([[10, 5, 25, 90, [0, 0, 255]], [65, 5, 25, 90, [0, 0, 255]]]) };
+  await page.setViewportSize({ width: 800, height: 900 });
+  await open(page, 800, 900, { notes: [cloth(KNIT, '가상 빨간 니트', 2, sheetMark('K-01', 1)), cloth(COAT, '가상 파란 겉옷', 6, sheetMark('J-01', 2)), look(LOOK, '가을 출근', [line(KNIT, 'top_out'), line(COAT, 'outer')])], pictures: pics }); await openLook(page);
+  const strays = async () => stage(page).screenshot().then(buf => page.evaluate(async b64 => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let red = 0, bad = 0;
+    for (let y = 0; y < c.height; y++) { let lo = -1, hi = -1; const reds = []; for (let i = 0; i < c.width; i++) { const o = (y * c.width + i) * 4, [r, g, b] = [d[o], d[o + 1], d[o + 2]]; if (b > 200 && r < 60 && g < 60) { if (lo < 0) lo = i; hi = i; } else if (r > 200 && g < 60 && b < 60) reds.push(i); }
+      red += reds.length; if (lo >= 0) bad += reds.filter(i => i < lo - 1 || i > hi + 1).length; }
+    return { red, bad };
+  }, buf.toString('base64')));
+  const on = await strays(); expect(on.red).toBeGreaterThan(200); expect(on.bad).toBe(0);
+  const knit = await box(page, KNIT), body = stage(page).locator('.lo-torso'); await expect(body).toBeHidden();
+  await menuOf(page, COAT, '빼기'); await expect(stage(page).locator(`.lo-g[data-lo-g="${COAT}"]`)).toHaveCount(0); await expect(body).toBeHidden();
+  const off = await box(page, KNIT); expect(off.w).toBeGreaterThan(knit.w * 1.1);
+  await menuOf(page, KNIT, '빼기'); await expect(body).toBeVisible(); await expect(stage(page).locator('.lo-legs')).toBeVisible();
+});

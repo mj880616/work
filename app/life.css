@@ -130,6 +130,7 @@
 .lo-pic{ aspect-ratio:18/25; background:var(--lo-bg); }
 .lo-stage{ position:relative; flex:none; height:100%; aspect-ratio:18/25; overflow:hidden; user-select:none; -webkit-user-select:none; outline:0; }
 .lo-body{ position:absolute; inset:0; width:100%; height:100%; fill:var(--lo-skin,color-mix(in srgb,var(--kptu-muted) 26%,var(--lo-bg))); }
+.lo-no-legs .lo-legs,.lo-no-torso .lo-torso{ display:none; }
 .lo-g{ position:absolute; pointer-events:none; }
 .lo-g :is(img,svg){ display:block; width:100%; height:100%; max-width:none; }
 .lo-ico{ overflow:visible; fill:var(--nw-fill,var(--kptu-surface)); stroke:var(--kptu-muted); stroke-width:1.1; stroke-linejoin:round; }

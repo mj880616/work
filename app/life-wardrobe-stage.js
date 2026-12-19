@@ -3,12 +3,12 @@
 // 그림마다 크기가 조금씩 달라, 받은 뒤 투명하지 않은 자리를 재어(기기 안 계산, 저장 없음) 목선·허리선에 맞춘다. 다 잰 뒤 한 번에 보인다(자리 튐 없음).
 import {drawingOf, drawingSrc, shapeOf, SHAPE_PATHS} from './note-wardrobe-model.mjs';
 import {sheetFile} from './wardrobe-sheet-model.mjs';
-import {BODY, STAGE, accSpot, drawOrder, iconBox, opaqueBox, placeGarment} from './wardrobe-outfit-model.mjs';
+import {BODY, STAGE, accSpot, boxRuns, drawOrder, fitInside, iconBox, opaqueBox, placeGarment, rowRuns} from './wardrobe-outfit-model.mjs';
 import {diaryPhotoUrl, forgetDiaryPhoto} from './diary-data.js';
 import {esc} from './list-edit.mjs';
 
 const GRID = 96, SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
-const bodySvg = `<svg class="lo-body" viewBox="0 0 ${STAGE.w} ${STAGE.h}" aria-hidden="true" focusable="false" ${SVG_NS}><circle cx="${BODY.head.x}" cy="${BODY.head.y}" r="${BODY.head.r}"/><rect x="${BODY.neck.x}" y="${BODY.neck.y}" width="${BODY.neck.w}" height="${BODY.neck.h}"/><path d="${BODY.path}"/></svg>`;
+const bodySvg = `<svg class="lo-body" viewBox="0 0 ${STAGE.w} ${STAGE.h}" aria-hidden="true" focusable="false" ${SVG_NS}><circle cx="${BODY.head.x}" cy="${BODY.head.y}" r="${BODY.head.r}"/><rect x="${BODY.neck.x}" y="${BODY.neck.y}" width="${BODY.neck.w}" height="${BODY.neck.h}"/><path class="lo-torso" d="${BODY.torso}"/><path class="lo-legs" d="${BODY.legs}"/></svg>`;
 function iconSvg(shape, css) {
   const path = `<path vector-effect="non-scaling-stroke" d="${SHAPE_PATHS[shape]}"/>`;
   return `<svg class="lo-ico" viewBox="0 0 ${shape === 'shoes' ? 48 : 24} 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"${css ? ` style="--nw-fill:${esc(css)}"` : ''}>${shape === 'shoes' ? `<g transform="translate(24 0) scale(-1 1)">${path}</g><g transform="translate(24 0)">${path}</g>` : path}</svg>`;
@@ -25,7 +25,7 @@ export function createStages({rt, about}) {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = GRID;
     const ctx = canvas.getContext('2d', {willReadFrequently: true}); ctx.drawImage(img, 0, 0, GRID, GRID);
     const data = ctx.getImageData(0, 0, GRID, GRID).data, alpha = new Uint8Array(GRID * GRID); for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
-    return {url, alpha, box: opaqueBox(alpha, GRID, img.naturalWidth / img.naturalHeight || 1)};
+    return {url, alpha, runs: rowRuns(alpha, GRID), box: opaqueBox(alpha, GRID, img.naturalWidth / img.naturalHeight || 1)};
   }
   // 그림을 재어 둔다. 못 받으면 null(아이콘으로 보임) — 화면을 다시 그릴 때 또 받아 본다.
   function picture(note) {
@@ -33,19 +33,33 @@ export function createStages({rt, about}) {
     if (!loading.has(key)) loading.set(key, load(note, key).then(got => { if (loading.has(key)) ready.set(key, got); return got; }, () => null).finally(() => loading.delete(key)));
     return loading.get(key);
   }
+  // 안쪽 옷 줄이기·내리기(fitInside)는 자료가 같으면 한 번만 계산한다.
+  const fitted = new Map();
+  function fitsOf(items) {
+    const key = JSON.stringify(items.map(x => [x.id, x.layer, x.key, x.params]));
+    if (!fitted.has(key)) { if (fitted.size > 200) fitted.clear(); fitted.set(key, fitInside(items)); }
+    return fitted.get(key);
+  }
   function fill(el, list) {
     let nth = 0;
     el.querySelectorAll('.lo-g').forEach(x => x.remove());
-    for (const {row, note} of list) {
+    const items = list.map(({row, note}) => {
       const a = about(note), pic = ready.get(keyOf(note)) || null, shape = shapeOf(a.kind), box = pic ? pic.box : iconBox(shape), side = row.layer === 'acc' && (!pic || accSpot(a.name) === 'side');
-      const at = placeGarment({layer: row.layer, box, length: a.length, name: a.name, place: note.metadata?.wardrobe?.place, dx: row.dx, dy: row.dy, nth: side ? nth++ : 0, icon: !pic});
-      const g = document.createElement('div'); g.className = 'lo-g'; g.dataset.loG = note.id;
+      const params = {layer: row.layer, box, length: a.length, name: a.name, place: note.metadata?.wardrobe?.place, dx: row.dx, dy: row.dy, nth: side ? nth++ : 0, icon: !pic};
+      return {row, note, a, pic, shape, box, id: note.id, layer: row.layer, key: keyOf(note), runs: pic?.runs || boxRuns(box, GRID), box, params};
+    });
+    const fits = fitsOf(items.map(({id, layer, key, runs, box, params}) => ({id, layer, key, runs, box, params})));
+    for (const x of items) {
+      const {pic, shape, box, a} = x, at = placeGarment({...x.params, fit: fits.get(x.id) || null});
+      const g = document.createElement('div'); g.className = 'lo-g'; g.dataset.loG = x.id;
       g.style.cssText = `left:${at.left / STAGE.w * 100}%;top:${at.top / STAGE.h * 100}%;width:${at.width / STAGE.w * 100}%;height:${at.height / STAGE.h * 100}%`;
       if (pic) { const img = document.createElement('img'); img.alt = ''; img.decoding = 'sync'; img.draggable = false; img.src = pic.url; g.append(img); } else g.innerHTML = iconSvg(shape, a.css);
       const mark = document.createElement('i'); mark.style.cssText = `left:${box.x * 100}%;top:${box.y * 100}%;width:${box.w * 100}%;height:${box.h * 100}%`; g.append(mark);
       g.loBox = box; g.loAlpha = pic?.alpha || null;
       el.append(g);
     }
+    // 옷이 입혀진 몸은 그리지 않는다(머리·목은 남김). 옷을 빼면 다시 보인다.
+    el.classList.toggle('lo-no-legs', items.some(x => x.layer === 'bottom')); el.classList.toggle('lo-no-torso', items.some(x => /^top_|^outer$/.test(x.layer)));
     el.dataset.state = 'ready';
   }
   // rows(코디 줄) → 무대 요소. slot = 이 무대가 놓일 자리 이름(같은 자리·같은 모양이면 만든 것을 다시 쓴다). noteOf = 옷 노트 찾기(없거나 잠겼으면 null).
