@@ -17,7 +17,12 @@ const rowById=(page,id)=>page.locator(`#soOrganizationList [data-so-row="${id}"]
 const nameById=(page,id)=>page.locator(`#soOrganizationList [data-so-org="${id}"] .kptu-list-name`).textContent();
 const hidden=page=>page.evaluate(()=>window.__orgOrderPrefs.org_order.hidden);
 async function openScreenMenu(page){await page.locator('#soTeamMore').click();const menu=page.locator('#soTeamMenu');await expect(menu).toBeVisible();return menu}
+// 공용 밀기(row-swipe.js)는 칸을 연 줄을 품은 영역이 스크롤되면 일부러 칸을 닫는다(사람이 목록을 넘기면 닫힘). 보관 칸을 펼치거나 알림이 뜨며 늦게 오는 스크롤(자리 맞춤)이
+// 밀기 직후 도착하면 열린 칸이 사라져 시험이 흔들렸다 — 밀기 전에 줄을 품은 모든 스크롤 영역의 자리가 몇 프레임 변하지 않을 때까지 기다린다(대기 시간 늘리기가 아니라 올바른 때를 기다림).
 async function swipe(row,dx){
+ await row.evaluate(async el=>{const scrollers=()=>{const xs=[document.scrollingElement];for(let p=el.parentElement;p;p=p.parentElement)if(p.scrollHeight>p.clientHeight)xs.push(p);return xs};
+  const pos=()=>scrollers().map(x=>x.scrollTop).join(',');let last=pos(),calm=0;
+  for(let i=0;i<120&&calm<4;i++){await new Promise(r=>requestAnimationFrame(r));const now=pos();if(now===last)calm++;else{calm=0;last=now}}});
  await row.evaluate((el,dx)=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
   const fire=(type,cx)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:9,pointerType:'touch',isPrimary:true,clientX:cx,clientY:y}));
   fire('pointerdown',x);for(let i=1;i<=12;i++)fire('pointermove',x+dx*i/12);fire('pointerup',x+dx);},dx);
