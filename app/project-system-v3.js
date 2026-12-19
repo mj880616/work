@@ -63,7 +63,7 @@ let user=null,membership=null,wid=null,members=[],profiles=[],spaces=[],projects
 // TRASH-삭제휴지통 2단계: 휴지통 상태의 유일한 주인. 서버(app_trash_list)에서만 채우고 브라우저에는 저장하지 않는다.
 // state는 이 한 곳에서만 정한다(ready=목록 받음, missing=함수 없음, failed=그 밖 실패).
 // TRASH-화면2: trash.state는 프로젝트 종류의 상태(프로젝트 [삭제] 판정용, 예전 그대로), trash.merged는 세 종류를 합친 상태(보관 창 탭·단추용), trash.kinds는 종류별 상태.
-let trash={state:TRASH_STATE.UNKNOWN,merged:TRASH_STATE.UNKNOWN,kinds:{},rows:[],tab:'archive',busy:false},trashFlight=null;
+let trash={state:TRASH_STATE.UNKNOWN,merged:TRASH_STATE.UNKNOWN,kinds:{},rows:[],tab:'archive'},trashFlight=null;
 // Save attempts outlive a closed/replaced editor, but never the authenticated tab.
 // An unknown create cannot become a fresh create by changing its title or DOM.
 const saveEditors=new Map(),saveAttempts=new Map();let saveSequence=0,projectRuntimeEpoch=rt.session.epoch();
@@ -978,9 +978,9 @@ function paintTrashList(box){
 let trashSwipe=null;
 function bindTrashSwipe(box){
  if(trashSwipe)return;
- trashSwipe=bindRowSwipe(box,{row:'[data-ps3-trash-row]',enabled:()=>trash.tab==='trash'&&!trash.busy,
+ trashSwipe=bindRowSwipe(box,{row:'[data-ps3-trash-row]',enabled:()=>trash.tab==='trash',
   actions:el=>{const r=trash.rows.find(x=>x.id===el.dataset.ps3TrashRow);if(!r)return null;return{start:PICK,end:[...(r.parent_in_trash?[]:[{key:'restore',label:'되살리기',tone:'info',icon:'undo'}]),{key:'purge',label:'영구 삭제',tone:'danger',icon:'trash'}]}},
-  run:(key,el)=>{const id=el.dataset.ps3TrashRow,r=trash.rows.find(x=>x.id===id);if(!r||trash.busy)return;if(key==='restore'&&!r.parent_in_trash)void restoreFromTrash(id);else if(key==='purge')void purgeFromTrash(id)},
+  run:(key,el)=>{const id=el.dataset.ps3TrashRow,r=trash.rows.find(x=>x.id===id);if(!r)return;if(key==='restore'&&!r.parent_in_trash)void restoreFromTrash(id);else if(key==='purge')void purgeFromTrash(id)},
   select:{attr:'data-ps3-trash-row',label:'선택한 휴지통 항목',acts:()=>[{key:'restore',label:'되살리기'}],
    run:async(key,ids)=>{if(key!=='restore')return;for(const id of ids){const r=trash.rows.find(x=>x.id===id);if(r&&!r.parent_in_trash)await restoreFromTrash(id)}}}});
 }
@@ -1023,16 +1023,21 @@ async function trashRestore(id,kind=TRASH_KIND){
 }
 // 담당조직·사업 보고를 되돌리거나 영구 삭제하면 그 화면도 다시 읽게 알린다(프로젝트는 reloadAfterTrash가 그린다).
 function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='document')window.dispatchEvent(new CustomEvent('kptu:documents-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'));else if(kind==='org_record')window.dispatchEvent(new Event('kptu:org-records-changed'));else if(kind==='project_record'){window.dispatchEvent(new CustomEvent(BIZ_NOW_EVENT,{detail:{records:true}}));if(current)void refreshDetail().catch(()=>{})}}
+// 되살리기·영구 삭제는 누른 차례대로 하나씩 한다. 앞 일이 도는 동안 누른 것도 버리지 않고 기다렸다가 하고, 그사이 사라진 줄(두 번 누름)은 건너뛴다.
+let trashTurn=Promise.resolve();
+function inTrashTurn(id,work){
+ const epoch=projectEpoch,run=trashTurn.then(async()=>{const row=trash.rows.find(x=>x.id===id);if(!row||epoch!==projectEpoch)return;await work(row);tellOtherViews(row.kind);await reloadAfterTrash();paintArchive()});
+ trashTurn=run.catch(()=>{});return run
+}
 async function restoreFromTrash(id){
- const row=trash.rows.find(x=>x.id===id);if(!row||trash.busy)return;trash.busy=true;
- try{const r=await trashRestore(id,row.kind);toast(r.ok?restoredText(row.kind):r.message)}finally{trash.busy=false}
- tellOtherViews(row.kind);await reloadAfterTrash();paintArchive()
+ if(!trash.rows.some(x=>x.id===id))return;
+ return inTrashTurn(id,async row=>{const r=await trashRestore(id,row.kind);toast(r.ok?restoredText(row.kind):r.message)})
 }
 async function purgeFromTrash(id){
- const row=trash.rows.find(x=>x.id===id);if(!row||trash.busy)return;
+ const row=trash.rows.find(x=>x.id===id);if(!row)return;
  const [ask,...rest]=purgeConfirmText(row).split('\n');
- if(!(await askConfirm(document.activeElement,{text:ask,note:rest.join(' '),ok:'영구 삭제',danger:true}))||trash.busy||!trash.rows.includes(row))return;
- trash.busy=true;
+ if(!(await askConfirm(document.activeElement,{text:ask,note:rest.join(' '),ok:'영구 삭제',danger:true})))return;
+ return inTrashTurn(id,async row=>{
  try{
   // 공유 페이지: 사진 파일(비공개 버킷)을 서버 함수가 먼저 지우고 페이지를 영구 삭제한다. 나머지 종류는 DB 함수 하나.
   if(row.kind==='share_page'){const r=await purgeSharePage(id,{rt});if(!r.ok)toast(r.message);else toast(TRASH_TEXT.PURGED)}
@@ -1040,8 +1045,7 @@ async function purgeFromTrash(id){
   else if(row.kind==='document'){const r=await purgeDocuments([id],rt);toast(r.ok?TRASH_TEXT.PURGED:r.message)}
   else{await api('/rest/v1/rpc/app_trash_purge',{method:'POST',body:{p_kind:row.kind,p_id:id},singleFlight:false});toast(TRASH_TEXT.PURGED)}}
  catch(e){toast(trashErrorText(e,'영구 삭제하지 못했어요. 다시 시도해 주세요.'))}
- finally{trash.busy=false}
- tellOtherViews(row.kind);await reloadAfterTrash();paintArchive()
+ })
 }
 function openArchive(){trash.tab=firstArchiveTab({archived:archived().length});paintArchive();openModal('ps3ArchiveModal');void syncTrash()}
 async function restoreArchive(id){await setStatusQuick(id,'active',{done:()=>toast(word('사업영역을 복구했습니다.'))});paintArchive()}
@@ -1090,7 +1094,7 @@ function resetProjectSession(){orderMode=false;closeRecordMenu();disposeBasketEd
   projectEpoch+=1;detailEpoch+=1;saveEditors.clear();saveAttempts.clear();projectRuntimeEpoch=rt.session.epoch();
   user=null;membership=null;wid=null;members=[];profiles=[];spaces=[];projects=[];
   current=null;detail=null;basketTargetId=null;basketPending=false;editingProject=null;editingMilestone=null;editingWs=null;googleCalendarState=null;
-  lastSpacesKey='';summaryRun++;listCounts={};trash={state:TRASH_STATE.UNKNOWN,merged:TRASH_STATE.UNKNOWN,kinds:{},rows:[],tab:'archive',busy:false};trashFlight=null;
+  lastSpacesKey='';summaryRun++;listCounts={};trash={state:TRASH_STATE.UNKNOWN,merged:TRASH_STATE.UNKNOWN,kinds:{},rows:[],tab:'archive'};trashFlight=null;
   document.querySelectorAll('#ps3DetailModal,#ps3CreateModal,#ps3WorkstreamModal,#ps3MilestoneModal,#ps3DeleteModal,#ps3ArchiveModal').forEach(m=>{m.classList.add('hidden');m.setAttribute('aria-hidden','true')});
   const detailEl=$('#ps3DetailModal');if(detailEl&&docked()){document.body.append(detailEl);detailEl.classList.remove('ps3-docked');detailEl.setAttribute('role','dialog');detailEl.setAttribute('aria-modal','true');delete detailEl.dataset.ps3Docked}
   const grid=$('#projectGrid');if(grid){const toolbar=$('#areaWindow .section-head .ps3-project-toolbar');for(const button of [$('#ps3ArchiveBtn'),$('#newProjectBtn')])if(button&&grid.contains(button))toolbar?.append(button);grid.dataset.ps3Ready='0';grid.innerHTML=''}

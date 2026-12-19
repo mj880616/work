@@ -184,7 +184,7 @@ async function readEventsBetween(first, end, rt) {
   if (!events || data?.connected === false || data?.needs_reconnect || data?.authorized === false || (data?.warning && !events.length)) throw new Error('calendar');
   return events;
 }
-export const readWeekEvents = (start, rt = window.KPTURuntime) => readEventsBetween(weekDays(start)[0], shiftWeek(start, 1), rt);
+export const readWeekEvents = (start, rt = window.KPTURuntime, {days = 7} = {}) => readEventsBetween(weekDays(start)[0], endOf(start, days), rt);
 // WEEKLY-주요일정 (2026-10-21 사용자 결정): the weekly report's "5. 주요 일정" is the two weeks (Monday to Sunday, twice) from the
 // Monday after the shown week — the report is written at the end of the week (Friday), gathered on Sunday and reported on
 // Monday, so it is "the reported week and the week after". The shown week, not today, sets it, so a past week stays the same.
@@ -247,22 +247,24 @@ export async function readBasketUpdates(rt = window.KPTURuntime) {
   return {notes, links, docs};
 }
 const PAGE = 100;
-async function pages(path, rt) {
+async function pages(path, rt, size = PAGE) {
   const rows = [];
-  for (let offset = 0;; offset += PAGE) {
-    const page = await rt.api(`${path}&limit=${PAGE}&offset=${offset}`);
+  for (let offset = 0;; offset += size) {
+    const page = await rt.api(`${path}&limit=${size}&offset=${offset}`);
     if (!Array.isArray(page)) throw new Error('read');
     rows.push(...page);
-    if (page.length < PAGE) return rows;
+    if (page.length < size) return rows;
   }
 }
+// 돌아보기(달) 읽기: 주 읽기와 같은 읽기를 start부터 days일(기본 7일)로 넓힌다. 큰 쪽(size)으로 읽어 요청 수를 줄인다(주는 그대로 100).
+const endOf = (start, days) => seoulDateKey(addSeoulDays(checkDay(start), days));
 const inList = ids => `in.(${ids.map(encode).join(',')})`;
 const chunks = list => Array.from({length:Math.ceil(list.length / PAGE)}, (_, i) => list.slice(i * PAGE, (i + 1) * PAGE));
 // Organization records of the week (Korea time), only for this workspace's organizations, each with its organization's name.
 // ORG-담당13기준: the list also carries `mine`, the ids of my organizations (my-organizations.js: my assignment rows crossed
 // with active organizations; none or a failed assignment read → every active one). 조직 소식 keeps the others under "그 외".
-export async function readOrgUpdates(start, rt = window.KPTURuntime) {
-  const from = dayStartIso(weekDays(start)[0]), to = dayStartIso(shiftWeek(start, 1)), user = rt.context.read()?.user?.id;
+export async function readOrgUpdates(start, rt = window.KPTURuntime, {days = 7, size = PAGE} = {}) {
+  const from = dayStartIso(weekDays(start)[0]), to = dayStartIso(endOf(start, days)), user = rt.context.read()?.user?.id;
   const [orgs, assignees] = await Promise.all([
     pages(`/rest/v1/app_suborganizations?workspace_id=eq.${encode(workspace(rt))}&select=id,name,active&order=id.asc`, rt),
     user ? pages(`/rest/v1/app_suborganization_assignees?user_id=eq.${encode(user)}&select=organization_id&order=organization_id.asc`, rt).catch(() => []) : [],
@@ -270,16 +272,16 @@ export async function readOrgUpdates(start, rt = window.KPTURuntime) {
   const names = new Map(orgs.map(org => [org.id, org.name || '']));
   const rows = [];
   for (const ids of chunks([...names.keys()]))
-    rows.push(...await pages(`/rest/v1/app_suborganization_updates?organization_id=${inList(ids)}&occurred_at=gte.${encode(from)}&occurred_at=lt.${encode(to)}&select=id,organization_id,occurred_at,raw_text,detail_text&order=occurred_at.asc,id.asc`, rt));
+    rows.push(...await pages(`/rest/v1/app_suborganization_updates?organization_id=${inList(ids)}&occurred_at=gte.${encode(from)}&occurred_at=lt.${encode(to)}&select=id,organization_id,occurred_at,raw_text,detail_text&order=occurred_at.asc,id.asc`, rt, size));
   // `orgs` (id·name of this workspace's organizations): [주간 정리] 4. 산하 조직 현황 finds an organization section's id by its name
   // (JOURNAL-조직현황AI요약: the summary is kept per organization id).
   return Object.assign(rows.filter(row => names.has(row.organization_id)).map(row => ({...row, organization:{name:names.get(row.organization_id)}})),
     {mine:myOrganizationIds(orgs, assignees), orgs:[...names].map(([id, name]) => ({id, name}))});
 }
 // Project progress records of the week by their day (effective_on), only for this workspace's projects, with the project's name.
-export async function readProjectUpdates(start, rt = window.KPTURuntime) {
-  const days = weekDays(start);
-  const rows = await pages(`/rest/v1/app_project_progress_updates?effective_on=gte.${days[0]}&effective_on=lte.${days[6]}&select=id,project_id,summary,effective_on,created_at&order=effective_on.asc,created_at.asc,id.asc`, rt);
+export async function readProjectUpdates(start, rt = window.KPTURuntime, {days:span = 7, size = PAGE} = {}) {
+  const first = checkDay(start), last = seoulDateKey(addSeoulDays(first, span - 1));
+  const rows = await pages(`/rest/v1/app_project_progress_updates?effective_on=gte.${first}&effective_on=lte.${last}&select=id,project_id,summary,effective_on,created_at&order=effective_on.asc,created_at.asc,id.asc`, rt, size);
   const names = new Map();
   for (const ids of chunks([...new Set(rows.map(row => row.project_id).filter(Boolean))]))
     for (const project of await pages(`/rest/v1/app_spaces?workspace_id=eq.${encode(workspace(rt))}&id=${inList(ids)}&select=id,name&order=id.asc`, rt)) names.set(project.id, project.name || '');
@@ -294,13 +296,13 @@ export async function readProjectUpdates(start, rt = window.KPTURuntime) {
 const MEETING_FIELDS = 'id,title,series_name,round_no,meeting_at,transcript_text,decisions,activity_kind,project_id';
 const AREA_FIELDS = 'business_area_id,next_plan';
 const MEETING_LINKS = 'links:app_record_links!app_record_links_source_meeting_id_fkey(summary,status,project_id,organization_id)';
-export async function readWeekMeetings(start, rt = window.KPTURuntime) {
-  const from = dayStartIso(weekDays(start)[0]), to = dayStartIso(shiftWeek(start, 1));
+export async function readWeekMeetings(start, rt = window.KPTURuntime, {days = 7, size = PAGE} = {}) {
+  const from = dayStartIso(weekDays(start)[0]), to = dayStartIso(endOf(start, days));
   const path = fields => `/rest/v1/app_meetings?workspace_id=eq.${encode(workspace(rt))}&meeting_at=gte.${encode(from)}&meeting_at=lt.${encode(to)}&select=${fields}&order=meeting_at.asc,id.asc`;
   // MTG-프로젝트합치기 2단계: 사업영역 꼬리표·다음 할 일(주간보고 ② 재료). 칸이 아직 없는 서버(400)는 그 둘 없이 지금처럼 읽는다.
   const read = async base => {
-    try { return {rows:await pages(path(`${base},${MEETING_LINKS}`), rt), linked:true}; }
-    catch (error) { if (Number(error?.status) !== 400) throw error; return {rows:await pages(path(base), rt), linked:false}; }
+    try { return {rows:await pages(path(`${base},${MEETING_LINKS}`), rt, size), linked:true}; }
+    catch (error) { if (Number(error?.status) !== 400) throw error; return {rows:await pages(path(base), rt, size), linked:false}; }
   };
   let got;
   try { got = await read(`${MEETING_FIELDS},${AREA_FIELDS}`); }
