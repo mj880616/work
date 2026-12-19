@@ -56,7 +56,7 @@ export async function mrdMenu(page,action){
   const item=page.locator(`#mrdMoreMenu [data-mrd-more="${action}"]`);
   await expect(async()=>{
     if(!(await item.isVisible()))await page.locator('#mrdMore').click({timeout:3000});
-    await expect(item).toBeVisible({timeout:3000});
+    // 누르기까지 한 묶음(CC130): 항목이 보인 뒤 누르기 직전에 화면이 다시 그려져 닫혀도, 닫힌 메뉴를 기다리지 않고 ⋯부터 다시 연다.
+    await item.click({timeout:3000});
   }).toPass({timeout:25000});
-  await item.click();
 }
