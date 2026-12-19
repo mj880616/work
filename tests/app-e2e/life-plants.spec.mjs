@@ -264,3 +264,29 @@ test('식물 폴더가 둘이면 노트가 많은 쪽을 생활 식물로 삼고
   await expect(page.locator('.kptu-notice-text').first()).toContainText('식물 폴더 2개 중 가상 식물를 생활에서 관리해요');
   expect(s.views).toEqual([{ p_id: U(1), p_view: { life: 'plants' } }]);
 });
+
+test('대표 사진 선택: 큰 사진을 누르면 기록 사진 중에서 고르고, 기록 ⋯에서 바로 대표로, 되돌리기·실패하면 앞 사진', async ({ page }) => {
+  const { row: noteRow, s, errors } = await open(page, 412, 860), ids = () => noteRow(U(201)).attachments.map(a => a.drive_file_id), sheet = page.locator('#lifeCoverSheet');
+  await openPlant(page, 201); expect(ids()).toEqual(['f1', 'f2']);
+  await detail(page).locator('[data-lw-photo-set]').click();
+  await expect(sheet.locator('[data-lc-pick]')).toHaveCount(2); await expect(sheet.locator('[data-lc-pick="f1"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await over(page)).toBeLessThanOrEqual(0);
+  await detail(page).locator('.lp-photo').first().evaluate(el => { el.dataset.same = '1'; });
+  await sheet.locator('[data-lc-pick="f2"]').click(); await expect(sheet).toHaveCount(0);
+  await expect(detail(page).locator('[data-lw-hero]')).toHaveAttribute('data-look', 'f2'); await expect.poll(ids).toEqual(['f2', 'f1']);
+  await expect(detail(page).locator('.lp-photo[data-same="1"]')).toHaveCount(1); // 기록 사진은 다시 그리지 않는다(자리 흔들림 없음)
+  await page.getByRole('button', { name: '되돌리기' }).last().click();
+  await expect(detail(page).locator('[data-lw-hero]')).toHaveAttribute('data-look', 'f1'); await expect.poll(ids).toEqual(['f1', 'f2']);
+  await detail(page).locator('[data-lp-day="2026-10-03"] [data-lp-more]').click(); await expect(page.getByText('수정', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('대표 사진으로', { exact: true }).filter({ visible: true })).toHaveCount(0); await page.keyboard.press('Escape');
+  await detail(page).locator('[data-lp-day="2026-09-20"] [data-lp-more]').click(); await page.getByText('대표 사진으로', { exact: true }).filter({ visible: true }).first().click();
+  await expect(detail(page).locator('[data-lw-hero]')).toHaveAttribute('data-look', 'f2'); await expect.poll(ids).toEqual(['f2', 'f1']);
+  expect(s.uploads?.length || 0).toBe(0); expect(errors).toEqual([]);
+});
+
+test('대표 사진 선택이 저장되지 않으면 앞 대표 사진으로 돌아간다', async ({ page }) => {
+  const { row: noteRow } = await open(page, 412, 860); await openPlant(page, 201);
+  await page.route(url => url.pathname.endsWith('/rest/v1/app_notes'), (r, q) => q.method() === 'PATCH' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"x"}' }) : r.fallback());
+  await detail(page).locator('[data-lw-photo-set]').click(); await page.locator('#lifeCoverSheet [data-lc-pick="f2"]').click();
+  await expect(detail(page).locator('[data-lw-hero]')).toHaveAttribute('data-look', 'f1'); expect(noteRow(U(201)).attachments.map(a => a.drive_file_id)).toEqual(['f1', 'f2']);
+});

@@ -241,7 +241,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
     const box = detail.querySelector('[data-lp-log]'), note = noteOf(id); if (!box || !note || S.open !== id) return;
     const rows = S.logs.get(id);
     if (!rows) { box.innerHTML = waitHtml({rows: 1, h: 48}); return; }
-    const groups = groupByDay(rows), key = JSON.stringify([id, rows.map(r => [r.id, r.version]), notePhotoFiles(note).map(f => f.drive_file_id)]);
+    const groups = groupByDay(rows), key = JSON.stringify([id, rows.map(r => [r.id, r.version]), notePhotoFiles(note).map(f => f.drive_file_id).sort()]);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = groups.length ? groups.map(g => `<section class="lp-day" data-lp-day="${esc(g.day)}">${g.rows.map((r, i) => itemHtml(r, g.day, i === 0)).join('')}</section>`).join('') : emptyHtml('아직 기록이 없어요');
@@ -367,6 +367,33 @@ export function mountPlants(el, rt = window.KPTURuntime) {
     });
   }
 
+  // 대표 사진 = 노트 첨부의 맨 앞 사진. 이미 있는 사진(기록 사진 포함) 중 하나를 맨 앞으로 옮긴다 — 올리지도 빼지도 않는다.
+  function setCover(id, fileId) {
+    const note = noteOf(id), before = note && firstPhoto(note)?.drive_file_id; if (!before || before === fileId) return;
+    const front = key => n => ({...n, attachments: [...(n.attachments || [])].sort((a, b) => (b?.drive_file_id === key) - (a?.drive_file_id === key))});
+    const move = (key, back) => quickAct({key: `plant:${id}:cover`, apply: () => patchNote(id, front(key)), revert: () => patchNote(id, front(back)), send: () => inLine(id, async () => { const row = await moveFirst(id, key, rt); merge(id, row); return row; })});
+    const act = move(fileId, before);
+    notify('대표 사진을 바꿨어요.', {label: '대표 사진 바꾸기', undo: async () => { if (!(await act)?.ok) return false; return !!(await move(before, fileId))?.ok; }});
+  }
+  // 사진이 두 장 이상이면 [대표 사진] 판에서 고르거나 새 사진을 넣고, 한 장 이하면 바로 파일을 고른다. only = 그 기록의 사진만.
+  function askCover(id, trigger = null, only = null) {
+    const note = noteOf(id), files = new Map(notePhotoFiles(note).map(f => [f.drive_file_id, f])); if (!note) return;
+    if (files.size < 2) { askPhoto(id); return; }
+    const inLog = groupByDay(S.logs.get(id) || []).flatMap(g => g.rows).flatMap(r => r.photo_files || []);
+    const order = (only || [...new Set([...inLog, ...files.keys()])]).filter(fid => files.has(fid)), now = firstPhoto(note)?.drive_file_id;
+    const html = `<div class="bottom-sheet-head lw-form-head"><b>대표 사진</b><button type="button" class="icon-btn" data-lc-close aria-label="닫기">✕</button><button type="button" class="row-act" data-lc-new>＋ 새 사진</button></div><div class="lp-picks" role="group" aria-label="대표 사진 선택" data-lc-picks></div>`;
+    const sheet = openBottomSheet({id: 'lifeCoverSheet', className: 'lw-sheet', label: '대표 사진', html, trigger, host: document.querySelector('#appView') || document.body, onClick: b => {
+      if (b.matches('[data-lc-close]')) void sheet.close();
+      else if (b.matches('[data-lc-new]')) { void sheet.close({focus: false}); askPhoto(id); }
+      else if (b.dataset.lcPick) { void sheet.close(); setCover(id, b.dataset.lcPick); }
+    }});
+    sheet.panel.querySelector('[data-lc-picks]').replaceChildren(...order.map(fid => {
+      const file = files.get(fid), b = document.createElement('button'); b.type = 'button'; b.className = 'lp-pick'; b.dataset.lcPick = fid;
+      b.setAttribute('aria-pressed', String(fid === now)); b.setAttribute('aria-label', file.file_name || '사진');
+      b.append(photoElement(note, file, 'small', {label: file.file_name || '사진', rt, link: false, lazy: true})); return b;
+    }));
+  }
+
   // ---------- 지우기 ----------
   async function remove(ids) {
     const gone = ids.filter(noteOf); if (!gone.length) return;
@@ -383,12 +410,13 @@ export function mountPlants(el, rt = window.KPTURuntime) {
   function plantMenu(trigger, id, at = null) {
     const note = noteOf(id); if (!note || hidden(note)) return;
     openRowMenu(trigger, {key: `plant:${id}`, label: noteLineTitle(note), at, row: cardEl(id), items: [{id: 'photo', label: firstPhoto(note) ? '사진 바꾸기' : '사진 넣기', icon: 'upload'}, {id: 'delete', label: '삭제', last: true}],
-      run: act => { if (act === 'photo') askPhoto(id); else void remove([id]); }});
+      run: act => { if (act === 'photo') askCover(id, trigger); else void remove([id]); }});
   }
   function recMenu(trigger, rowId, at = null) {
     const id = S.open, row = (S.logs.get(id) || []).find(r => r.id === rowId); if (!row) return;
-    openRowMenu(trigger, {key: `plantrec:${rowId}`, label: '기록 메뉴', at, row: trigger.closest?.('[data-lp-item]') || null, items: [{id: 'edit', label: '수정'}, {id: 'delete', label: '삭제', sep: true, last: true}],
-      run: act => { if (act === 'edit') openRecord(row, trigger); else void trashRec(id, row); }});
+    const on = new Set(notePhotoFiles(noteOf(id)).map(f => f.drive_file_id)), shots = (row.photo_files || []).filter(fid => on.has(fid));
+    openRowMenu(trigger, {key: `plantrec:${rowId}`, label: '기록 메뉴', at, row: trigger.closest?.('[data-lp-item]') || null, items: [{id: 'edit', label: '수정'}, ...(shots.length ? [{id: 'cover', label: shots.length > 1 ? '대표 사진 선택' : '대표 사진으로'}] : []), {id: 'delete', label: '삭제', sep: true, last: true}],
+      run: act => { if (act === 'edit') openRecord(row, trigger); else if (act === 'cover') { if (shots.length > 1) askCover(id, trigger, shots); else setCover(id, shots[0]); } else void trashRec(id, row); }});
   }
   async function trashRec(id, row) {
     try {
@@ -567,7 +595,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
   detail.addEventListener('click', e => {
     const b = e.target.closest?.('button'), id = S.open; if (!b || !id) return;
     if (b.matches('[data-lw-back]')) shut();
-    else if (b.matches('[data-lw-photo-set]')) askPhoto(id);
+    else if (b.matches('[data-lw-photo-set]')) askCover(id, b);
     else if (b.matches('[data-lp-water-open]')) water(id);
     else if (b.matches('[data-lp-rec-new]')) openRecord(null, b);
     else if (b.dataset.lwMore) plantMenu(b, id);
