@@ -66,8 +66,8 @@
    ```
    age-keygen -o $HOME\Documents\web2-db-backup-key.txt
    ```
-3. 화면에 `Public key: age1…`이 한 줄 나온다. 이것이 **공개 열쇠**다. CC에게 채팅으로 보내도 된다(5단계 변수 `DB_BACKUP_AGE_RECIPIENT`).
-4. `문서` 폴더의 `web2-db-backup-key.txt`를 메모장으로 연다. `AGE-SECRET-KEY-1`로 시작하는 줄이 **비밀 열쇠**다.
+3. 화면에 `Public key: age1…`이 한 줄 나온다(새 방식이면 `age1pq1…`로 시작하고 약 2천 자로 길다. 둘 다 된다). 이것이 **공개 열쇠**다. CC에게 채팅으로 보내도 된다(5단계 변수 `DB_BACKUP_AGE_RECIPIENT`).
+4. `문서` 폴더의 `web2-db-backup-key.txt`를 메모장으로 연다. `AGE-SECRET-KEY-1` 또는 `AGE-SECRET-KEY-PQ-1`로 시작하는 줄이 **비밀 열쇠**다.
    - 비밀번호 관리 앱(또는 종이)에 그 줄을 보관한다. **이 열쇠를 잃으면 백업을 풀 수 없다.**
    - 같은 줄을 5단계 `DB_BACKUP_AGE_IDENTITY`에 붙여 넣는다(월 시험용 한 벌).
    - 다 넣은 뒤 PC의 `web2-db-backup-key.txt`는 지워도 된다(보관본이 있을 때만).

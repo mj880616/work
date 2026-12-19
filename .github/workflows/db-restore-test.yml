@@ -82,7 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq > /dev/null
-          sudo apt-get install -y -qq postgresql-common age > /dev/null
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          bash scripts/ops/install-age.sh
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
           sudo apt-get install -y -qq postgresql-client-17 > /dev/null
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
