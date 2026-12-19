@@ -233,6 +233,10 @@ export async function downloadLatest({ fetcher = fetch, token, repo, out }) {
 }
 
 // 토큰 임시 접속(JIT)이 켜져 있는지, 공용 pooler 주소가 무엇인지 관리 API로 본다.
+// 읽기만 하는 역할(모든 schema 읽기, 쓰기 없음)로 접속한다. 사용자 계정 → 이 역할 연결은 docs/ops-db-backup-setup.md 1단계.
+export const BACKUP_DB_ROLE = 'supabase_read_only_user';
+export const poolerUser = ref => `${BACKUP_DB_ROLE}.${ref}`;
+
 export async function resolvePooler({ fetcher = fetch, token, ref, override }) {
   const headers = { authorization: `Bearer ${token}`, accept: 'application/json' };
   const call = async path => {
@@ -304,15 +308,15 @@ async function main(argv) {
       const { jitState, host } = await resolvePooler({ token: env.SUPABASE_ACCESS_TOKEN, ref, override: env.DB_BACKUP_POOLER_HOST });
       if (jitState === 'disabled') {
         output('ready', 'false');
-        summary(['## DB 백업: 설정 안 됨', '', 'Supabase "임시 접속(temporary access)"이 꺼져 있어 아무것도 하지 않고 끝냈습니다. `docs/ops-db-backup-setup.md` 1단계를 보세요.']);
-        console.log('설정 안 됨: 임시 접속 꺼짐.');
-        return 0;
+        summary(['## DB 백업: 설정 안 됨', '', 'Supabase "임시 접속(temporary access)"이 꺼져 있어 백업하지 않았습니다. `docs/ops-db-backup-setup.md` 1단계를 보세요.']);
+        console.log('::error::DB 백업을 하지 않았습니다: 임시 접속 꺼짐(docs/ops-db-backup-setup.md 1단계).');
+        return 1; // 설정 없음과 같이 실패로 알린다(초록불로 넘기지 않음)
       }
       mask(host);
-      mask(`postgres.${ref}`);
+      mask(poolerUser(ref));
       setEnv('PGHOST', host);
       setEnv('PGPORT', '5432');
-      setEnv('PGUSER', `postgres.${ref}`);
+      setEnv('PGUSER', poolerUser(ref));
       setEnv('PGDATABASE', 'postgres');
       setEnv('PGSSLMODE', 'require');
       setEnv('PGOPTIONS', '-c jit=true');
