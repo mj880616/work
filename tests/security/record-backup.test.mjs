@@ -370,3 +370,13 @@ test('DRVFIX: 백업은 작업공간마다 한 번에 하나 — 동시에 두 �
   assert.equal(busy.status, 409);
   assert.ok(!w.calls.slice(reads).some(c => c.url.includes('/rest/v1/app_notes') || c.url.includes('googleapis')));
 });
+
+test('표 읽기와 파일 올리기는 4개씩 함께 하고, 결과 차례를 지키며, 실패하면 남은 것을 시작하지 않는다', async () => {
+  const { pool } = await import('../../supabase/functions/record-backup/handler.ts');
+  let now = 0, peak = 0;
+  const out = await pool(Array.from({ length: 20 }, (_, i) => i), async i => { now++; peak = Math.max(peak, now); await new Promise(r => setTimeout(r, 2)); now--; return i * 2; });
+  assert.equal(peak, 4); assert.deepEqual(out, Array.from({ length: 20 }, (_, i) => i * 2));
+  let started = 0;
+  await assert.rejects(pool(Array.from({ length: 20 }, (_, i) => i), async i => { started++; await new Promise(r => setTimeout(r, 1)); if (i === 1) throw new Error('x'); }));
+  await new Promise(r => setTimeout(r, 20)); assert.ok(started < 12, String(started));
+});

@@ -283,7 +283,7 @@ export function checkConfig(mode, env = process.env) {
     '',
     missing.length ? `없는 설정 이름: ${missing.map(name => `\`${name}\``).join(', ')}` : `모양이 틀린 설정 이름: ${invalid.map(name => `\`${name}\``).join(', ')}`,
     '',
-    '아무것도 하지 않고 끝냈습니다. 등록 위치는 `docs/ops-db-backup-setup.md`를 보세요.',
+    '백업을 하지 않았습니다. 등록 위치는 `docs/ops-db-backup-setup.md`를 보세요.',
   ];
   return { ready, missing, invalid, lines };
 }
@@ -295,8 +295,8 @@ async function main(argv) {
     if (command === 'check-config') {
       const result = checkConfig(args[0], env);
       output('ready', String(result.ready));
-      if (!result.ready) { summary(result.lines); console.log('설정 안 됨: 아무것도 하지 않고 끝냅니다.'); }
-      return 0;
+      if (!result.ready) { summary(result.lines); console.log('::error::DB 백업이 꺼져 있습니다: 설정 안 됨. 백업도 되살리기 시험도 하지 않았습니다(docs/ops-db-backup-setup.md).'); }
+      return result.ready ? 0 : 1; // 설정이 없는 것을 초록불로 넘기지 않는다(2026-12-19: 40번 넘게 건너뛴 것을 아무도 몰랐다)
     }
     if (command === 'resolve-host') {
       const ref = env.SUPABASE_PROJECT_REF.trim();

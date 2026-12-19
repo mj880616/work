@@ -57,6 +57,18 @@ test('백업 표마다 줄 세우는 칸이 표 정의에 있다', () => {
   assert.match(q, /order=journal_day\.asc/);
 });
 
+// 새 기록 표가 백업에서 조용히 빠지지 않게: 2026-12-19부터 만드는 작업공간 표는 백업 목록이나 NOT_BACKED(까닭)에 있어야 한다.
+test('새로 만든 작업공간 표는 백업에 담거나 담지 않는 까닭을 적는다', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url), listed = new Set(M.CATEGORIES.flatMap(c => c.tables.map(t => t.name))), seen = [];
+  for (const f of readdirSync(dir).filter(x => x.endsWith('.sql') && x >= '20261219').sort())
+    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/create table (?:if not exists )?public\.(app_[a-z0-9_]+)\s*\(([\s\S]*?)\n\);/gi)) {
+      if (!/^\s*workspace_id\s/m.test(m[2])) continue;
+      seen.push(m[1]); assert.ok(listed.has(m[1]) || M.NOT_BACKED[m[1]], `${f}: ${m[1]}이 백업 목록에도 NOT_BACKED에도 없음`);
+    }
+  assert.ok(seen.includes('app_photo_thumbs'));
+  for (const name of ['app_note_timeline', 'app_repeat_entries', 'app_diary_stars', 'app_reading_items', 'app_bargaining_cases', 'app_business_now']) assert.ok(listed.has(name), name);
+});
+
 // 2026-12-12 사용자 결정: Claude용 원장 Drive 사본을 없앴으므로 원장 표는 전부 이 백업('ledger' 묶음)에 들어 있어야 한다.
 // 저장소 migration이 만든 app_ledger_* 표 가운데 지운 표를 빼고 하나라도 빠지면 실패한다(새 원장 표를 만들면 여기에도 더한다).
 test('원장 표는 전부 백업 ledger 묶음에 있다', () => {
