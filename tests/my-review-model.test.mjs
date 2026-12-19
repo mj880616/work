@@ -157,47 +157,51 @@ const monthMat = () => ({
     {id:'s1', calendarId:'c1', title:'외부 협의', start:'2026-12-09T05:00:00Z', end:'2026-12-09T07:00:00Z'},
   ],
   meetings:[],
-  orgs:[{id:'o1', org:'가상지부', at:'2026-11-30T05:00:00Z', text:'상반기 계획 공유'}, {id:'o2', org:'가상지부', at:'2026-12-22T05:00:00Z', text:'계획 확정'}],
+  orgs:[{id:'o1', org:'가상지부', at:'2026-12-01T05:00:00Z', text:'상반기 계획 공유'}, {id:'o2', org:'가상지부', at:'2026-12-22T05:00:00Z', text:'계획 확정'}],
   projects:[{id:'p1', project:'A사업', day:'2026-12-02', text:'착수'}, {id:'p2', project:'A사업', day:'2026-12-10', text:'중간 점검'}, {id:'p3', project:'A사업', day:'2026-12-23', text:'마무리'}, {id:'p4', project:'B사업', day:'2026-12-10', text:'하루에 두 번'}, {id:'p5', project:'B사업', day:'2026-12-10', text:'같은 날'}, {id:'p6', project:'A 사업 비슷', day:'2026-12-12', text:'비슷한 이름'}],
   work:[], diary:[{day:'2026-12-05', text:'쉬는 날'}], photos:{'2026-12-05':8}, forget:1,
 });
 
-test('달: 토요일이 그 달에 드는 주들의 묶음(주 이름·폴더와 같은 규칙) · 해 걸침 · 이동 · 홈 한 줄은 달 첫 사흘', () => {
+test('달: 달력 그대로 1일~말일 · 주 묶음은 달 경계에서 자른 날짜 · 해·2월·1일이 일/토요일인 달 · 이동 · 홈 한 줄은 달 첫 사흘', () => {
   const m = M.reviewMonth('2026-12-19');
-  assert.deepEqual([m.kind, m.from, m.to, m.name, m.title, m.yearFolder, m.monthFolder], ['month', '2026-11-29', '2026-12-26', '12월 한 달', '12월 한 달 (11/29–12/26)', '2026년', '12월']);
-  assert.deepEqual(m.weeks.map(w => w.title), ['12월 1주 (11/29–12/5)', '12월 2주 (12/6–12/12)', '12월 3주 (12/13–12/19)', '12월 4주 (12/20–12/26)']);
-  assert.equal(M.reviewMonth('2026-11-29').from, '2026-11-29', '달 첫 주의 일요일(앞달 날짜)도 이 달');
-  assert.equal(M.reviewMonth('2026-12-26').to, '2026-12-26');
-  const jan = M.reviewMonth('2026-12-31');
-  assert.deepEqual([jan.title, jan.weeks.length, jan.yearFolder], ['1월 한 달 (12/27–1/30)', 5, '2027년'], '해를 걸친 주는 1월, 5주 달');
-  assert.equal(M.reviewMonth('2026-04-10').weeks.length, 4);
-  assert.equal(M.reviewMonth('2026-05-02').weeks.length, 5);
-  // 모든 날은 정확히 한 달에 든다(겹침·빈틈 없음)
-  for (let d = '2026-01-01', n = 0; n < 365; n++, d = new Date(Date.parse(`${d}T00:00:00+09:00`) + 86400000).toLocaleDateString('sv-SE', {timeZone:'Asia/Seoul'})) {
-    const mm = M.reviewMonth(d); assert.ok(d >= mm.from && d <= mm.to, `${d}는 자기 달(${mm.title}) 안`);
+  assert.deepEqual([m.kind, m.from, m.to, m.name, m.title, m.yearFolder, m.monthFolder, m.days], ['month', '2026-12-01', '2026-12-31', '12월 한 달', '12월 한 달', '2026년', '12월', 31]);
+  assert.deepEqual(m.weeks.map(w => w.range), ['12/1–12/5', '12/6–12/12', '12/13–12/19', '12/20–12/26', '12/27–12/31'], '첫·끝 주는 달 경계에서 자름(12/27~31 포함, 11/29~30 제외)');
+  assert.deepEqual(m.weeks.map(w => w.week), ['2026-11-29', '2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27'], '칩은 그 날짜가 든 실제 주 노트(일요일 시작)로 간다');
+  assert.equal(M.reviewMonth('2026-12-01').from, '2026-12-01'); assert.equal(M.reviewMonth('2026-12-31').to, '2026-12-31');
+  assert.equal(M.reviewMonth('2026-12-31').title, '12월 한 달'); assert.equal(M.reviewMonth('2027-01-01').title, '1월 한 달');
+  assert.equal(M.reviewMonth('2027-01-01').from, '2027-01-01', '12/31과 1/1은 다른 달');
+  assert.equal(M.reviewMonth('2027-01-01').yearFolder, '2027년');
+  // 2월(28일·29일), 1일이 일요일(2026-02-01)·토요일(2026-08-01)인 달
+  const feb = M.reviewMonth('2026-02-10'); assert.deepEqual([feb.to, feb.days, feb.weeks.length, feb.weeks[0].range, feb.weeks.at(-1).range], ['2026-02-28', 28, 4, '2/1–2/7', '2/22–2/28'], '1일이 일요일이면 첫 주가 온전');
+  assert.equal(M.reviewMonth('2028-02-10').days, 29);
+  const aug = M.reviewMonth('2026-08-15'); assert.deepEqual([aug.weeks[0].range, aug.weeks[0].week, aug.weeks.at(-1).range], ['8/1', '2026-07-26', '8/30–8/31'], '1일이 토요일이면 첫 주는 하루(날짜 하나)');
+  const mar = M.reviewMonth('2027-05-31'); assert.equal(mar.weeks.at(-1).range, '5/30–5/31');
+  // 모든 날은 정확히 한 달 · 주 묶음이 달을 빈틈·겹침 없이 덮는다
+  for (let d = '2026-01-01', n = 0; n < 400; n++, d = new Date(Date.parse(`${d}T00:00:00+09:00`) + 86400000).toLocaleDateString('sv-SE', {timeZone:'Asia/Seoul'})) {
+    const mm = M.reviewMonth(d); assert.ok(d >= mm.from && d <= mm.to && d.slice(0, 7) === mm.from.slice(0, 7), `${d}는 자기 달 안`);
+    if (d.slice(8) === '01') { assert.equal(mm.weeks[0].from, d); assert.ok(mm.weeks.every((w, i) => i === 0 || mm.weeks[i - 1].to < w.from)); assert.equal(mm.weeks.at(-1).to, mm.to); }
   }
-  assert.equal(M.shiftReviewMonth(m.from, 1).title, '1월 한 달 (12/27–1/30)');
-  assert.equal(M.shiftReviewMonth(m.from, -1).title, '11월 한 달 (11/1–11/28)');
+  assert.equal(M.shiftReviewMonth(m.from, 1).title, '1월 한 달'); assert.equal(M.shiftReviewMonth(m.from, 1).from, '2027-01-01');
+  assert.equal(M.shiftReviewMonth(m.from, -1).range, '11/1–11/30');
   assert.equal(M.shiftReviewMonth(M.shiftReviewMonth(m.from, 1).from, -1).from, m.from, '갔다 오면 제자리');
-  assert.equal(M.lastMonthOf('2026-12-02').title, '11월 한 달 (11/1–11/28)');
-  assert.equal(M.lastMonthOf('2027-01-02').title, '12월 한 달 (11/29–12/26)');
+  assert.equal(M.lastMonthOf('2026-12-02').range, '11/1–11/30'); assert.equal(M.lastMonthOf('2027-01-02').range, '12/1–12/31');
   assert.deepEqual(['2026-12-01', '2026-12-03', '2026-12-04', '2027-01-31'].map(M.homeMonthLineDay), [true, true, false, false], '달 첫 사흘만');
   for (const d of ['2026-12-01', '2026-12-02', '2026-12-03', '2027-01-01', '2027-05-01']) assert.ok(M.periodOver(M.lastMonthOf(d), d), `${d}: 지난달은 이미 끝남`);
+  assert.equal(M.periodOver(M.reviewMonth('2026-12-10'), '2026-12-31'), false, '말일까지는 지금까지'); assert.equal(M.periodOver(M.reviewMonth('2026-12-10'), '2027-01-01'), true, '다음 달 1일부터 굳힘');
   assert.equal(M.weekForMonth(m, '2026-12-19').from, '2026-12-13', '오늘이 든 주');
-  assert.equal(M.weekForMonth(m, '2027-03-01').from, '2026-12-20', '지난 달이면 마지막 주');
-  assert.equal(M.weekForMonth(m, '2026-11-01').from, '2026-11-29', '앞날이면 첫 주');
-  assert.equal(M.reviewPeriod('week', '2026-12-19').kind, 'week');
-  assert.equal(M.shiftReviewPeriod('month', m.from, 1).kind, 'month');
+  assert.equal(M.weekForMonth(m, '2027-03-01').from, '2026-12-27', '지난 달이면 마지막 날이 든 주');
+  assert.equal(M.weekForMonth(m, '2026-11-01').from, '2026-11-29', '앞날이면 첫 날이 든 주');
+  assert.equal(M.reviewPeriod('week', '2026-12-19').kind, 'week'); assert.equal(M.shiftReviewPeriod('month', m.from, 1).kind, 'month');
 });
 
 test('줄기: 같은 사업·조직·회의 이름이 서로 다른 두 날 이상 → \'처음 → … → 마지막\' 한 줄, 하루에 여러 번·비슷한 이름은 묶지 않음, 주 5·달 8줄기까지', () => {
-  const tl = M.buildTimeline(monthMat(), '2026-11-29', {days:28});
+  const tl = M.buildTimeline(monthMat(), '2026-12-01', {days:31});
   const by = Object.fromEntries(tl.flows.map(f => [f.name, f]));
   assert.deepEqual(tl.flows.map(f => f.name), ['A사업', '주간 회의', '가상지부'], '많이 나온 것 먼저(같은 수는 먼저 나온 날 순)');
   assert.equal(by['A사업'].n, 3);
   assert.equal(by['A사업'].text, '12/2 착수 → … → 12/23 마무리', '셋 이상이면 가운데는 …');
   assert.equal(by['주간 회의'].text, '12/7 → … → 12/21', '이름이 같은 일정은 날짜만');
-  assert.equal(by['가상지부'].text, '11/30 상반기 계획 공유 → 12/22 계획 확정', '둘이면 …없이');
+  assert.equal(by['가상지부'].text, '12/1 상반기 계획 공유 → 12/22 계획 확정', '둘이면 …없이');
   assert.ok(!by['B사업'], '같은 날 두 번은 한 줄기가 아님');
   assert.ok(!by['외부 협의'] && !by['A 사업 비슷'], '한 번 나온 것·비슷한 이름은 묶지 않음');
   // 주: 5줄기 상한 · 달: 8줄기 상한
@@ -208,28 +212,34 @@ test('줄기: 같은 사업·조직·회의 이름이 서로 다른 두 날 이�
   assert.deepEqual([M.FLOW_MAX_WEEK, M.FLOW_MAX_MONTH], [5, 8]);
 });
 
-test('달 본문: 흐름 → 주 묶음 머리 아래 기록 있는 날만 · 기록 없는 주는 머리 한 줄 · 끝에 \'내가 덧붙인 것\' · 표시는 kind month', () => {
+test('달 본문: 흐름 → 주 묶음 머리(달 경계에서 자른 날짜) 아래 기록 있는 날만 · 기록 없는 주는 한 줄로 줄임 · 끝에 \'내가 덧붙인 것\' · 표시는 kind month', () => {
   const month = M.reviewMonth('2026-12-19');
-  const r = M.rebuildReview({period:month, materials:monthMat(), today:'2026-12-30', now:new Date('2026-12-30T00:00:00Z')});
-  const t = text2(r);
+  const r = M.rebuildReview({period:month, materials:monthMat(), today:'2027-01-01', now:new Date('2027-01-01T00:00:00Z')});
+  const t = text2(r), at = s => t.indexOf(s);
   assert.equal(t[0], M.FLOW_HEAD);
   assert.ok(t.includes('⇢ A사업 3번 · 12/2 착수 → … → 12/23 마무리'));
-  const at = s => t.indexOf(s);
-  assert.ok(at('12월 1주 · 11/29–12/5') > at('⇢ 가상지부 2번 · 11/30 상반기 계획 공유 → 12/22 계획 확정'));
-  assert.ok(at('12월 1주 · 11/29–12/5') < at('11/30 월') && at('11/30 월') < at('12월 2주 · 12/6–12/12') && at('12월 2주 · 12/6–12/12') < at('12월 3주 · 12/13–12/19'), '주 머리 → 그 주 날들 → 다음 주 머리');
-  assert.ok(!t.some(s => s.includes(M.REVIEW_EMPTY_DAY) && /^\d+\/\d+ /.test(s)), '달은 빈 날 줄을 늘어놓지 않음');
-  assert.equal(t.filter(s => /^12월 \d주 · /.test(s)).length, 4);
+  assert.ok(t.includes('⇢ 가상지부 2번 · 12/1 상반기 계획 공유 → 12/22 계획 확정'));
+  assert.ok(at('12/1–12/5') > at('⇢ 가상지부 2번 · 12/1 상반기 계획 공유 → 12/22 계획 확정') && at('12/1–12/5') < at('12/1 화') && at('12/1 화') < at('12/6–12/12'), '주 묶음 머리 → 그 주 날들 → 다음 주 머리');
+  assert.ok(!t.some(s => s.startsWith('11/30') || s.startsWith('11/29')), '앞달 날짜는 없음');
+  assert.ok(!t.some(s => /^\d+\/\d+ [일월화수목금토]/.test(s) && s.includes(M.REVIEW_EMPTY_DAY)), '달은 빈 날 줄을 늘어놓지 않음');
   assert.deepEqual(t.slice(-2), [M.REVIEW_MINE, '']);
-  assert.deepEqual([r.meta.kind, r.meta.from, r.meta.to, r.meta.final], ['month', '2026-11-29', '2026-12-26', true]);
-  assert.ok(r.meta.blocks.some(b => b[0] === 'flow') && r.meta.blocks.some(b => b[0] === 'w:2026-12-13') && r.meta.blocks.some(b => b[0] === 'd:2026-11-30'));
+  assert.deepEqual([r.meta.kind, r.meta.from, r.meta.to, r.meta.final], ['month', '2026-12-01', '2026-12-31', true]);
+  assert.ok(r.meta.blocks.some(b => b[0] === 'flow') && r.meta.blocks.some(b => b[0] === 'w:2026-12-13') && r.meta.blocks.some(b => b[0] === 'd:2026-12-01'));
   assert.deepEqual(r.meta.counts, {events:4, records:8, diaryDays:1, photos:8});
-  const none = M.rebuildReview({period:month, materials:{}, today:'2026-12-30'});
-  assert.ok(text2(none).includes(`12월 3주 · 12/13–12/19 · ${M.REVIEW_EMPTY_DAY}`), '아무것도 없는 주는 머리 한 줄');
-  // 표시 검사: 달은 첫 주의 일요일·마지막 토요일만
-  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-12-06', to:'2026-12-26'}), null);
-  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-11-29', to:'2026-12-19'}), null);
-  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-11-29', to:'2026-12-26'}).kind, 'month');
-  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-11-29', to:'2026-12-26', blocks:[['flow', 'abcdef01234567'], ['w:2026-12-06', 'abcdef01234567'], ['w:x', 'abcdef01234567']]}).blocks.length, 2);
+  // 기록 없는 주가 잇달아 나오면 한 줄로
+  const sparse = M.rebuildReview({period:month, materials:{projects:[{id:'p', project:'A사업', day:'2026-12-03', text:'착수'}]}, today:'2027-01-01'});
+  const ts = text2(sparse);
+  assert.ok(ts.includes(`12/6–12/31 · ${M.REVIEW_EMPTY_DAY}`), '이어진 빈 주는 한 줄');
+  assert.equal(ts.filter(s => s.includes(M.REVIEW_EMPTY_DAY)).length, 1);
+  const none = M.rebuildReview({period:month, materials:{}, today:'2027-01-01'});
+  assert.ok(text2(none).includes(`12/1–12/31 · ${M.REVIEW_EMPTY_DAY}`));
+  // 표시 검사: 달은 1일~말일만
+  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-12-06', to:'2026-12-31'}), null);
+  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-11-29', to:'2026-12-26'}), null, '옛 토요일 기준은 거절');
+  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-12-01', to:'2026-12-19'}), null);
+  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-12-01', to:'2026-12-31'}).kind, 'month');
+  assert.equal(M.buildReviewMeta({kind:'month', from:'2026-12-01', to:'2026-12-31', blocks:[['flow', 'abcdef01234567'], ['w:2026-12-06', 'abcdef01234567'], ['w:x', 'abcdef01234567']]}).blocks.length, 2);
+  assert.deepEqual(M.buildReviewMeta({kind:'month', from:'2026-12-01', to:'2026-12-31', photos:{'2026-11-30':4, '2026-12-05':3}}).photos, {'2026-12-05':3}, '달 밖 날짜 사진은 세지 않음');
 });
 
 test('지금까지: 안 끝난 주·달은 굳히지 않고, 끝난 뒤 다시 만들 때 굳히며 사람이 쓴 글은 그대로 · 달도 같음', () => {
@@ -257,7 +267,7 @@ test('지금까지: 안 끝난 주·달은 굳히지 않고, 끝난 뒤 다시 �
 });
 
 test('달 제안: 지난 한 달 안의 날까지 · 5개까지 · 오늘 뺌 · 그만 보기 뺌', () => {
-  const tl = M.buildTimeline({...monthMat(), photos:{'2026-12-05':9, '2026-12-12':9, '2026-12-13':9}}, '2026-11-29', {days:28});
+  const tl = M.buildTimeline({...monthMat(), photos:{'2026-12-05':9, '2026-12-12':9, '2026-12-13':9}}, '2026-12-01', {days:31});
   const s = M.reviewSuggests(tl, {today:'2026-12-27', forget:2, back:M.MONTH_SUGGEST_BACK_DAYS});
   assert.equal(s.length, M.SUGGEST_MAX);
   assert.ok(s.every(x => x.day < '2026-12-27'));
@@ -273,6 +283,7 @@ test('화면 연결(2단계): [주|달] 전환·주 묶음·지금까지 칸, �
   assert.match(panel, /굳히는 중/);
   const data = readFileSync(new URL('../app/my-review-data.js', import.meta.url), 'utf8');
   assert.match(data, /size = period\.kind === 'month' \? 500 : 100/, '달은 한 번에 큰 쪽');
+  assert.match(data, /d >= period\.from && d <= period\.to/, '굳힌 주 노트의 사진 수는 그 달 날짜만 센다');
   assert.match(data, /metadata->review->>final=eq\.true/, '굳힌 주 노트가 적은 사진 수를 먼저 씀');
   assert.doesNotMatch(data, /readWeekCalls|app_feed_items|telegram|app_ledger|family/);
   const diary = readFileSync(new URL('../app/diary.js', import.meta.url), 'utf8');

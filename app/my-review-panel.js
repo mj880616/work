@@ -23,7 +23,7 @@ export function reviewTopHtml(note, today = todayKey()) {
   let days = Object.entries(meta.photos).sort(([a], [b]) => a.localeCompare(b));
   if (month && days.length > MONTH_PHOTO_DAYS) { const keep = new Set([...days].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, MONTH_PHOTO_DAYS).map(d => d[0])); days = days.filter(d => keep.has(d[0])); }
   const photos = days.map(([day, n]) => `<button type="button" class="ds-chip mr-photo" data-mr-photo-day="${day}" aria-label="${esc(`${dayLabel(day)} 사진 ${n}장 보기`)}">${esc(dayLabel(day))} <b>${n}</b></button>`).join('');
-  const weeks = month ? period.weeks.map(w => `<button type="button" class="ds-chip mr-week" data-mr-week="${w.from}" aria-label="${esc(`${w.name} 돌아보기 열기 (${w.range})`)}" title="${esc(w.range)}">${w.nth}주 <i>${esc(w.range.split('–')[0])}</i></button>`).join('') : '';
+  const weeks = month ? period.weeks.map(w => `<button type="button" class="ds-chip mr-week" data-mr-week="${w.week}" aria-label="${esc(`${w.range} 주 돌아보기 열기`)}" title="${esc(w.range)}">${esc(w.range.split('–')[0])}~</button>`).join('') : '';
   return `<div class="mr-nav"><button type="button" class="icon-btn mr-step" data-mr-go="-1" aria-label="지난${unit} 돌아보기">‹</button>`
     + `<b class="mr-name" data-mr-name>${esc(`${period.name} · ${period.range}`)}</b>`
     + `<button type="button" class="icon-btn mr-step" data-mr-go="1" aria-label="다음 ${unit} 돌아보기"${canNext ? '' : ' disabled'}>›</button>`
@@ -71,7 +71,7 @@ export function mountReview(top, end, ctx) {
     if (b.dataset.mrWeek) { goTo('week', b.dataset.mrWeek, false); return; }
     if (b.dataset.mrUnit) {
       if (b.dataset.mrUnit === meta.kind) return;
-      goTo(b.dataset.mrUnit, b.dataset.mrUnit === 'month' ? meta.from : weekForMonth(reviewMonth(meta.from), todayKey()).from, false);
+      goTo(b.dataset.mrUnit, b.dataset.mrUnit === 'month' ? (todayKey() >= meta.from && todayKey() <= meta.to ? todayKey() : meta.to) : weekForMonth(reviewMonth(meta.from), todayKey()).from, false);
       return;
     }
     if (b.hasAttribute('data-mr-again')) { goTo(meta.kind, meta.from, true); return; }

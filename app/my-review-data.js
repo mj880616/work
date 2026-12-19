@@ -23,6 +23,7 @@ const lockState = () => {
 const quiet = (p, empty) => Promise.resolve().then(p).catch(() => empty);
 
 const dayList = (from, to) => { const out = []; for (let d = from; d <= to; d = seoulDateKey(new Date(Date.parse(`${d}T00:00:00+09:00`) + 86400000))) out.push(d); return out; };
+const shiftDay = (d, n) => seoulDateKey(new Date(Date.parse(`${d}T00:00:00+09:00`) + n * 86400000));
 const metaOf = row => (row?.metadata && typeof row.metadata === 'object' ? row.metadata : {});
 // 사진 장수(날마다): 홈 '오늘 사진'과 같은 읽기·같은 고르기(별표·연속 촬영 하나) — 오늘 뒤 날은 읽지 않는다.
 // 달은 날마다 읽으면 요청이 너무 많아서, 이미 굳힌(끝난 뒤 한 번 만든) 주 노트가 적어 둔 날별 장수를 먼저 쓰고(요청 1번), 없는 주의 날만 읽는다(동시에 3일씩).
@@ -44,11 +45,11 @@ async function readPhotos(period, rt, today) {
   if (!lockState().photos) return {};
   const out = {}, known = new Set();
   if (period.kind === 'month') {
-    const rows = await quiet(() => rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws(rt))}&kind=eq.note&metadata->review->>kind=eq.week&metadata->review->>final=eq.true&metadata->review->>from=gte.${period.from}&metadata->review->>from=lte.${period.to}&select=id,metadata&limit=10`), []);
+    const rows = await quiet(() => rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws(rt))}&kind=eq.note&metadata->review->>kind=eq.week&metadata->review->>final=eq.true&metadata->review->>from=gte.${shiftDay(period.from, -6)}&metadata->review->>from=lte.${period.to}&select=id,metadata&limit=10`), []);
     for (const row of Array.isArray(rows) ? rows : []) {
       const r = reviewOf(row); if (!r || r.kind !== 'week') continue;
-      for (const d of dayList(r.from, r.to)) known.add(d);
-      Object.assign(out, r.photos);
+      for (const d of dayList(r.from, r.to)) if (d >= period.from && d <= period.to) known.add(d); // 그 달 날짜만(경계 주의 달 밖 날은 세지 않음)
+      for (const [d, n] of Object.entries(r.photos)) if (d >= period.from && d <= period.to) out[d] = n;
     }
   }
   await readDayCounts(dayList(period.from, period.to).filter(d => d <= today && !known.has(d)), rt, out);
@@ -69,7 +70,7 @@ async function readForget(period, rt) {
 }
 // 한 주·한 달 재료(짧은 칸만). 읽기 하나가 실패해도 나머지로 만든다. 달은 한 번에 큰 쪽(500)으로, 일정은 달 전체를 한 번에 읽는다.
 export async function readReviewMaterials(period, rt = window.KPTURuntime, {today = seoulDateKey(new Date())} = {}) {
-  const start = period.from, days = period.kind === 'month' ? period.weeks.length * 7 : 7, size = period.kind === 'month' ? 500 : 100, opt = {days, size};
+  const start = period.from, days = period.kind === 'month' ? period.days : 7, size = period.kind === 'month' ? 500 : 100, opt = {days, size};
   // DAY-합치기(요청 4273): 옛 '오늘 한 일'(업무일지 줄)은 이제 그날 하루 기록 글의 줄이라 따로 읽지 않는다(하루 기록 줄로 들어감).
   const [events, meetings, orgs, projects, diary, forget, photos] = await Promise.all([
     quiet(() => readWeekEvents(start, rt, opt), []),

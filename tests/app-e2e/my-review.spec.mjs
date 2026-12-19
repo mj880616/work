@@ -210,17 +210,17 @@ for (const [name, size] of [['PC 1280', {width:1280, height:800}], ['폰 412', {
       const {errors} = await fixture(page);
       const detail = await openNote(page, N_MONTH);
       const top = detail.locator('[data-note-review]'), end = detail.locator('[data-note-review-end]');
-      await expect(top.locator('[data-mr-name]')).toHaveText('10월 한 달 · 9/27–10/31');
+      await expect(top.locator('[data-mr-name]')).toHaveText('10월 한 달 · 10/1–10/31');
       await expect(top.locator('[data-mr-unit="month"]')).toHaveAttribute('aria-pressed', 'true');
       await expect(top.locator('[data-mr-unit="week"]')).toHaveAttribute('aria-pressed', 'false');
       await expect(top.locator('[data-mr-live]')).toHaveText('지금까지');
       await expect(top.locator('[data-mr-week]')).toHaveCount(5);
-      await expect(top.locator('[data-mr-week]').first()).toContainText('1주 9/27');
+      await expect(top.locator('[data-mr-week]').first()).toContainText('10/1~');
       await expect(top.locator('[data-mr-go="1"]')).toBeDisabled(); // 이번 달이 끝
       const read = detail.locator('[data-basket-read-text]');
       await expect(read).toContainText('흐름');
-      await expect(read).toContainText('A사업 3번 · 9/29 착수 → … → 10/5 마무리');
-      await expect(read).toContainText('10월 1주 · 9/27–10/3');
+      await expect(read).toContainText('A사업 2번 · 10/2 중간 점검 → 10/5 마무리');
+      await expect(read).toContainText('10/1–10/3');
       await expect(read).toContainText('이번 달에 내가 쓴 메모');
       const [a, b, c] = [await box(top), await box(read), await box(end)];
       expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
@@ -244,11 +244,11 @@ for (const [name, size] of [['PC 1280', {width:1280, height:800}], ['폰 412', {
       await expect.poll(() => seen.patches.filter(p => p.id === N_MONTH).length, {timeout:20000}).toBe(1);
       expect(seen.posts.length).toBe(0); // 이미 있는 달 노트를 쓴다
       const month = seen.patches.find(p => p.id === N_MONTH).body;
-      expect(month.metadata.review).toMatchObject({kind:'month', from:'2026-09-27', to:'2026-10-31', final:false});
+      expect(month.metadata.review).toMatchObject({kind:'month', from:'2026-10-01', to:'2026-10-31', final:false});
       expect(month.raw_text).toContain('이번 달에 내가 쓴 메모');
       expect(seen.reads.length).toBeLessThanOrEqual(2); // 달 읽기는 사업 기록을 한 번에(주 단위로 쪼개 읽지 않음)
-      expect(seen.reads.every(u => u.includes('effective_on=gte.2026-09-27') && u.includes('effective_on=lte.2026-10-31') && u.includes('limit=500'))).toBe(true);
-      await expect(top.locator('[data-mr-name]')).toHaveText('10월 한 달 · 9/27–10/31', {timeout:15000});
+      expect(seen.reads.every(u => u.includes('effective_on=gte.2026-10-01') && u.includes('effective_on=lte.2026-10-31') && u.includes('limit=500'))).toBe(true);
+      await expect(top.locator('[data-mr-name]')).toHaveText('10월 한 달 · 10/1–10/31', {timeout:15000});
       await expect(top.locator('[data-mr-live]')).toBeVisible();
       await expect(detail.locator('[data-basket-read-text]')).toContainText('A사업 2번 · 10/2 착수 → 10/5 중간 점검');
       // 달 → 주: 오늘(10/6)이 든 주 — 없으니 만든다
@@ -275,12 +275,13 @@ for (const [name, size] of [['PC 1280', {width:1280, height:800}], ['폰 412', {
       await expect(top.locator('[data-mr-name]')).toHaveText('10월 1주 · 9/27–10/3', {timeout:15000});
       await expect(top.locator('[data-mr-unit="week"]')).toHaveAttribute('aria-pressed', 'true');
       await top.locator('[data-mr-unit="month"]').click();
-      await expect(top.locator('[data-mr-name]')).toHaveText('10월 한 달 · 9/27–10/31', {timeout:15000});
-      await top.locator('[data-mr-go="-1"]').click(); // 9월 한 달(8/30–9/26)
+      await expect(top.locator('[data-mr-name]')).toHaveText('10월 한 달 · 10/1–10/31', {timeout:15000});
+      await top.locator('[data-mr-go="-1"]').click(); // 9월 한 달(9/1–9/30)
       await expect.poll(() => seen.posts.length, {timeout:20000}).toBe(1);
-      expect(seen.posts[0].title).toBe('9월 한 달 (8/30–9/26)');
+      expect(seen.posts[0].title).toBe('9월 한 달');
+      expect(seen.folderPosts.map(f => f.name)).toEqual(['돌아보기', '2026년', '9월']); // 돌아보기 › 2026년 › 9월
       expect(seen.posts[0].metadata.review).toMatchObject({kind:'month', final:true}); // 끝난 달은 처음 만들 때 굳힘
-      await expect(top.locator('[data-mr-name]')).toHaveText('9월 한 달 · 8/30–9/26', {timeout:15000});
+      await expect(top.locator('[data-mr-name]')).toHaveText('9월 한 달 · 9/1–9/30', {timeout:15000});
       await expect(top.locator('[data-mr-live]')).toHaveCount(0);
       await expect(top.locator('[data-mr-go="1"]')).toBeEnabled();
       expect(errors).toEqual([]);
@@ -339,7 +340,7 @@ for (const [name, size] of [['PC 1280', {width:1280, height:800}], ['폰 412', {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await line.locator('[data-home-review-open]').click();
       await expect.poll(() => page.evaluate(() => window.KPTURouter.current), {timeout:20000}).toBe('basket');
-      await expect(page.locator('[data-note-detail] [data-mr-name]')).toHaveText('9월 한 달 · 8/30–9/26', {timeout:15000});
+      await expect(page.locator('[data-note-detail] [data-mr-name]')).toHaveText('9월 한 달 · 9/1–9/30', {timeout:15000});
       expect(errors).toEqual([]);
     });
 

@@ -43,17 +43,21 @@ export function reviewWeek(day) {
 export const weekDaysOf = from => Array.from({length:7}, (_, i) => addDays(from, i));
 export const shiftReviewWeek = (from, step) => reviewWeek(addDays(from, step * 7));
 // ---- 달 ----
-// 한 달 = 토요일이 그 달에 드는 주들의 묶음(주 노트 이름·폴더와 같은 규칙이라 겹침도 빈틈도 없다). '12월 한 달' = 11/29(일)~12/26(토) 4주.
-// 12/27~1/2 주는 토요일이 1/2라 1월 달에 든다. 주를 달 노트의 주 묶음 머리로 쓴다.
+// 한 달 = 달력 그대로 1일~말일('12월 한 달' = 12/1~12/31). 본문의 주 묶음은 일요일 시작 주를 달 경계에서 잘라 그 달 날짜만 담는다(weeks: [{from, to, week}] —
+// week는 그 날짜가 든 실제 주 노트의 시작 일요일). 잘린 주는 주 노트 이름(토요일 달 기준)과 헷갈리지 않게 이름 없이 날짜만 적는다.
 export function reviewMonth(day) {
-  const base = reviewWeek(day), same = w => w.year === base.year && w.month === base.month;
-  let first = base;
-  for (let w = reviewWeek(addDays(first.from, -7)); same(w); w = reviewWeek(addDays(first.from, -7))) first = w;
-  const weeks = [first];
-  for (let w = reviewWeek(addDays(weeks.at(-1).from, 7)); same(w); w = reviewWeek(addDays(weeks.at(-1).from, 7))) weeks.push(w);
-  const from = weeks[0].from, to = weeks.at(-1).to, md = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`, range = `${md(from)}–${md(to)}`;
-  const name = `${base.month}월 한 달`;
-  return {kind:'month', from, to, year:base.year, month:base.month, name, range, title:`${name} (${range})`, yearFolder:base.yearFolder, monthFolder:base.monthFolder, weeks};
+  if (!isDay(day)) throw new RangeError('day');
+  const p = seoulParts(day), year = p.year, month = p.month + 1;
+  const from = `${year}-${String(month).padStart(2, '0')}-01`;
+  let to = from; while (addDays(to, 1).slice(0, 7) === from.slice(0, 7)) to = addDays(to, 1);
+  const weeks = [];
+  for (let d = from; d <= to; d = addDays(weekStartKey(d, VIEW_WEEK_START), 7)) {
+    const w = reviewWeek(d);
+    weeks.push({from:d, to:w.to < to ? w.to : to, week:w.from});
+  }
+  const md = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`, range = `${md(from)}–${md(to)}`;
+  const name = `${month}월 한 달`;
+  return {kind:'month', from, to, year, month, name, range, title:name, yearFolder:`${year}년`, monthFolder:`${month}월`, weeks:weeks.map(w => ({...w, range:w.from === w.to ? md(w.from) : `${md(w.from)}–${md(w.to)}`})), days:Number(to.slice(8, 10))};
 }
 export const shiftReviewMonth = (from, step) => reviewMonth(addDays(step < 0 ? from : reviewMonth(from).to, step < 0 ? -1 : 1));
 export const lastMonthOf = today => shiftReviewMonth(reviewMonth(today).from, -1);
@@ -62,10 +66,10 @@ export const shiftReviewPeriod = (kind, from, step) => (kind === 'month' ? shift
 export const periodOver = (period, today) => isDay(today) && today > period.to;
 // 달 첫 사흘(그 달 1~3일)만 홈 [하루]에 '지난달 돌아보기' 한 줄.
 export const homeMonthLineDay = today => isDay(today) && seoulParts(today).day <= 3;
-// 달에서 주로: 오늘이 든 주(달 안일 때) · 지난 달이면 마지막 주 · 앞날이면 첫 주.
+// 달에서 주로: 오늘이 든 주(달 안일 때) · 지난 달이면 마지막 날이 든 주 · 앞날이면 첫 날이 든 주.
 export function weekForMonth(month, today) {
-  const hit = month.weeks.find(w => today >= w.from && today <= w.to);
-  return hit || (isDay(today) && today < month.from ? month.weeks[0] : month.weeks.at(-1));
+  if (isDay(today) && today >= month.from && today <= month.to) return reviewWeek(today);
+  return reviewWeek(isDay(today) && today < month.from ? month.from : month.to);
 }
 
 // 지난주(오늘이 든 주의 바로 앞 주)와 '주가 끝났나'.
@@ -217,11 +221,16 @@ export function timelineBlocks(tl) {
   };
   if (!tl?.weeks?.length) { for (const d of tl?.days || []) day(d); }
   else {
-    // 달: 주 묶음 머리 아래 그 주의 날들. 기록이 없는 날은 줄이지 않고 건너뛰고, 아무것도 없는 주는 머리 한 줄에 '기록 없음'.
+    // 달: 주 묶음(달 경계에서 자른 날짜) 머리 아래 그 주의 날들. 기록 없는 날은 건너뛰고, 아무것도 없는 주는 머리 한 줄에 '기록 없음'.
+    // 기록 없는 주가 잇달아 나오면 머리 한 줄로 줄인다('10/11–10/31 · 기록 없음').
+    const md = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`, segs = [];
     for (const w of tl.weeks) {
-      const days = (tl.days || []).filter(d => d.day >= w.from && d.day <= w.to), live = days.filter(d => d.items.length);
-      out.push([`w:${w.from}`, dayHead(`${w.name} · ${w.range}`, !live.length)]);
-      for (const d of live) day(d);
+      const live = (tl.days || []).filter(d => d.day >= w.from && d.day <= w.to && d.items.length);
+      if (!live.length && segs.at(-1)?.empty) segs.at(-1).to = w.to; else segs.push({from:w.from, to:w.to, empty:!live.length, live});
+    }
+    for (const g of segs) {
+      out.push([`w:${g.from}`, dayHead(g.from === g.to ? md(g.from) : `${md(g.from)}–${md(g.to)}`, g.empty)]);
+      for (const d of g.live || []) day(d);
     }
   }
   out.push(['mine', dayHead(REVIEW_MINE)]);
@@ -317,7 +326,7 @@ export const shownSuggests = meta => (meta?.suggest || []).filter(s => !(meta.di
 // old = 지금 노트(없으면 null). today = 오늘(한국 날짜).
 export function rebuildReview({period, materials, old = null, today, final = null, now = new Date()}) {
   const month = period.kind === 'month';
-  const tl = buildTimeline(materials, period.from, {days:month ? period.weeks.length * 7 : 7});
+  const tl = buildTimeline(materials, period.from, {days:month ? period.days : 7});
   if (month) tl.weeks = period.weeks;
   const prev = old ? reviewOf(old) : null;
   const currentContent = old ? docContent(old.doc) : null;
