@@ -1,7 +1,7 @@
 // LIFE-L3(요청 #4634): 생활 › 식물 계산(app/life-plants-model.mjs) — 화면 없는 시험. 자료는 가짜.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {plantFolder, plantCandidates, plantsOnView, plantItems, placeChips, ageLine, waterText, lastWater, lastMeasure, stateChips, newPlantInput, factsOf, numberOf} from '../app/life-plants-model.mjs';
+import {plantFolder, plantCandidates, plantsOnView, plantItems, placeChips, ageLine, waterText, lastWater, lastMeasure, stateChips, newPlantInput, factsOf, numberOf, isSeen, seenLine, GROUP_PROP} from '../app/life-plants-model.mjs';
 
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const DEF = [{id: 'p_plant000', name: '번호', type: 'autonum', prefix: 'P-', digits: 3}, {id: 'p_plant002', name: '심은 때', type: 'date', age: true},
@@ -51,4 +51,15 @@ test('상태 칩은 진행 묶음만, 새 식물 입력 검사(이름 필수·�
   assert.deepEqual(newPlantInput({name: '  가상   고사리 ', place: ' 집   창가', day: ''}, '2026-10-06'), {title: '가상 고사리', place: '집 창가', day: '2026-10-06'});
   assert.throws(() => newPlantInput({name: '  '}, '2026-10-06'), /이름/);
   assert.throws(() => newPlantInput({name: 'a', day: '2026-10-07'}, '2026-10-06'), /들인 날/);
+});
+
+test('내 식물·길에서 본 식물: 구분 칸이 없거나 비면 내 식물, 장소 칩은 그쪽만 센다', () => {
+  const place = {id: 'p_place', name: '장소', type: 'select', options: [{id: 'o_home', name: '집'}]}, group = {id: 'p_group', name: GROUP_PROP.name, type: 'select', options: GROUP_PROP.options.map(([name], i) => ({id: `o_${i}`, name}))};
+  const root = defs => [{id: 'r', parent_id: null, name: '식물', props_def: defs, table_view: {life: 'plants'}}], notes = [{id: 'a', props: {p_place: 'o_home'}}, {id: 'b', props: {p_place: 'o_home', p_group: 'o_1'}}, {id: 'c', props: null}], folderOf = () => 'r';
+  const ids = (defs, seen) => plantItems({rootId: 'r', folders: root(defs), notes, folderOf, seen}).map(n => n.id);
+  assert.deepEqual([ids([place], false), ids([place], true)], [['a', 'b', 'c'], []]);
+  assert.deepEqual([ids([place, group], false), ids([place, group], true), ids([place, group], null)], [['a', 'c'], ['b'], ['a', 'b', 'c']]);
+  assert.deepEqual(placeChips({rootId: 'r', folders: root([place, group]), notes, folderOf, seen: false}).map(c => c.count), [2, 1]);
+  assert.equal(isSeen(notes[1], [place, group]), true);
+  assert.equal(seenLine(5, '2026-08-02'), '사진 5장 · 2026. 8. 2.'); assert.equal(seenLine(0, ''), '');
 });

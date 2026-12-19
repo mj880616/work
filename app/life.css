@@ -8,6 +8,8 @@
 .lw{ display:flex; align-items:flex-start; gap:var(--ds-gap-pane); min-width:0; }
 .lw-list{ flex:1 1 0; min-width:0; }
 .lw-head{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-bar-touch); padding:0 var(--ds-gap-bar); }
+.lw-head > .lw-add{ margin-left:auto; }
+.lw-field[hidden]{ display:none; }
 .lw-chips{ flex:1 1 0; display:flex; flex-wrap:nowrap; min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; }
 .lw-chips::-webkit-scrollbar{ display:none; }
 #appView .lw button.lw-add,#appView .lw .lw-acts button.row-act,#appView .lw-pick button.row-act{ flex:none; color:var(--kptu-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); white-space:nowrap; }
