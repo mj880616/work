@@ -14,6 +14,7 @@ import {quickAct, isPending} from './quick-act.js';
 import {claimGesture} from './gesture-claim.js';
 import {openBottomSheet} from './bottom-sheet.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
+import {emptyHtml} from './wait-state.js';
 import {notify} from './small-notice.js';
 import {esc} from './list-edit.mjs';
 
@@ -171,7 +172,7 @@ export function createOutfits({rt, S, detail, root, folderOf, kindFolderOf, prop
     const marks = () => { const on = new Set(now().map(x => x.note_id)); for (const b of p.querySelectorAll('[data-lc-pick]')) { const has = on.has(b.dataset.lcPick); b.setAttribute('aria-pressed', String(has)); if (!isNew) b.disabled = has; } };
     const drawStrip = () => {
       const strip = q('[data-lc-strip]'); strip.scrollLeft = 0;
-      strip.innerHTML = pool.filter(x => x.kind === F.kind || kinds.length < 2).map(({note}) => `<button type="button" class="row-act lo-pick" data-lc-pick="${esc(note.id)}"><span class="lw-pic">${picHtml(note)}</span><span class="lw-name"><span class="lw-t">${esc(nameOf(note))}</span></span></button>`).join('') || '<p class="lw-note">옷 없음</p>';
+      strip.innerHTML = pool.filter(x => x.kind === F.kind || kinds.length < 2).map(({note}) => `<button type="button" class="row-act lo-pick" data-lc-pick="${esc(note.id)}"><span class="lw-pic">${picHtml(note)}</span><span class="lw-name"><span class="lw-t">${esc(nameOf(note))}</span></span></button>`).join('') || emptyHtml('없음');
       fillPhotos(strip); marks();
     };
     const preview = () => { const box = q('[data-lc-stage]'); if (box) box.replaceChildren(stage('new', F.rows)); const save = q('[data-lc-save]'); if (save) save.disabled = F.busy || !F.rows.length; };

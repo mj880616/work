@@ -16,7 +16,7 @@ function iconSvg(shape, css) {
 
 // {rt, about(옷 노트) → {name, kind, css(아이콘 색), length(총장 cm 또는 null)}}
 export function createStages({rt, about}) {
-  const ready = new Map(), loading = new Map(), made = new Map(); // 그림 열쇠 → {url, box, alpha} / 받는 중 / 자리 → {sig, el}(다시 그려도 깜박이지 않게)
+  const ready = new Map(), loading = new Map(), made = new Map(); // 그림 열쇠 → {url, box, alpha} / 아직 오고 있는 그림 / 자리 → {sig, el}(다시 그려도 깜박이지 않게)
   const keyOf = note => { const file = sheetFile(note, 'pic'), svg = file ? null : drawingOf(note); return file ? `${note.id}:${file}` : svg ? `${note.id}:svg:${note.updated_at}` : ''; };
   async function load(note, key, tries = 2) {
     const file = sheetFile(note, 'pic'), url = file ? await diaryPhotoUrl(note.id, file, 'small', {rt, via: 'pic'}) : drawingSrc(drawingOf(note));
