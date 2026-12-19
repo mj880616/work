@@ -3,10 +3,10 @@
 // 기록 = app_note_timeline(note-timeline-data.js, PR 4576). 화면은 이 파일의 함수만 부른다. 기기 저장 없음.
 import {readFolderNotes, createNoteDoc, readNoteDoc} from './basket-data.js';
 import {readNoteFolders, createNoteFolder, deleteNoteFolder, setNoteFolderTableView, setNoteFolderProps} from './note-folders-data.js';
-import {templateDef, effectiveProps, addOption, setValue} from './note-props-model.mjs';
+import {templateDef, propsDef, effectiveProps, addOption, setValue} from './note-props-model.mjs';
 import {noteFolderId} from './note-tree.mjs';
 import {nextSortOrder, folderSiblings} from './library-tree.js';
-import {plantFolder, plantCandidates, plantsOnView, treeIds, plantProp, PLACE, STARTED, PLANT_FOLDER_NAME} from './life-plants-model.mjs';
+import {plantFolder, plantCandidates, plantsOnView, treeIds, plantProp, seenValue, PLACE, STARTED, GROUP, GROUP_PROP, SEEN, PLANT_FOLDER_NAME} from './life-plants-model.mjs';
 import {lifeOf} from './life-folders.mjs';
 
 const sortOrder = (folders, parentId) => nextSortOrder(folderSiblings(folders, {free: true, parentId: parentId || null}));
@@ -71,13 +71,21 @@ async function ensurePlace(root, folders, name, rt) {
   const next = replace(folders, owner.id, {props_def: def}), made = plantProp(effectiveProps(root.id, next), PLACE, 'select')?.options?.find(o => o.name === name);
   return {folders: next, id: made?.id || null};
 }
+// '구분' 칸(내 식물·길에서 본 식물)이 없으면 식물 폴더에 만든다(처음 옮길 때 한 번). 돌려줌 {folders, prop, value}.
+export async function ensureSeen(root, folders, rt = window.KPTURuntime) {
+  const has = seenValue(effectiveProps(root.id, folders)); if (has) return {folders, ...has};
+  const prop = plantProp(effectiveProps(root.id, folders), GROUP, 'select'), owner = prop ? folders.find(f => (f.props_def || []).some(p => p.id === prop.id)) || root : root;
+  const def = await setNoteFolderProps(owner.id, prop ? addOption(owner.props_def, prop.id, SEEN) : propsDef(owner.props_def, [GROUP_PROP]), rt), next = replace(folders, owner.id, {props_def: def});
+  return {folders: next, ...seenValue(effectiveProps(root.id, next))};
+}
 // 새 식물 한 그루: 폴더(없으면)·장소(새 이름이면) 갖춤 → 노트 하나. 번호는 서버가 붙인다(P-00n).
-export async function createPlant(folders, {title, place, day}, rt = window.KPTURuntime) {
-  const a = await ensureRoot(folders, rt), b = await ensurePlace(a.root, a.folders, place, rt);
+export async function createPlant(folders, {title, place, day, seen = false}, rt = window.KPTURuntime) {
+  const a = await ensureRoot(folders, rt), g = seen ? await ensureSeen(a.root, a.folders, rt) : null, b = g || await ensurePlace(a.root, a.folders, place, rt);
   const defs = effectiveProps(a.root.id, b.folders), where = plantProp(defs, PLACE, 'select'), when = plantProp(defs, STARTED, 'date');
   let props = null;
   if (where && b.id) props = setValue(props, where.id, b.id);
-  if (when && day) props = setValue(props, when.id, day);
+  if (g) props = setValue(props, g.prop, g.value);
+  else if (when && day) props = setValue(props, when.id, day);
   const note = await createNoteDoc({title, raw_text: '', folder: a.root, props}, rt);
   return {folders: b.folders, root: b.folders.find(f => f.id === a.root.id) || a.root, note};
 }

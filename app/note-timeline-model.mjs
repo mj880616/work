@@ -135,6 +135,24 @@ export function entryBody(input, {today, def = null, photoIds = []} = {}) {
   if (!marks.length && !memoText && !photos.length) throw new Error('아이콘·코멘트·사진 중 하나는 넣어 주세요.');
   return {day, marks, nums, memo: memoText || null, photo_files: photos};
 }
+// 기록 합치기: keep(남는 기록)에 others를 모은 시트 값(entryBody에 그대로 넣는다). 날짜는 keep의 날짜, 사진은 모두(keep 먼저, 그다음 날짜순).
+// 같은 날 기록은 아이콘·숫자를 합치고(숫자가 서로 다르면 남는 쪽 값 + 다른 값은 글로), 다른 날 기록의 아이콘·숫자·글은 '날짜 내용' 한 줄로 글에 남긴다
+// — 다른 날 준 물이 이 날 준 물로 바뀌지 않는다.
+export function mergeInput(keep, others, def = null) {
+  const rows = [...(others || [])].sort((a, b) => (a.day === b.day ? String(a.created_at || '').localeCompare(String(b.created_at || '')) : a.day.localeCompare(b.day)));
+  const marks = [...(keep.marks || [])], nums = {...(keep.nums || {})}, lines = keep.memo ? [keep.memo] : [], photos = [...(keep.photo_files || [])];
+  for (const r of rows) {
+    const same = r.day === keep.day, left = [];
+    for (const k of r.marks || []) {
+      const n = r.nums?.[k], has = marks.includes(k);
+      if (same && (!has || typeof n !== 'number' || typeof nums[k] !== 'number' || nums[k] === n)) { if (!has) marks.push(k); if (typeof n === 'number') nums[k] = n; } else left.push(k);
+    }
+    const text = [entryLine({marks: left, nums: r.nums}, def), r.memo].filter(Boolean).join(' · ');
+    if (text && !(same && lines.includes(text))) lines.push(same ? text : `${dayHead(r.day)} ${text}`);
+    photos.push(...(r.photo_files || []));
+  }
+  return {day: keep.day, marks, nums, memo: lines.join('\n'), photos: [...new Set(photos)]};
+}
 function isRealDay(day) {
   const m = DAY_RE.exec(day); const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return d.toISOString().slice(0, 10) === day;

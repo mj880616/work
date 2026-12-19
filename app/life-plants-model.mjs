@@ -27,15 +27,22 @@ export function treeIds(rootId, folders = []) {
   for (let grew = true; grew;) { grew = false; for (const f of folders) if (f.parent_id && out.has(f.parent_id) && !out.has(f.id)) { out.add(f.id); grew = true; } }
   return out;
 }
+// 구분(사용자 2026-12-19 '내가 기르는 식물들이랑 길가면서 찍은 식물들'): 고르기 칸 '구분' 값이 '길에서 본 식물'이면 길에서 본 쪽, 비어 있거나 칸이 아직 없으면 내 식물.
+export const GROUP = '구분', MINE = '내 식물', SEEN = '길에서 본 식물';
+export const GROUP_PROP = Object.freeze({name: GROUP, type: 'select', options: [[MINE, 3], [SEEN, 5]]});
+export const seenValue = props => { const p = plantProp(props, GROUP, 'select'), o = p?.options?.find(x => x.name === SEEN); return o ? {prop: p.id, value: o.id} : null; };
+export const isSeen = (note, props) => { const v = seenValue(props); return !!v && note?.props?.[v.prop] === v.value; };
+// 길에서 본 쪽 카드 한 줄: '사진 5장 · 2026. 8. 2.'(마지막으로 본 날).
+export const seenLine = (photos, day) => [photos ? `사진 ${photos}장` : '', day ? dayHead(day).replace(/ \(.\)$/, '') : ''].filter(Boolean).join(' · ');
 export const placeOf = (note, props) => { const p = plantProp(props, PLACE, 'select'); return p ? optionOf(p, note?.props?.[p.id]) : null; };
-export function plantItems({rootId, folders = [], notes = [], folderOf, place = null}) {
+export function plantItems({rootId, folders = [], notes = [], folderOf, place = null, seen = null}) {
   const tree = treeIds(rootId, folders), props = effectiveProps(rootId, folders);
-  const rows = notes.filter(n => !n.parent_note_id && tree.has(folderOf(n)));
+  const rows = notes.filter(n => !n.parent_note_id && tree.has(folderOf(n)) && (seen === null || isSeen(n, props) === seen));
   return place ? rows.filter(n => placeOf(n, props)?.id === place) : rows;
 }
 // 장소 칩 한 줄: 전체 n · 장소 n(그루가 있는 장소만, 장소 칸 차례).
-export function placeChips({rootId, folders = [], notes = [], folderOf}) {
-  const props = effectiveProps(rootId, folders), all = plantItems({rootId, folders, notes, folderOf});
+export function placeChips({rootId, folders = [], notes = [], folderOf, seen = null}) {
+  const props = effectiveProps(rootId, folders), all = plantItems({rootId, folders, notes, folderOf, seen});
   const prop = plantProp(props, PLACE, 'select'), count = new Map();
   for (const n of all) { const o = prop && optionOf(prop, n.props?.[prop.id]); if (o) count.set(o.id, (count.get(o.id) || 0) + 1); }
   const chips = (prop?.options || []).filter(o => count.has(o.id)).map(o => ({id: o.id, name: o.name, count: count.get(o.id)}));
