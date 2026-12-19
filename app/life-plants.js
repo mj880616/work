@@ -228,11 +228,13 @@ export function mountPlants(el, rt = window.KPTURuntime) {
     if (size) S.size.set(id, size); else S.size.delete(id);
   }
   const setLog = (id, fn) => { S.logs.set(id, fn(S.logs.get(id) || [])); touchSummary(id); drawLog(id); syncWater(id); };
-  function itemHtml(note, row) {
+  // 날짜·표시·⋯는 한 줄이다: 그날 첫 기록의 줄에 날짜가 선다(날짜가 위 기록의 사진에 붙어 보이지 않게, 사용자 12/19).
+  function itemHtml(row, day, first) {
     const marks = (row.marks || []).map(k => { const m = markOf(PLANT_DEF, k), n = row.nums?.[k]; return `<span class="lp-mark${m.warn ? ' is-warn' : ''}" data-lp-mark="${esc(k)}">${markIconHtml(m.icon, 'lw-act-ico')}${esc(m.label)}${typeof n === 'number' ? ` <b>${esc(numText(n, m.unit || ''))}</b>` : ''}</span>`; }).join('');
-    const memo = row.memo ? `<p class="lp-memo">${esc(row.memo)}</p>` : '';
-    return `<div class="lp-item" data-lp-item="${esc(row.id)}" tabindex="0" aria-label="${esc(entryLine(row, PLANT_DEF) || '기록')}"><div class="lp-top"><span class="lp-marks">${marks}</span>`
-      + `<button type="button" class="icon-btn lp-more" data-lp-more="${esc(row.id)}" aria-label="기록 메뉴" aria-haspopup="true"><span class="more-dots" aria-hidden="true">⋯</span></button></div>${memo}`
+    const memo = row.memo ? `<p class="lp-memo">${esc(row.memo)}</p>` : '', date = esc(dayHead(day));
+    const lead = first ? `<h4 class="lp-day-head">${date}</h4>` : marks || memo ? '' : `<span class="lp-day-head">${date}</span>`, inline = !lead && !marks;
+    return `<div class="lp-item" data-lp-item="${esc(row.id)}" tabindex="0" aria-label="${esc(entryLine(row, PLANT_DEF) || '기록')}"><div class="lp-top">${lead}${inline ? memo : `<span class="lp-marks">${marks}</span>`}`
+      + `<button type="button" class="icon-btn lp-more" data-lp-more="${esc(row.id)}" aria-label="기록 메뉴" aria-haspopup="true"><span class="more-dots" aria-hidden="true">⋯</span></button></div>${inline ? '' : memo}`
       + (row.photo_files?.length ? `<div class="lp-photos" data-lp-photos="${esc(row.id)}"></div>` : '') + '</div>';
   }
   function drawLog(id) {
@@ -242,7 +244,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
     const groups = groupByDay(rows), key = JSON.stringify([id, rows.map(r => [r.id, r.version]), notePhotoFiles(note).map(f => f.drive_file_id)]);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.innerHTML = groups.length ? groups.map(g => `<section class="lp-day" data-lp-day="${esc(g.day)}"><h4 class="lp-day-head">${esc(dayHead(g.day))}</h4>${g.rows.map(r => itemHtml(note, r)).join('')}</section>`).join('') : emptyHtml('아직 기록이 없어요');
+    box.innerHTML = groups.length ? groups.map(g => `<section class="lp-day" data-lp-day="${esc(g.day)}">${g.rows.map((r, i) => itemHtml(r, g.day, i === 0)).join('')}</section>`).join('') : emptyHtml('아직 기록이 없어요');
     const files = new Map(notePhotoFiles(note).map(f => [f.drive_file_id, f]));
     for (const holder of box.querySelectorAll('[data-lp-photos]')) {
       const row = rows.find(r => r.id === holder.dataset.lpPhotos); if (!row) continue;

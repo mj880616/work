@@ -175,24 +175,27 @@
 .lp .lw-ico{ width:34%; height:34%; fill:none; }
 .lp-log{ display:flex; flex-direction:column; min-width:0; }
 .lp-day{ min-width:0; margin:0 0 var(--ds-gap-pane); }
-.lp-day-head{ margin:0 0 var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); }
-.lp-item{ position:relative; min-width:0; padding:var(--ds-chip-row-gap) 0; border-bottom:var(--ds-line-width) solid var(--ds-line); }
+/* 가르는 선은 날짜 줄 바로 위에 선다: 날짜는 아래 사진의 것이고, 위 사진과는 간격과 선으로 떨어진다. */
+.lp-day + .lp-day,.lp-item + .lp-item{ border-top:var(--ds-line-width) solid var(--ds-line); }
+.lp-day-head{ flex:none; margin:0; color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); }
+.lp-item{ position:relative; min-width:0; padding:0 0 var(--ds-chip-row-gap); }
 .lp-item:focus-visible{ outline:2px solid var(--kptu-primary); outline-offset:1px; }
-.lp-top{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; }
+.lp-top{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; }
 .lp-marks{ flex:1 1 0; display:flex; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-width:0; }
 .lp-mark{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-row); white-space:nowrap; }
 .lp-mark.is-warn{ color:var(--kptu-danger); }
 .lp-mark b{ font-weight:var(--ds-weight-medium); }
 .lp-more{ flex:none; }
 .lp-memo{ margin:var(--ds-chip-row-gap) 0 0; overflow-wrap:anywhere; white-space:pre-wrap; font-size:var(--ds-text-row); }
-.lp-photos{ display:flex; flex-direction:column; gap:var(--ds-chip-row-gap); margin-top:var(--ds-gap-bar); }
-#appView .lp .lp-photo{ display:block; width:100%; padding:0; border-radius:var(--ds-radius-box); overflow:hidden; background:var(--kptu-surface-subtle); }
+.lp-top .lp-memo{ flex:1 1 0; min-width:0; margin:0; }
+.lp-photos{ display:flex; flex-direction:column; gap:var(--ds-chip-row-gap); }
+#appView .lp .lp-photo{ display:block; width:100%; padding:0; border:0; border-radius:var(--ds-radius-box); overflow:hidden; background:var(--kptu-surface-subtle); }
 .lp-photo img{ display:block; width:100%; max-height:60dvh; object-fit:contain; }
 .lp-gone{ color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 .lp-pickbar{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-bar-touch); }
 .lp-pickbar .lw-label{ flex:1; }
 .lp-picks{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--ds-gap-bar); padding-bottom:var(--ds-gap-bar); }
-#appView .lp-picks .lp-pick{ position:relative; display:block; aspect-ratio:1/1; padding:0; border-radius:var(--ds-radius-control); overflow:hidden; background:var(--kptu-surface-subtle); }
+#appView .lp-picks .lp-pick{ position:relative; display:block; aspect-ratio:1/1; padding:0; border:0; border-radius:var(--ds-radius-control); overflow:hidden; background:var(--kptu-surface-subtle); }
 .lp-pick img{ display:block; width:100%; height:100%; object-fit:cover; }
 .lp-pick[aria-pressed="true"]{ outline:2px solid var(--kptu-primary); outline-offset:-2px; }
 @media (min-width:1100px){ :is(#lifePlantSheet,#lifeRecSheet,#lifeSheetSheet,#lifeAskSheet).bottom-sheet{ inset:auto 24px 24px auto; border-radius:var(--ds-radius-box); } }

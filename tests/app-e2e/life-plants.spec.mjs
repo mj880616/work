@@ -101,6 +101,14 @@ for (const [label, width, height, touch, cols] of SIZES) test.describe(label, ()
     const shot = await detail(page).locator('[data-lp-day="2026-09-20"] .lp-photo').boundingBox();
     expect(shot.width).toBeGreaterThanOrEqual(width < 761 ? width - 70 : 240); // 사진이 크게
     await expect(detail(page).locator('[data-lp-day="2026-09-20"] [data-lp-mark="measure"]')).toContainText('키 40cm');
+    // 날짜와 ⋯는 한 줄, 그 줄은 아래 자기 사진에 붙고 위 기록과는 선과 간격으로 떨어진다. 사진에 브라우저 기본 테두리가 없다.
+    const row = await detail(page).evaluate(el => {
+      const at = q => el.querySelector(q).getBoundingClientRect(), day = '[data-lp-day="2026-09-20"]', mid = r => r.top + r.height / 2;
+      const head = at(`${day} .lp-day-head`), more = at(`${day} .lp-more`), pic = at(`${day} .lp-photo`), prev = at('[data-lp-day="2026-10-03"] .lp-item'), own = at(day), memo = at(`${day} .lp-memo`);
+      return { oneLine: Math.abs(mid(head) - mid(more)), below: memo.top - head.bottom, above: head.top - prev.bottom, lineGap: own.top - prev.bottom, line: parseFloat(getComputedStyle(el.querySelector(day)).borderTopWidth), border: getComputedStyle(el.querySelector(`${day} .lp-photo`)).borderTopWidth, order: pic.top > head.bottom };
+    });
+    expect(row.oneLine).toBeLessThanOrEqual(1); expect(row.order).toBe(true); expect(row.line).toBeGreaterThan(0); expect(row.lineGap).toBeGreaterThan(0);
+    expect(row.above).toBeGreaterThan(row.below); expect(row.border).toBe('0px');
     if (width < 761) await expect(view(page).locator('[data-lw-list]')).toBeHidden(); else await expect(cards(page).first()).toBeVisible();
     expect(await over(page)).toBeLessThanOrEqual(0);
     await page.goBack(); await expect(detail(page)).toBeHidden(); await expect(cards(page)).toHaveCount(3);
