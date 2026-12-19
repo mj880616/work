@@ -276,3 +276,19 @@ test('백업은 읽기만 하는 역할로 접속하고, 임시 접속이 꺼져
   assert.match(off, /return 1;/);
   assert.doesNotMatch(off, /return 0;/);
 });
+
+test('양자 내성 age 열쇠도 받고, 모양이 틀린 것은 거절한다. age는 정해 둔 판만 설치한다', () => {
+  const repo = { DB_BACKUP_REPO: 'someone/web2-db-backup' };
+  const restore = { DB_RESTORE_REPO_TOKEN: 't' };
+  assert.equal(checkConfig('backup-repo-vars', { ...repo, DB_BACKUP_AGE_RECIPIENT: `age1pq1${'q'.repeat(1952)}` }).ready, true);
+  assert.deepEqual(checkConfig('backup-repo-vars', { ...repo, DB_BACKUP_AGE_RECIPIENT: `age1pq1${'q'.repeat(1900)}` }).invalid, ['DB_BACKUP_AGE_RECIPIENT']);
+  assert.equal(checkConfig('restore-env', { ...restore, DB_BACKUP_AGE_IDENTITY: `AGE-SECRET-KEY-PQ-1${'Q'.repeat(58)}` }).ready, true);
+  assert.deepEqual(checkConfig('restore-env', { ...restore, DB_BACKUP_AGE_IDENTITY: `AGE-SECRET-KEY-PQ-1${'Q'.repeat(57)}` }).invalid, ['DB_BACKUP_AGE_IDENTITY']);
+  const install = read('scripts/ops/install-age.sh');
+  assert.match(install, /^sha256=[0-9a-f]{64}$/m);
+  assert.ok(install.indexOf('sha256sum --check') < install.indexOf('sudo install'));
+  for (const file of ['.github/workflows/db-backup-daily.yml', '.github/workflows/db-restore-test.yml']) {
+    assert.match(read(file), /bash scripts\/ops\/install-age\.sh/);
+    assert.doesNotMatch(read(file), /apt-get install[^\n]* age\b/);
+  }
+});

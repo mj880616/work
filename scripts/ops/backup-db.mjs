@@ -16,7 +16,9 @@ export const KEEP_MONTHLY = 12;
 export const TOKEN_WARN_DAYS = 30;
 const TAG = /^db-(\d{4})(\d{2})(\d{2})$/;
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
-const AGE_RECIPIENT = /^age1[02-9ac-hj-np-z]{58}$/;
+// age 열쇠: 옛 방식(X25519) 또는 양자 내성(age-keygen이 AGE-SECRET-KEY-PQ-1…로 만든 것, 공개 열쇠는 1959자).
+const AGE_RECIPIENT = /^age1(?:[02-9ac-hj-np-z]{58}|pq1[02-9ac-hj-np-z]{1952})$/;
+const AGE_IDENTITY = /^AGE-SECRET-KEY-(?:PQ-)?1[02-9AC-HJ-NP-Z]{58}$/;
 const PROJECT_REF = /^[a-z]{20}$/;
 
 // 모드별로 꼭 있어야 하는 설정 이름. 값은 보지 않고 있는지만 본다.
@@ -40,7 +42,7 @@ export function invalidConfig(env, { selfRepo } = {}) {
   }
   if (env.DB_BACKUP_AGE_RECIPIENT && !AGE_RECIPIENT.test(env.DB_BACKUP_AGE_RECIPIENT.trim())) bad.push('DB_BACKUP_AGE_RECIPIENT');
   if (env.SUPABASE_PROJECT_REF && !PROJECT_REF.test(env.SUPABASE_PROJECT_REF.trim())) bad.push('SUPABASE_PROJECT_REF');
-  if (env.DB_BACKUP_AGE_IDENTITY && !/^AGE-SECRET-KEY-1[0-9A-Z]{58}$/.test(env.DB_BACKUP_AGE_IDENTITY.trim())) bad.push('DB_BACKUP_AGE_IDENTITY');
+  if (env.DB_BACKUP_AGE_IDENTITY && !AGE_IDENTITY.test(env.DB_BACKUP_AGE_IDENTITY.trim())) bad.push('DB_BACKUP_AGE_IDENTITY');
   return bad;
 }
 
