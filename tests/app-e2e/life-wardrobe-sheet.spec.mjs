@@ -76,8 +76,8 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     await reopen(); expect(originals()).toBe(1); expect(s.thumbCalls.filter(c => c.m === 'POST').length).toBe(1);
     // 같은 파일의 그림이 바뀜(고친 시각이 사본보다 새것) → 시트를 읽을 때 옛 사본을 지우고, 다음에 열 때 새로 만든다.
     s.sheet = sheet([], { stamp: 's2', pics: [{ id: PIC_ID, name: 'K-03.png', time: '2026-12-11T00:00:00Z' }] });
-    await reopen(); await expect.poll(() => s.thumbs.size).toBe(0);
-    await reopen(); expect(originals()).toBe(2); await expect.poll(() => s.thumbs.size).toBe(1); expect(errors).toEqual([]);
+    await reopen(); await expect.poll(() => s.thumbCalls.filter(c => c.m === 'DELETE').map(c => c.ids)).toEqual([[PIC_ID]]); // 지운 뒤에 찾은 그림은 이때 이미 새로 만든다
+    await reopen(); await expect.poll(() => s.thumbs.size).toBe(1); expect(originals()).toBe(2); expect(errors).toEqual([]);
   });
 
   test('한 벌: 그림만 크게 보이고 내 사진은 [원본 사진]을 누를 때만 그 아래 보이며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
