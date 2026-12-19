@@ -49,13 +49,17 @@ for(const width of [390,1280]){
   const errors=await boot(page,width);await go(page,'tasks');
   await page.locator('#gtTaskBody [data-gt-edit]').first().click();await expect(page.locator('#gtTaskModal')).toBeVisible();
   if(width>=761){
-   const due=await measure(page.locator('#gtEditDue'));expect(due.h).toBe(36);
-   for(const b of await page.locator('#gtTaskModal .gt-due-quick>button').all()){const m=await check(b,36,'기한 빠른 버튼');expect(m.top).toBe(due.top);expect(m.bottom).toBe(due.bottom);}
+   expect((await measure(page.locator('#gtEditDue'))).h).toBe(36);
+   for(const b of await page.locator('#gtTaskModal .gt-due-quick>button').all())await check(b,36,'기한 빠른 버튼');
+   // 자리 견주기는 한 순간에 함께 잰다(CC130): 따로 재면 그 사이 위쪽 줄이 늦게 붙어 칸 전체가 내려간 만큼 어긋나 보였다.
+   const row=await page.locator('#gtTaskModal').evaluate(m=>{const at=el=>{const r=el.getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom)}};
+    return {due:at(m.querySelector('#gtEditDue')),quick:[...m.querySelectorAll('.gt-due-quick>button')].map(at),del:at(m.querySelector('#gtDeleteBtn'))}});
+   expect(row.quick.length).toBeGreaterThan(0);for(const q of row.quick)expect(q).toEqual(row.due);
+   expect(row.del.top).toBeGreaterThan(row.due.bottom);
    // S51-13 TODO-폴드목록상세: PC 오른쪽 칸은 바꾸면 바로 저장이라 [저장]이 없고, 아래 줄은 [삭제]·[완료].
    // UI-창아래버튼통일(11/07): 창 아래 줄 버튼은 한 가족 — [삭제]·[완료]·[저장] 모두 같은 높이 — 2026-11-28부터 28px(모양은 sheet-footer-buttons.spec.mjs).
    await expect(page.locator('#gtSaveBtn')).toBeHidden();
-   const del=await check(page.locator('#gtDeleteBtn'),FOOT,'[삭제]');
-   expect(del.top).toBeGreaterThan(due.bottom);
+   await check(page.locator('#gtDeleteBtn'),FOOT,'[삭제]');
    await check(page.locator('#gtToggleBtn'),FOOT,'[완료]');
   }else{
    await check(page.locator('#gtSaveBtn'),FOOT,'할 일 수정 창 [저장]');
