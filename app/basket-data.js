@@ -65,23 +65,27 @@ export async function updateNote(id, changes, rt = window.KPTURuntime) {
   if (Object.hasOwn(changes, 'archived_at')) body.archived_at = changes.archived_at;
   return savedRow(await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}`, {method:'PATCH', prefer:'return=representation', body}));
 }
+// 요청 4488(CC130): 첫 쪽이 꽉 찼을 때만 다음 쪽들을 함께 묻는다(2쪽 → 4쪽씩). 한 쪽 받고 다음 쪽을 묻던 때는 글이 많을수록 기다림이 쪽 수만큼 이어졌다.
+// 순서는 쪽 차례 그대로 붙이고, 덜 찬 쪽이 끝이다. 하나라도 실패하면 예전처럼 전체가 실패다(일부만 보이지 않게).
+const PAGE_LANES = 4;
 async function pages(path, rt) {
   const result = [];
-  for (let offset = 0;; offset += PAGE_SIZE) {
-    const rows = await rt.api(`${path}&limit=${PAGE_SIZE}&offset=${offset}`);
-    result.push(...rows);
-    if (rows.length < PAGE_SIZE) return result;
+  for (let offset = 0, lanes = 1;; offset += PAGE_SIZE * lanes, lanes = Math.min(lanes * 2, PAGE_LANES)) {
+    const got = await Promise.all(Array.from({length: lanes}, (_, i) => rt.api(`${path}&limit=${PAGE_SIZE}&offset=${offset + i * PAGE_SIZE}`)));
+    for (const rows of got) { result.push(...rows); if (rows.length < PAGE_SIZE) return result; }
   }
 }
 // app_notes also holds notes, work lines and diary rows (MEMO-노트·JOURNAL-일지); each list reads one kind only.
 async function readKind(kind, fields, order, rt) {
   const scope = `workspace_id=eq.${workspace(rt)}`;
   const notes = await pages(`/rest/v1/app_notes?${scope}&kind=eq.${kind}&select=${fields}&order=${order}`, rt);
-  const links = [];
   // Read only links whose source is one of these notes, never task links.
-  for (let start = 0; start < notes.length; start += PAGE_SIZE) {
-    const ids = notes.slice(start, start + PAGE_SIZE).map(n => encodeURIComponent(n.id)).join(',');
-    links.push(...await pages(`/rest/v1/app_record_links?${scope}&note_id=in.(${ids})&select=id,note_id,status,summary,origin,project_id,organization_id,meeting_id,document_id,bundle_id,project:app_spaces(name),organization:app_suborganizations(name),meeting:app_meetings!app_record_links_meeting_id_fkey(title,series_name),document:app_documents(title,category),bundle:app_reference_bundles(name)&order=id.asc`, rt));
+  // 요청 4488: 글 100개 묶음마다 하나씩 차례로 묻지 않고 PAGE_LANES개씩 함께 묻는다(순서는 묶음 차례 그대로).
+  const links = [], groups = [];
+  for (let start = 0; start < notes.length; start += PAGE_SIZE) groups.push(notes.slice(start, start + PAGE_SIZE).map(n => encodeURIComponent(n.id)).join(','));
+  for (let at = 0; at < groups.length; at += PAGE_LANES) {
+    const got = await Promise.all(groups.slice(at, at + PAGE_LANES).map(ids => pages(`/rest/v1/app_record_links?${scope}&note_id=in.(${ids})&select=id,note_id,status,summary,origin,project_id,organization_id,meeting_id,document_id,bundle_id,project:app_spaces(name),organization:app_suborganizations(name),meeting:app_meetings!app_record_links_meeting_id_fkey(title,series_name),document:app_documents(title,category),bundle:app_reference_bundles(name)&order=id.asc`, rt)));
+    for (const rows of got) links.push(...rows);
   }
   return {notes, links};
 }

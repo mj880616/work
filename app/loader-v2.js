@@ -151,8 +151,9 @@
   // 앱 전체 잠금이 켜져 있거나 잠금 설정을 못 읽었으면 보내지 않는다(잠긴 동안 자료를 받지 않는다 — app-lock-whole 시험). 기다리지 않는다.
   const earlyLock=Promise.resolve(window.__KPTU_BOOT_MEMBERSHIP_PROMISE__).then(member=>member?.ok&&Array.isArray(member.rows)&&member.rows.length===1
     ?import('./feature-lock.js').then(m=>{void m.ready();return m}):null).catch(()=>null);
-  Promise.all([earlyLock,import('./home-first-reads.mjs')]).then(async([lock,reads])=>{
-    const paths=reads.homeFirstReadPaths(location.search);
+  // CC130: 식물·옷장으로 시작하면 노트 폴더 읽기도 같은 규칙(소속 확인 뒤, 앱 전체 잠금이 아닐 때만)으로 미리 보낸다(view-first-reads.mjs 한 곳의 주소).
+  Promise.all([earlyLock,import('./home-first-reads.mjs'),import('./view-first-reads.mjs'),window.__KPTU_BOOT_MEMBERSHIP_PROMISE__]).then(async([lock,reads,views,member])=>{
+    const paths=[...reads.homeFirstReadPaths(location.search),...views.viewFirstReadPaths(location.search,member?.rows?.[0]?.workspace_id)];
     if(!lock||!paths.length)return;
     await lock.ready();
     if(lock.appLocked())return;
