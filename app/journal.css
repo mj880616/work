@@ -1372,3 +1372,4 @@
 #appView #homeView .journal-urgent-list[hidden]{ display:none; }
 #appView #homeView .journal-urgent-late{ color:var(--kptu-danger); font-size:var(--ds-text-meta); }
 #appView #homeView .journal-urgent-promise .journal-item-open{ color:var(--kptu-danger); cursor:default; }
+#appView #homeView .journal-review-line + .journal-review-line{ border-top:var(--ds-line-width) solid var(--ds-line); }

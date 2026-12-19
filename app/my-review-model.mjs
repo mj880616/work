@@ -1,5 +1,6 @@
 // MY-주간월간정리 1단계(요청 #4182, 설계 docs/design/my-week-month.md, 사용자 결정 2026-12-12 "8절 추천대로"):
 // 나의 한 주 '돌아보기' — 노트 자동 폴더 '돌아보기' › 연 › 월 아래 주 노트 하나. 규칙만(AI 없음), 열 때 만든다(서버 예약 없음).
+// 2단계(요청 #4182 이어서, 설계 docs/design/my-week-month.md 9절): 달 돌아보기('12월 한 달') · [주|달] 전환 · 아직 안 끝난 주·달('지금까지') · 줄기(같은 사업·조직·회의 이름이 두 번 이상 나온 것을 한 줄로).
 // 이 파일은 순수 함수만 둔다(화면·서버 없음, Node 시험이 돈다).
 //   주 계산(일요일 시작, 이름 '12월 2주'), 재료 → 날짜별 타임라인, 타임라인 → 노트 본문(ed1), 다시 만들기 때 사람이 쓴 글 지키기,
 //   더 쓸 거리 제안(주 5개까지), 노트 metadata.review 모양(새 표·새 칸·DB 변경 없음 — 노트의 기존 metadata jsonb 한 칸).
@@ -17,6 +18,10 @@ export const PHOTO_SUGGEST_MIN = 6; // 사진 5장 넘게 찍은 날(설계 4절
 export const DIARY_LINE_MAX = 40;
 export const LINE_MAX = 80;
 export const TOP_MAX = 5;
+export const FLOW_MAX_WEEK = 5; // 줄기: 주 5줄기, 달 8줄기까지(규칙만, 억지로 묶지 않음 — 서로 다른 두 날 이상 나온 것만)
+export const FLOW_MAX_MONTH = 8;
+export const FLOW_HEAD = '흐름';
+export const MONTH_SUGGEST_BACK_DAYS = 31; // 달 제안은 지난 한 달 안의 날까지
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -37,6 +42,32 @@ export function reviewWeek(day) {
 }
 export const weekDaysOf = from => Array.from({length:7}, (_, i) => addDays(from, i));
 export const shiftReviewWeek = (from, step) => reviewWeek(addDays(from, step * 7));
+// ---- 달 ----
+// 한 달 = 토요일이 그 달에 드는 주들의 묶음(주 노트 이름·폴더와 같은 규칙이라 겹침도 빈틈도 없다). '12월 한 달' = 11/29(일)~12/26(토) 4주.
+// 12/27~1/2 주는 토요일이 1/2라 1월 달에 든다. 주를 달 노트의 주 묶음 머리로 쓴다.
+export function reviewMonth(day) {
+  const base = reviewWeek(day), same = w => w.year === base.year && w.month === base.month;
+  let first = base;
+  for (let w = reviewWeek(addDays(first.from, -7)); same(w); w = reviewWeek(addDays(first.from, -7))) first = w;
+  const weeks = [first];
+  for (let w = reviewWeek(addDays(weeks.at(-1).from, 7)); same(w); w = reviewWeek(addDays(weeks.at(-1).from, 7))) weeks.push(w);
+  const from = weeks[0].from, to = weeks.at(-1).to, md = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`, range = `${md(from)}–${md(to)}`;
+  const name = `${base.month}월 한 달`;
+  return {kind:'month', from, to, year:base.year, month:base.month, name, range, title:`${name} (${range})`, yearFolder:base.yearFolder, monthFolder:base.monthFolder, weeks};
+}
+export const shiftReviewMonth = (from, step) => reviewMonth(addDays(step < 0 ? from : reviewMonth(from).to, step < 0 ? -1 : 1));
+export const lastMonthOf = today => shiftReviewMonth(reviewMonth(today).from, -1);
+export const reviewPeriod = (kind, day) => (kind === 'month' ? reviewMonth(day) : reviewWeek(day));
+export const shiftReviewPeriod = (kind, from, step) => (kind === 'month' ? shiftReviewMonth(from, step) : shiftReviewWeek(from, step));
+export const periodOver = (period, today) => isDay(today) && today > period.to;
+// 달 첫 사흘(그 달 1~3일)만 홈 [하루]에 '지난달 돌아보기' 한 줄.
+export const homeMonthLineDay = today => isDay(today) && seoulParts(today).day <= 3;
+// 달에서 주로: 오늘이 든 주(달 안일 때) · 지난 달이면 마지막 주 · 앞날이면 첫 주.
+export function weekForMonth(month, today) {
+  const hit = month.weeks.find(w => today >= w.from && today <= w.to);
+  return hit || (isDay(today) && today < month.from ? month.weeks[0] : month.weeks.at(-1));
+}
+
 // 지난주(오늘이 든 주의 바로 앞 주)와 '주가 끝났나'.
 export const lastWeekOf = today => shiftReviewWeek(reviewWeek(today).from, -1);
 export const weekOver = (week, today) => isDay(today) && today > week.to;
@@ -62,11 +93,11 @@ function eventOn(e, day) {
   if (e.allDay) { const s = String(e.start).slice(0, 10), end = String(e.end || '').slice(0, 10) || s; return s <= day && (end > day || (end === s && s === day)); }
   return inDay(e.start, day);
 }
-export function buildTimeline(materials, from) {
+export function buildTimeline(materials, from, {days:span = 7} = {}) {
   const m = plain(materials) ? materials : {};
   const list = k => (Array.isArray(m[k]) ? m[k] : []);
   const photos = plain(m.photos) ? m.photos : {};
-  const days = weekDaysOf(from).map(day => {
+  const days = Array.from({length:span}, (_, i) => addDays(from, i)).map(day => {
     const items = [];
     const meetings = list('meetings').filter(x => inDay(x?.at, day));
     const used = new Set();
@@ -76,11 +107,11 @@ export function buildTimeline(materials, from) {
       const twin = meetings.find(x => !used.has(x.id) && norm(x.name) && (norm(x.name) === norm(title) || norm(title).includes(norm(x.name)) || norm(x.name).includes(norm(title))));
       if (twin) used.add(twin.id);
       const minutes = e.allDay ? 0 : (Date.parse(e.end || e.start) - Date.parse(e.start)) / 60000;
-      items.push({k:'event', at:e.allDay ? '' : e.start, time:e.allDay ? '종일' : clockOf(e.start), text:title, ev:{id:String(e.id || ''), cal:String(e.calendarId || 'primary')}, long:minutes > 60, place:oneLine(e.location, 40), report:!!twin});
+      items.push({k:'event', at:e.allDay ? '' : e.start, time:e.allDay ? '종일' : clockOf(e.start), text:title, body:'', ev:{id:String(e.id || ''), cal:String(e.calendarId || 'primary')}, long:minutes > 60, place:oneLine(e.location, 40), report:!!twin});
     }
-    for (const x of meetings) if (!used.has(x.id)) items.push({k:'meeting', at:x.at, time:clockOf(x.at), text:oneLine(x.name, LINE_MAX) || word('사업 보고'), sub:word('사업 보고')});
-    for (const x of list('orgs').filter(x => inDay(x?.at, day))) items.push({k:'org', at:x.at, time:'', text:oneLine(`${x.org ? x.org + ' · ' : ''}${x.text || ''}`, LINE_MAX), sub:word('조직 기록'), org:oneLine(x.org, 40)});
-    for (const x of list('projects').filter(x => x?.day === day)) items.push({k:'project', at:'', time:'', text:oneLine(`${x.project ? x.project + ' · ' : ''}${x.text || ''}`, LINE_MAX), project:oneLine(x.project, 40)});
+    for (const x of meetings) if (!used.has(x.id)) items.push({k:'meeting', at:x.at, time:clockOf(x.at), text:oneLine(x.name, LINE_MAX) || word('사업 보고'), body:'', sub:word('사업 보고')});
+    for (const x of list('orgs').filter(x => inDay(x?.at, day))) items.push({k:'org', at:x.at, time:'', text:oneLine(`${x.org ? x.org + ' · ' : ''}${x.text || ''}`, LINE_MAX), sub:word('조직 기록'), org:oneLine(x.org, 40), body:oneLine(x.text, LINE_MAX)});
+    for (const x of list('projects').filter(x => x?.day === day)) items.push({k:'project', at:'', time:'', text:oneLine(`${x.project ? x.project + ' · ' : ''}${x.text || ''}`, LINE_MAX), project:oneLine(x.project, 40), body:oneLine(x.text, LINE_MAX)});
     for (const w of list('work').filter(x => x?.day === day)) for (const line of (Array.isArray(w.lines) ? w.lines : [])) { const t = oneLine(line, LINE_MAX); if (t) items.push({k:'work', at:'', time:'', text:t}); }
     const diary = list('diary').find(x => x?.day === day);
     if (diary) items.push({k:'diary', at:'', time:'', text:diary.text == null ? '하루 기록' : (oneLine(diary.text, DIARY_LINE_MAX) || '하루 기록')});
@@ -102,7 +133,28 @@ export function buildTimeline(materials, from) {
   const add = name => { const k = oneLine(name, 40); if (k) tally.set(k, (tally.get(k) || 0) + 1); };
   for (const d of days) for (const i of d.items) { if (i.project) add(i.project); if (i.org) add(i.org); if (i.place) add(i.place); }
   const top = [...tally].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).slice(0, TOP_MAX);
-  return {from, to:addDays(from, 6), days, counts, top};
+  return {from, to:addDays(from, span - 1), days, counts, top, flows:buildFlows(days, span > 7 ? FLOW_MAX_MONTH : FLOW_MAX_WEEK)};
+}
+// ---- 줄기(사용자 2026-12-12 보충 "같은 사업·조직·회의가 이어진 흐름") ----
+// 같은 사업(프로젝트)·같은 담당조직·같은 일정/사업 보고 이름이 서로 다른 두 날 이상 나오면 한 줄기: '처음 → … → 마지막'을 날짜와 함께 한 줄로.
+// 규칙만(AI 없음). 이름이 같을 때만 묶고, 비슷한 이름을 짐작해 묶지 않는다. 많이 나온 것·먼저 나온 것 차례로 max개까지.
+const md = day => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+export function buildFlows(days, max = FLOW_MAX_WEEK) {
+  const by = new Map();
+  for (const d of days || []) for (const i of d.items) {
+    const [kind, name] = i.project ? ['p', i.project] : i.org ? ['o', i.org] : i.k === 'event' || i.k === 'meeting' ? ['m', i.text] : [null, ''];
+    const key = kind && norm(name) ? `${kind}:${norm(name)}` : '';
+    if (!key) continue;
+    if (!by.has(key)) by.set(key, {key, name, hits:[]});
+    by.get(key).hits.push({day:d.day, body:i.body && norm(i.body) !== norm(name) ? i.body : ''});
+  }
+  return [...by.values()].filter(f => new Set(f.hits.map(h => h.day)).size >= 2)
+    .sort((a, b) => b.hits.length - a.hits.length || a.hits[0].day.localeCompare(b.hits[0].day) || a.name.localeCompare(b.name, 'ko')).slice(0, max)
+    .map(f => ({key:f.key, name:oneLine(f.name, 40), n:f.hits.length, first:f.hits[0], last:f.hits.at(-1), text:flowText(f)}));
+}
+function flowText(f) {
+  const at = h => `${md(h.day)}${h.body ? ' ' + oneLine(h.body, 30) : ''}`;
+  return [at(f.hits[0]), ...(f.hits.length > 2 ? ['…'] : []), at(f.hits.at(-1))].join(' → ');
 }
 export const countsLine = c => `일정 ${c?.events || 0} · 기록 ${c?.records || 0} · 하루 기록 ${c?.diaryDays || 0}일 · 사진 ${c?.photos || 0}`;
 
@@ -110,9 +162,9 @@ export const countsLine = c => `일정 ${c?.events || 0} · 기록 ${c?.records 
 const RESULT_WORDS = /(회의|협의|면담|간담|미팅|교섭|방문|설명회|토론|워크숍)/;
 const WEEKEND = day => [0, 6].includes(seoulParts(day).weekday);
 // 오늘은 뺀다(홈 기록 제안과 겹침), 오늘에서 지난 14일 안의 지난 날만. dismissed(키 목록)는 이번 주 그만 보기.
-export function reviewSuggests(tl, {today, forget = 0, dismissed = []} = {}) {
+export function reviewSuggests(tl, {today, forget = 0, dismissed = [], back = SUGGEST_BACK_DAYS} = {}) {
   const off = new Set(Array.isArray(dismissed) ? dismissed : []);
-  const oldest = isDay(today) ? addDays(today, -SUGGEST_BACK_DAYS) : '';
+  const oldest = isDay(today) ? addDays(today, -back) : '';
   const okDay = day => isDay(today) && day < today && day >= oldest;
   const out = [];
   const push = s => { if (!off.has(s.key) && !out.some(o => o.key === s.key)) out.push(s); };
@@ -151,12 +203,25 @@ export function itemNode(i) {
 }
 export function timelineBlocks(tl) {
   const out = [];
-  for (const d of tl?.days || []) {
+  if (tl?.flows?.length) {
+    out.push(['flow', dayHead(FLOW_HEAD)]);
+    for (const f of tl.flows) out.push(['flow', para([text('⇢ ', true), text(f.name), text(` ${f.n}번 · `, true), text(f.text)])]);
+  }
+  const day = d => {
     const key = `d:${d.day}`;
     out.push([key, dayHead(d.label, !d.items.length)]);
     for (const i of d.items) {
       out.push([key, itemNode(i)]);
       if (i.report) out.push([key, para([text('▣ ↳ ', true), text(`${word('사업 보고')} 있음`)])]);
+    }
+  };
+  if (!tl?.weeks?.length) { for (const d of tl?.days || []) day(d); }
+  else {
+    // 달: 주 묶음 머리 아래 그 주의 날들. 기록이 없는 날은 줄이지 않고 건너뛰고, 아무것도 없는 주는 머리 한 줄에 '기록 없음'.
+    for (const w of tl.weeks) {
+      const days = (tl.days || []).filter(d => d.day >= w.from && d.day <= w.to), live = days.filter(d => d.items.length);
+      out.push([`w:${w.from}`, dayHead(`${w.name} · ${w.range}`, !live.length)]);
+      for (const d of live) day(d);
     }
   }
   out.push(['mine', dayHead(REVIEW_MINE)]);
@@ -213,16 +278,17 @@ export function mergeReview(current, oldBlocks, fresh, oldGone = []) {
 }
 
 // ---- 노트 metadata.review ----
-// {v:1, kind:'week', from, to, made_at, final, blocks:[[키, 지문]], gone:[[키, 지문]], counts, top:[[이름, 수]], photos:{날:수}, suggest:[…], dismissed:[키]}
+// {v:1, kind:'week'|'month', from, to, made_at, final, blocks:[[키, 지문]], gone:[[키, 지문]], counts, top:[[이름, 수]], photos:{날:수}, suggest:[…], dismissed:[키]}
 // final = 주가 끝난 뒤 한 번 굳힌 노트(그 뒤로는 사람이 [다시 만들기]를 누를 때만 다시 만든다).
 const SIG_RE = /^[0-9a-f]{14}$/;
-const KEY_RE = /^(d:\d{4}-\d{2}-\d{2}|mine)$/;
+const KEY_RE = /^(d:\d{4}-\d{2}-\d{2}|w:\d{4}-\d{2}-\d{2}|flow|mine)$/;
 const SUG_KEY = /^(ev:.{1,240}|ph:\d{4}-\d{2}-\d{2}|em:\d{4}-\d{2}-\d{2}|fg)$/;
 const int = v => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : 0);
 export function buildReviewMeta(input) {
-  if (!plain(input) || input.kind !== 'week' || !isDay(input.from) || !isDay(input.to)) return null;
-  if (reviewWeek(input.from).from !== input.from || addDays(input.from, 6) !== input.to) return null;
-  const out = {v:1, kind:'week', from:input.from, to:input.to};
+  if (!plain(input) || !['week', 'month'].includes(input.kind) || !isDay(input.from) || !isDay(input.to)) return null;
+  const period = reviewPeriod(input.kind, input.from);
+  if (period.from !== input.from || period.to !== input.to) return null;
+  const out = {v:1, kind:input.kind, from:input.from, to:input.to};
   if (typeof input.made_at === 'string' && Number.isFinite(Date.parse(input.made_at))) out.made_at = new Date(input.made_at).toISOString();
   out.final = input.final === true;
   const pairs = (list, max) => (Array.isArray(list) ? list : []).filter(b => Array.isArray(b) && KEY_RE.test(b[0]) && SIG_RE.test(b[1])).slice(0, max).map(b => [b[0], b[1]]);
@@ -249,17 +315,20 @@ export const shownSuggests = meta => (meta?.suggest || []).filter(s => !(meta.di
 
 // 한 주를 다시 만든 결과 하나: 본문 노드·metadata.review·글자(raw_text는 부르는 쪽이 ed-text toPlain으로).
 // old = 지금 노트(없으면 null). today = 오늘(한국 날짜).
-export function rebuildWeek({week, materials, old = null, today, final = null, now = new Date()}) {
-  const tl = buildTimeline(materials, week.from);
+export function rebuildReview({period, materials, old = null, today, final = null, now = new Date()}) {
+  const month = period.kind === 'month';
+  const tl = buildTimeline(materials, period.from, {days:month ? period.weeks.length * 7 : 7});
+  if (month) tl.weeks = period.weeks;
   const prev = old ? reviewOf(old) : null;
   const currentContent = old ? docContent(old.doc) : null;
   const merged = mergeReview(currentContent ?? (old ? textContent(old.raw_text) : null), prev?.blocks || [], timelineBlocks(tl), prev?.gone || []);
   const dismissed = prev?.dismissed || [];
-  const suggest = reviewSuggests(tl, {today, forget:materials?.forget, dismissed:[]}); // 그만 보기는 화면이 거른다(나중에 되살릴 수 있게 저장은 그대로)
-  const meta = buildReviewMeta({kind:'week', from:week.from, to:week.to, made_at:now.toISOString(), final:final ?? weekOver(week, today),
+  const suggest = reviewSuggests(tl, {today, forget:materials?.forget, dismissed:[], back:month ? MONTH_SUGGEST_BACK_DAYS : SUGGEST_BACK_DAYS}); // 그만 보기는 화면이 거른다(나중에 되살릴 수 있게 저장은 그대로)
+  const meta = buildReviewMeta({kind:period.kind, from:period.from, to:period.to, made_at:now.toISOString(), final:final ?? periodOver(period, today),
     blocks:merged.blocks, gone:merged.gone, counts:tl.counts, top:tl.top, photos:Object.fromEntries(tl.days.filter(d => d.photos).map(d => [d.day, d.photos])), suggest, dismissed});
   return {doc:{v:'ed1', doc:{type:'doc', content:merged.content}}, meta, timeline:tl};
 }
+export const rebuildWeek = ({week, ...rest}) => rebuildReview({period:week, ...rest});
 // 저장된 본문(ed1)의 맨 위 노드 목록. 본문 서식이 없는 옛 글이면 null.
 export function docContent(value) {
   const root = plain(value) && value.v === 'ed1' ? value.doc : (plain(value) && value.type === 'doc' ? value : null);
