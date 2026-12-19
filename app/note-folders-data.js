@@ -3,20 +3,20 @@
 // 기기 저장 없음. 노트가 어느 폴더에 있는지는 basket-data.js setNoteFolderRef(노트 metadata)가 적는다.
 import {isWorkChild, workEditBody, workBase} from './note-work-mirror.mjs';
 import {askDriveFollow} from './drive-follow.mjs';
+import {FIELDS_BASE, FIELDS_FULL, noteFoldersPath} from './view-first-reads.mjs';
 const ws = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw new Error('작업공간을 확인하지 못했어요.'); return encodeURIComponent(id); };
 // color: FOLDER-순서·색 ②(migration 20261104200500, 1~8 또는 null). note_sort: NOR1(migration 20261211000000, 폴더마다 정렬 changed·manual 또는 null).
 // 적용 전이면 그 칸 읽기가 400(42703)이라 뒤 칸부터 하나씩 빼고 다시 읽는다(readNoteFolders).
-const FIELDS_BASE = 'id,parent_id,name,sort_order,created_at';
 // WORKNOTE PR-2: 서버가 붙이는 거울 표시(record_role·record_ref, migration 20261210100000·20261214090000). 없는 DB(적용 전)면 이 두 칸부터 빼고 다시 읽는다.
-const FIELDS_MIRROR = FIELDS_BASE + ',record_role,record_ref';
+const FIELDS_MIRROR = FIELDS_BASE + ',record_role,record_ref'; // 맨 앞 묶음(FIELDS_FULL)의 칸은 view-first-reads.mjs 한 곳
 // NTP 노트 속성(migration 20261211080000): props_def(칸 세트)·table_view(표 설정). 적용 전이면 이 두 칸부터 빼고 다시 읽는다.
-const FIELDS_TRIES = [FIELDS_MIRROR + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
+const FIELDS_TRIES = [FIELDS_FULL, FIELDS_BASE + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
 const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort|props_def|table_view|record_role|record_ref/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 export async function readNoteFolders(rt = window.KPTURuntime) {
   try {
     let rows;
     for (let i = 0; ; i++) {
-      try { rows = await rt.api(`/rest/v1/app_note_folders?workspace_id=eq.${ws(rt)}&select=${FIELDS_TRIES[i]}&order=sort_order.asc,created_at.asc&limit=2000`); break; }
+      try { rows = await rt.api(noteFoldersPath(ws(rt), FIELDS_TRIES[i])); break; }
       catch (error) { if (i === FIELDS_TRIES.length - 1 || !missingColumn(error)) throw error; } // 칸 이름 때문에 거절됐으면 칸을 하나 빼고 다시. 그 밖의 오류는 아래 처리 그대로.
     }
     return {ready: true, folders: Array.isArray(rows) ? rows : []};
