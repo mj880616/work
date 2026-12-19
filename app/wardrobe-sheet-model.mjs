@@ -45,6 +45,7 @@ function parseCell(name, raw) {
   if (MEASURES.includes(name)) return parseMeasure(decimal(t)) ?? undefined;
   if (name === FIT) return FITS.includes(t) ? t : undefined;
   if (name === KIND || name === '색' || name === '두께') return cut(t, 20);
+  if (name === '사이즈') return cut(t.replace(/^(\d+)\.0+$/, '$1'), TEXT_MAX); // 시트가 숫자로 본 82는 82.0으로 온다
   return cut(t, name === NAME ? TITLE_MAX : TEXT_MAX);
 }
 // 사진·그림 칸: 드라이브 링크나 파일 id면 {id}, 파일 이름이면 {name}. 다른 주소는 읽지 않는다.
@@ -163,19 +164,28 @@ function alike(a, b) {
 // ---------- 줄과 옷 잇기 ----------
 const plain = v => clean(v).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const nameKey = (name, brand) => { const n = plain(name), b = plain(brand); return b && n.startsWith(b) && n.length > b.length ? n.slice(b.length) : n; };
+// 사이즈는 단위·'표기사이즈' 같은 덧말을 떼고 본다(33 = 33인치).
+const sizeKey = v => plain(clean(v).replace(/(\d)\.0+$/, '$1').replace(/표기|사이즈|인치|inch|호$|["″]/gi, ''));
+// 옷 이름에 덧붙인 것(괄호 글, 색 낱말, 사이즈)을 떼고 남는 이름. 색·사이즈는 따로 견주므로 이름에서는 없는 것으로 본다.
+function coreName(name, brand, size) {
+  const words = clean(name).replace(/[([（][^)\]）]*[)\]）]/g, ' ').split(/\s+/).filter(w => w && sizeKey(w) !== (sizeKey(size) || ' ') && !(colorCss(w) && !shapeWord(w)) && !/^(라이트|다크|연|진)$/.test(w));
+  return nameKey(words.join(' '), brand);
+}
+const shapeWord = w => shapeOf(w) !== 'hanger';
 function compare(item, cloth) {
-  const a = item.values, b = cloth.now, brand = [plain(a['브랜드']), plain(b['브랜드'])], size = [plain(a['사이즈']), plain(b['사이즈'])];
+  const a = item.values, b = cloth.now, brand = [plain(a['브랜드']), plain(b['브랜드'])], size = [sizeKey(a['사이즈']), sizeKey(b['사이즈'])];
   const color = [a['색'] && (colorCss(a['색']) || plain(a['색'])), b['색'] && (colorCss(b['색']) || plain(b['색']))];
   const names = [nameKey(a[NAME], a['브랜드'] || b['브랜드']), nameKey(b[NAME], a['브랜드'] || b['브랜드'])];
   const eq = ([x, y]) => !!x && x === y, clash = ([x, y]) => !!x && !!y && x !== y;
   const words = v => new Set(clean(v).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1)), mine = words(a[NAME]);
   const near = eq(names) || (names[0] && names[1] && (names[0].includes(names[1]) || names[1].includes(names[0]))) || [...words(b[NAME])].some(w => mine.has(w));
   const shape = [a[KIND] ? shapeOf(a[KIND]) : 'hanger', b[KIND] ? shapeOf(b[KIND]) : 'hanger'], other = !shape.includes('hanger') && shape[0] !== shape[1];
+  const core = [coreName(a[NAME], a['브랜드'] || b['브랜드'], a['사이즈']), coreName(b[NAME], a['브랜드'] || b['브랜드'], b['사이즈'])];
   const equal = [brand, size, color].filter(eq).length, clashes = [brand, size, color].filter(clash).length;
   return {
-    sure: !other && eq(names) && !clashes && equal > 0,
+    sure: !other && !clashes && equal > 0 && (eq(names) || (eq(core) && eq(color) && equal > 1)),
     maybe: !other && (near || (!clash(brand) && !clash(size) && (!clash(color) || eq(brand)))),
-    score: (eq(names) ? 8 : near ? 4 : 0) + equal * 2 - clashes,
+    score: (eq(names) ? 8 : eq(core) ? 6 : near ? 4 : 0) + equal * 2 - clashes,
   };
 }
 // items = readItems().items, clothes = [{id, code(이어진 코드 또는 null), now:{이름·종류·브랜드·색·사이즈 글자}}], gone = 앱에서 삭제한 옷의 코드.
