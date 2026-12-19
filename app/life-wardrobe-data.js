@@ -1,13 +1,14 @@
 // LIFE-L2 생활 › 옷장의 서버 길(요청 4634번, 설계 docs/design/life-tab.md 4절 — 확정 5번 '지금처럼 노트에 저장, 화면만 생활 전용').
 // 새 저장소 없음: 옷 = 노트(basket-data.js 소유자 RLS 길), 종류 = 하위 폴더, 칸 = 폴더 속성(옷장 틀), 옷장 표시 = 폴더 보기 설정 life(note-folders-data.js).
 // 화면은 이 파일의 함수만 부른다. 기기 저장 없음.
-import {readFolderNotes, readNoteDoc, createNoteDoc, setNoteFolderRef, saveNoteSheet} from './basket-data.js';
+import {readFolderNotes, readNoteDoc, createNoteDoc, setNoteFolderRef, saveWardrobeNote} from './basket-data.js';
 import {readNoteFolders, createNoteFolder, deleteNoteFolder, setNoteFolderTableView, setNoteFolderProps} from './note-folders-data.js';
 import {templateDef, effectiveProps, propsDef} from './note-props-model.mjs';
 import {noteFolderId} from './note-tree.mjs';
 import {nextSortOrder, folderSiblings} from './library-tree.js';
 import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withDetailProps, withMeasureProps, wardrobeSourceView, kindChoices, kindFolders, kindOf, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
 import {COLOR_NOTE, KIND, clothId, isFileId, kindFor, mergeItem, readItems, sourceValue, ROOT_PROPS} from './wardrobe-sheet-model.mjs';
+import {outfitFolders, outfitGone, outfitId, mergeOutfit, readOutfits} from './wardrobe-outfit-model.mjs';
 import {lifeOf} from './life-folders.mjs';
 
 export const WARDROBE_NAME = '옷장';
@@ -113,7 +114,7 @@ export async function readSheet(source, {force = false} = {}, rt = window.KPTURu
   const got = await askSheet({action: 'read', sheet: source.sheet, ...(source.folder ? {folder: source.folder} : {}), ...(!force && source.stamp ? {stamp: source.stamp} : {})}, rt);
   if (got?.same === true) return {same: true};
   if (!Array.isArray(got?.rows) || typeof got.stamp !== 'string') throw new Error('시트를 읽지 못했어요.');
-  return {stamp: got.stamp, over: got.over === true, ...readItems(got.rows, got.pics)};
+  return {stamp: got.stamp, over: got.over === true, outfits: readOutfits(got.outfits), ...readItems(got.rows, got.pics)};
 }
 // 연결 저장. 옷장 폴더가 아직 없으면 만든다. 바뀐 폴더 목록을 돌려준다.
 export async function saveSource(folders, source, rt = window.KPTURuntime) {
@@ -148,7 +149,7 @@ export async function applySheet(folders, jobs, {line = (id, run) => run(), isCu
     const to = placeOf(at(kinds.get((item.values[KIND] || '') + (id ? '' : '+'))), out.folders);
     if (!id) {
       const next = mergeItem(null, item, null, to), noteId = await clothId(ws, a.root.id, item.code);
-      try { out.rows.push({row: await createNoteDoc({id: noteId, title: next.title, raw_text: '', folder: at(to.id), props: next.props, wardrobe_sheet: next.sheet}, rt), changed: true, made: true}); }
+      try { out.rows.push({row: await createNoteDoc({id: noteId, title: next.title, raw_text: '', folder: at(to.id), props: next.props, wardrobe: {sheet: next.sheet}}, rt), changed: true, made: true}); }
       catch (error) {
         if (error?.status !== 409) throw error;
         const row = await readNoteDoc(noteId, rt); // 다른 기기가 먼저 만들었으면 그 옷을 쓰고, 안 보이면 휴지통에 있는 것이다
@@ -157,18 +158,69 @@ export async function applySheet(folders, jobs, {line = (id, run) => run(), isCu
       return;
     }
     let changed = false, moved = false;
-    const row = await line(id, () => saveNoteSheet(id, fresh => {
+    const row = await line(id, () => saveWardrobeNote(id, fresh => {
       const here = noteFolderId(fresh, out.folders), kind = here && kindOf(here, a.root.id, out.folders), from = {...placeOf(at(here) || a.root, out.folders), name: at(kind)?.name || null};
       // 종류 폴더 안 더 깊은 폴더에 있는 옷은 같은 종류면 그 자리에 둔다.
       const next = mergeItem(fresh, item, from, to);
       changed = next.changed; moved = !!next.kind;
-      return next.same ? null : {title: next.title, props: next.props, sheet: next.sheet, folder: next.kind && at(next.kind.id)};
+      return next.same ? null : {title: next.title, props: next.props, wardrobe: {sheet: next.sheet}, folder: next.kind && at(next.kind.id)};
     }, rt));
     if (row) out.rows.push({row, changed, moved, made: false});
   };
+  await inFours(jobs, one, isCurrent, out);
+  return out;
+}
+async function inFours(jobs, one, isCurrent, out) {
   const queue = [...jobs];
   await Promise.all(Array.from({length: 4}, async () => {
     while (queue.length && isCurrent()) { const job = queue.shift(); try { await one(job); } catch { out.failed++; } }
   }));
+}
+
+// ---------- 코디(요청 4756번, 설계 docs/design/wardrobe-outfit.md): '옷장/코디' 하위 폴더의 노트 하나 = 코디 한 벌 ----------
+async function ensureOutfitFolder(root, folders, rt) {
+  const has = outfitFolders(root.id, folders)[0]; if (has) return {folders, folder: has};
+  const row = await createNoteFolder({name: OUTFIT_FOLDER, parent_id: root.id, sort_order: sortOrder(folders, root.id)}, rt), folder = {props_def: null, table_view: null, ...row};
+  return {folders: [...folders, folder], folder};
+}
+// 새 코디 저장. 돌려줌 {folders, note}.
+export async function createOutfit(folders, {name, outfit}, rt = window.KPTURuntime) {
+  const a = await ensureRoot(folders, rt), b = await ensureOutfitFolder(a.root, a.folders, rt);
+  return {folders: b.folders, note: await createNoteDoc({title: name, raw_text: '', folder: b.folder, wardrobe: {outfit}}, rt)};
+}
+// 시트 '코디' 탭 줄 반영. jobs = [{item, id|null}], ids = 코드 → 옷 노트 id. 입을 옷을 하나도 못 찾은 새 줄은 만들지 않는다(skipped).
+// 같은 이름은 늘 같은 노트 id라 두 번 읽어도 하나만 생기고, 휴지통에 있으면(서버가 거절하는데 안 보임) 만들지 않고 gone에 적는다.
+export async function applyOutfits(folders, jobs, ids, {gone = [], line = (id, run) => run(), isCurrent = () => true} = {}, rt = window.KPTURuntime) {
+  const out = {folders, rows: [], failed: 0, gone: [], skipped: 0}; if (!jobs.length) return out;
+  const a = await ensureRoot(folders, rt), ws = rt.context.read()?.workspace?.id, dropped = new Set(gone); out.folders = a.folders;
+  const todo = [];
+  for (const job of jobs) {
+    if (job.id) { todo.push(job); continue; }
+    const newId = await outfitId(ws, a.root.id, job.item.key); if (dropped.has(outfitGone(newId))) continue;
+    if (mergeOutfit(null, job.item, ids).empty) out.skipped++; else todo.push({...job, newId});
+  }
+  if (!todo.length) return out;
+  const b = await ensureOutfitFolder(a.root, a.folders, rt); out.folders = b.folders;
+  const defsOf = id => effectiveProps(id, out.folders);
+  await inFours(todo, async ({item, id, newId}) => {
+    if (!id) {
+      const next = mergeOutfit(null, item, ids, defsOf(b.folder.id));
+      try { out.rows.push({row: await createNoteDoc({id: newId, title: next.title, raw_text: next.why, folder: b.folder, props: next.props, wardrobe: {outfit: next.outfit, sheet: next.sheet}}, rt), changed: true, made: true}); }
+      catch (error) {
+        if (error?.status !== 409) throw error;
+        const row = await readNoteDoc(newId, rt);
+        if (row) out.rows.push({row, changed: true, made: false}); else out.gone.push(outfitGone(newId));
+      }
+      return;
+    }
+    let changed = false;
+    const row = await line(id, () => saveWardrobeNote(id, fresh => {
+      const next = mergeOutfit(fresh, item, ids, defsOf(noteFolderId(fresh, out.folders) || b.folder.id));
+      changed = next.changed;
+      return next.same ? null : {props: next.props, ...(fresh.doc ? {} : {raw_text: next.why}), wardrobe: {outfit: next.outfit, sheet: next.sheet}};
+    }, rt));
+    if (row) out.rows.push({row, changed, made: false});
+  }, isCurrent, out);
   return out;
 }
+export async function goneOutfits(root, keys, rt = window.KPTURuntime) { return Promise.all(keys.map(async key => outfitGone(await outfitId(rt.context.read()?.workspace?.id, root.id, key)))); }

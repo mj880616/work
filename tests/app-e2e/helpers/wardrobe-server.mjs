@@ -1,6 +1,7 @@
 // LIFE-L2(요청 #4634): 생활 › 옷장이 쓰는 서버 길을 흉내 내는 가짜 서버(시험 메모리). 가짜 이름·값만. openHome의 beforeLoad로 설치한다.
 // - 노트 폴더 보기 설정 함수는 운영 판(20261218091000_note_folder_life)처럼 life를 작업공간에 값마다 폴더 하나만 받는다.
 // - 노트 고치기는 읽은 판(updated_at)이 같을 때만 1행이 바뀐다. fail(요청 종류) = 한 번 거절할 일 이름 모음.
+import { deflateSync } from 'node:zlib';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 export const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const P = Object.fromEntries([['brand', '브랜드'], ['size', '사이즈'], ['price', '가격'], ['color', '색'], ['spring', '봄'], ['summer', '여름'], ['fall', '가을'], ['winter', '겨울'], ['bought', '산 날']].map(([k, name], i) => [k, { id: `p_cloth00${i}`, name }]));
@@ -10,6 +11,16 @@ export const DEF = [{ ...P.brand, type: 'text' }, { ...P.size, type: 'text' }, {
   { ...P.color, type: 'select', options: [{ id: GRAY, name: '회색', color: 8 }, { id: NAVY, name: '남색', color: 1 }] }, ...['spring', 'summer', 'fall', 'winter'].map(k => ({ ...P[k], type: 'check' }))];
 export const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M20 10 L80 10 L85 90 L15 90 Z" fill="#c8b48c" stroke="#333"/></svg>';
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+// 투명 배경 그림(100 × 100). boxes = [[x, y, 폭, 높이, [r,g,b]]]. 시트 그림처럼 옷이 그림의 일부만 차지한다.
+export function artPng(boxes, n = 100) {
+  const raw = Buffer.alloc(n * (n * 4 + 1));
+  for (const [x, y, w, h, [r, g, b]] of boxes) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) raw.set([r, g, b, 255], j * (n * 4 + 1) + 1 + i * 4);
+  const table = Array.from({ length: 256 }, (_, k) => { for (let i = 0; i < 8; i++) k = k & 1 ? 0xedb88320 ^ (k >>> 1) : k >>> 1; return k >>> 0; });
+  const chunk = (name, data) => { const body = Buffer.concat([Buffer.from(name), data]), out = Buffer.alloc(body.length + 8); out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE((body.reduce((c, v) => table[(c ^ v) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0, body.length + 4); return out; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(n, 0); head.writeUInt32BE(n, 4); head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
 
 export const note = (id, title, folder, extra = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: '', occurred_at: '2026-10-01T01:00:00Z', created_at: '2026-10-01T01:00:00Z', updated_at: '2026-10-01T01:00:00Z',
   archived_at: null, ai_export_allowed: true, attachments: [], metadata: folder ? { folder_id: folder } : {}, doc: null, tags: [], props: null, parent_note_id: null, record_kind: null, record_ref: null, ...extra });
@@ -23,7 +34,7 @@ export const clothes = () => [
   note(U(105), '다른 노트', U(5)),
 ];
 
-export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null, sheet = null, picBody = null, picDelay = 0 } = {}) {
+export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null, sheet = null, pictures = {}, picBody = null, picDelay = 0 } = {}) {
   const s = { folders, notes, trash: [], writes: [], views: [], uploads: 0, sheet, sheetCalls: [], fail: new Set(), hold: null, picDelay };
   let clock = 0, seq = 500;
   const stamp = () => `2026-10-06T01:00:${String(++clock % 60).padStart(2, '0')}.${String(clock).padStart(3, '0')}Z`;
@@ -81,12 +92,12 @@ export function wardrobeServer(page, { folders = closet(), notes = clothes(), ta
       const q = new URL(r.request().url()).searchParams, action = q.get('action'); s.sheetCalls.push(Object.fromEntries(q));
       if (action === 'picture') {
         s.picNow = (s.picNow || 0) + 1; s.picPeak = Math.max(s.picPeak || 0, s.picNow);
-        return new Promise(ok => setTimeout(ok, s.picDelay || 0)).then(() => { s.picNow--; return r.fulfill({ status: 200, contentType: 'image/png', body: picBody || PNG }); });
+        return new Promise(ok => setTimeout(ok, s.picDelay || 0)).then(() => { s.picNow--; return r.fulfill({ status: 200, contentType: 'image/png', body: pictures[q.get('file_id')] || picBody || PNG }); });
       }
       if (s.sheet?.error) return json(r, { ok: false, error: s.sheet.error }, 422);
       if (action === 'pick') return json(r, { files: (q.get('kind') === 'sheet' ? [{ id: SHEET_ID, name: '가상 옷 시트' }, { id: 'sheetFileBBBBBBBBBBBBBBBB', name: '<b>가상</b> 다른 시트' }] : [{ id: FOLDER_ID, name: '가상 그림 폴더' }]).filter(f => f.name.includes(q.get('q') || '')) });
       if (q.get('stamp') === s.sheet.stamp) return json(r, { same: true, stamp: s.sheet.stamp });
-      return json(r, { stamp: s.sheet.stamp, rows: s.sheet.rows, over: false, pics: s.sheet.pics || [] });
+      return json(r, { stamp: s.sheet.stamp, rows: s.sheet.rows, over: false, pics: s.sheet.pics || [], ...(s.sheet.outfits ? { outfits: s.sheet.outfits } : {}) });
     });
     await page.route(u => u.origin === SB && /\/rpc\/app_trash_(list|restore)$/.test(u.pathname), r => {
       const b = r.request().postDataJSON(); if (b?.p_kind !== 'note') return r.fallback();

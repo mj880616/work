@@ -55,17 +55,24 @@ const letters = xml => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<
 const column = ref => [...(String(ref).match(/^[A-Z]{1,3}/)?.[0] || '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
 
 // 탭 하나 → {rows: 글자 칸 줄들(빈 줄 빠짐), over: 줄 상한을 넘었나}. 그 이름의 탭이 없으면 null.
-export async function readTab(bytes, tab, { maxRows = 501, maxCols = 40, maxCell = 300, maxXml = XML_MAX } = {}) {
+export const readTab = async (bytes, tab, { maxXml = XML_MAX, ...limits } = {}) => (await openBook(bytes, { maxXml }))(tab, limits);
+// 한 파일에서 탭을 여럿 읽을 때: 목차·공용 글자는 한 번만 풀고, 풀어 낸 크기 상한도 탭을 합쳐서 센다.
+export async function openBook(bytes, { maxXml = XML_MAX } = {}) {
   const file = zip(bytes, maxXml);
   const book = await file('xl/workbook.xml'), rels = await file('xl/_rels/workbook.xml.rels');
   if (!book || !rels) throw bad();
+  let words = null;
+  const sharedOnce = () => words ||= file('xl/sharedStrings.xml').then(x => x ? [...x.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m => letters(m[1] || '')) : []);
+  return (tab, limits) => readSheet(tab, { file, book, rels, sharedOnce }, limits);
+}
+async function readSheet(tab, { file, book, rels, sharedOnce }, { maxRows = 501, maxCols = 40, maxCell = 300 } = {}) {
   const found = [...book.matchAll(/<sheet\b([^>]*)>/g)].map(m => m[1]).find(t => attr(t, 'name').trim() === tab);
   if (!found) return null;
   const rid = attr(found, 'r:id'), rel = [...rels.matchAll(/<Relationship\b([^>]*)>/g)].map(m => m[1]).find(t => attr(t, 'Id') === rid);
   const target = rel ? attr(rel, 'Target') : '';
   const sheet = target ? await file(target.startsWith('/') ? target.slice(1) : 'xl/' + target) : null;
   if (sheet === null) throw bad();
-  const strings = await file('xl/sharedStrings.xml'), shared = strings ? [...strings.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m => letters(m[1] || '')) : [];
+  const shared = await sharedOnce();
   const rows = []; let over = false;
   for (const r of sheet.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const cells = [];
