@@ -66,7 +66,7 @@ import {urgentLine, readUrgentPromises} from './home-urgent-model.mjs'; // HOME-
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
 import {myFeaturesOrNull} from './my-features.js';
 import {notify} from './small-notice.js';
-import {lastWeekOf, homeLineDay as reviewLineDay} from './my-review-model.mjs'; // MY-주간월간정리 1단계: [하루] '지난주 돌아보기' 한 줄(일·월요일만)
+import {lastWeekOf, lastMonthOf, homeLineDay as reviewLineDay, homeMonthLineDay as reviewMonthLineDay} from './my-review-model.mjs'; // MY-주간월간정리 1단계: [하루] '지난주 돌아보기' 한 줄(일·월요일만)
 import {sendEvents, sendDone} from './home-day-picks-model.mjs';
 import {RECORD_ONE_FROM} from './record-window-model.mjs'; // ORG/BIZ-기록하나로: 전환 주부터 보고 표 = 창 부품(옛 주는 옛 화면 그대로)
 import {keepMenus} from './anchored-menu.js';
@@ -653,27 +653,31 @@ function renderDay() {
 let reviewBusy = false;
 function renderReviewLine() {
   const slot = reviewSlot; // HOME-오늘한장: '오늘 한 장' 칸 안 요일 줄 자리(칸이 붙인다)
-  const today = todayKey(), show = selected === today && reviewLineDay(today) && !homeCardOff('review');
-  const want = show ? lastWeekOf(today) : null, key = want ? want.from : '';
-  if (slot.dataset.week === key && slot.childElementCount === (want ? 1 : 0)) return;
+  const today = todayKey(), show = selected === today && !homeCardOff('review');
+  // 일·월요일: 지난주 한 줄. 달 첫 사흘(1~3일): 지난달 한 줄(2단계). 둘이 겹치는 날은 두 줄.
+  const wants = show ? [reviewLineDay(today) && {kind:'week', label:'지난주', period:lastWeekOf(today)}, reviewMonthLineDay(today) && {kind:'month', label:'지난달', period:lastMonthOf(today)}].filter(Boolean) : [];
+  const key = wants.map(w => `${w.kind}:${w.period.from}`).join('|');
+  if (slot.dataset.week === key && slot.childElementCount === wants.length) return;
   slot.dataset.week = key;
-  slot.hidden = !want; // 빈 자리는 칸 사이 틈도 만들지 않게 아예 숨김(카드 맨 위 빈 띠 없음)
-  if (!want) { slot.replaceChildren(); return; }
-  const row = document.createElement('div'); row.className = 'journal-review-line'; row.dataset.homeReview = want.from;
-  row.innerHTML = `<button type="button" class="row-act journal-review-go" data-home-review-open aria-label="지난주 돌아보기 열기 — ${want.name}"><span class="journal-review-name">지난주 돌아보기</span><span class="journal-review-week">${want.name}</span><span class="journal-forget-go" aria-hidden="true">›</span></button><button type="button" class="icon-btn journal-review-off" data-home-off-hide="review" aria-label="'지난주 돌아보기' 줄 끄기">×</button>`;
-  row.querySelector('[data-home-review-open]').addEventListener('click', async event => {
-    const button = event.currentTarget; if (reviewBusy) return;
-    reviewBusy = true; button.disabled = true; button.setAttribute('aria-busy', 'true');
-    try {
-      const [{ensureWeekNote}, tasks, open] = await Promise.all([import('./my-review-data.js'), import('./basket-note-tasks.js'), import('./source-open.js')]);
-      const {note} = await ensureWeekNote(want.from, rt);
-      // 다른 화면에서 노트 열기의 공용 길: 머리 '‹ 홈', 뒤로가기 한 번 = 홈(UI-돌아가기머리줄).
-      tasks.requestNoteDocFrom(note.id, {view:'home', id:'review'}, rt); await open.openOnScreen('basket');
-    } catch (error) { notify(error?.message || '돌아보기를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
-    finally { reviewBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
-  });
-  row.querySelector('[data-home-off-hide]').addEventListener('click', () => hideHomeCard('review'));
-  slot.replaceChildren(row);
+  slot.hidden = !wants.length; // 빈 자리는 칸 사이 틈도 만들지 않게 아예 숨김(카드 맨 위 빈 띠 없음)
+  if (!wants.length) { slot.replaceChildren(); return; }
+  slot.replaceChildren(...wants.map(({kind, label, period}) => {
+    const row = document.createElement('div'); row.className = 'journal-review-line'; row.dataset.homeReview = period.from; if (kind === 'month') row.dataset.homeReviewKind = 'month';
+    row.innerHTML = `<button type="button" class="row-act journal-review-go" data-home-review-open aria-label="${label} 돌아보기 열기 — ${period.name}"><span class="journal-review-name">${label} 돌아보기</span><span class="journal-review-week">${period.name}</span><span class="journal-forget-go" aria-hidden="true">›</span></button><button type="button" class="icon-btn journal-review-off" data-home-off-hide="review" aria-label="'${label} 돌아보기' 줄 끄기">×</button>`;
+    row.querySelector('[data-home-review-open]').addEventListener('click', async event => {
+      const button = event.currentTarget; if (reviewBusy) return;
+      reviewBusy = true; button.disabled = true; button.setAttribute('aria-busy', 'true');
+      try {
+        const [{ensureReviewNote}, tasks, open] = await Promise.all([import('./my-review-data.js'), import('./basket-note-tasks.js'), import('./source-open.js')]);
+        const {note} = await ensureReviewNote(kind, period.from, rt);
+        // 다른 화면에서 노트 열기의 공용 길: 머리 '‹ 홈', 뒤로가기 한 번 = 홈(UI-돌아가기머리줄).
+        tasks.requestNoteDocFrom(note.id, {view:'home', id:'review'}, rt); await open.openOnScreen('basket');
+      } catch (error) { notify(error?.message || '돌아보기를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+      finally { reviewBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
+    });
+    row.querySelector('[data-home-off-hide]').addEventListener('click', () => hideHomeCard('review'));
+    return row;
+  }));
 }
 window.addEventListener(HOME_OFF_EVENT, () => renderReviewLine());
 // HOME-하루채우기: 고른 날·그 주 일정(사진 정렬의 일정 시간)·②·③ 서버 결과를 세 칸에 넘긴다.

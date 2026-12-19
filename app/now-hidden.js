@@ -5,6 +5,7 @@ import {bindRowSwipe} from './row-swipe.js';
 import {hoverButtonsHtml} from './now-row-acts.js';
 import {openRowMenu, appMenuPoint} from './row-menu.js';
 import {notify} from './small-notice.js';
+import {freshRead} from './quick-act.js';
 import {hiddenEntries, withoutEntry, HIDDEN_LIMIT, UNHIDE_LABEL, UNHIDE_TEXT, HIDDEN_EMPTY} from './now-hidden-model.mjs';
 // S70-62 READ-밀기메뉴 [숨긴 글](명진 11/26 07:41 "근데 숨기기는 어떻게 다시 보지?"): 읽을 거리 머리 ⋯ [숨긴 글] 칸. 이 칸(box)의 유일한 그리기 주인.
 // - 목록 = 내가 숨긴 글(뉴스 hidden_at · 사회운동 관심 없음), 최근 숨긴 것 먼저 100개. 원본은 서버 표시 표(작업공간 주인 RLS) — 기기 저장 없음.
@@ -20,7 +21,8 @@ export function createNowHidden({box, rowOf, colsOf, onOpen = () => {}, onChange
   async function load() {
     const my = ++seq;
     try {
-      const got = await readHiddenArticles({newsCols: colsOf('news'), postCols: colsOf('outside'), limit: HIDDEN_LIMIT});
+      // 방금 누른 [숨기기]가 서버에 들어간 뒤에 읽는다(먼저 읽으면 방금 숨긴 글이 빠진 목록이 그대로 남는다).
+      const got = await freshRead(() => readHiddenArticles({newsCols: colsOf('news'), postCols: colsOf('outside'), limit: HIDDEN_LIMIT}));
       if (my !== seq) return;
       entries = hiddenEntries(got, {mine: canDeleteNews}); loaded = true; failed = false;
     } catch { if (my === seq && !loaded) failed = true; }
