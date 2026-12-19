@@ -3616,7 +3616,8 @@ async function runReviewReport(ctx: Ctx, input: ReviewReportInput, deps: RadarDe
   const diary = new Map(records.filter((r) => r.kind === "diary").map((r) => [r.day, r.text]));
   const report = parseReviewReport(outputText(result.raw) ?? "", { period, today, lanes, material, diary });
   if (!report) return without("ai_invalid_response");
-  deps.log("review_report_done", { lines: material.lines, lanes: lanes.lanes.length, weeks: report.weeks.length, days: report.days.length, quotes: report.quotes.length, asks: report.asks.length, partial: partial || material.partial });
+  const counts = { rows: material.lines, moved: lanes.lanes.length, weeks: report.weeks.length, days: report.days.length, quotes: report.quotes.length, asks: report.asks.length };
+  deps.log("review_report_done", counts);
   const { asks: shown, ...text } = report;
   return reply({ report: text, asks: shown });
 }
