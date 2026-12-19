@@ -1,7 +1,7 @@
 // X2-2 노트 기록 계산(app/note-timeline-model.mjs): 폴더 물려받기·날짜 묶음·한 문장 요약·저장 몸통 검사(서버 검사와 같은 규칙).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {timelineDefOf, groupByDay, timelineSummary, dayHead, entryBody, validateTimelineDef, timelineTemplate, notePhotoFiles, entryLine, parseNum} from '../app/note-timeline-model.mjs';
+import {timelineDefOf, groupByDay, timelineSummary, dayHead, entryBody, validateTimelineDef, timelineTemplate, notePhotoFiles, entryLine, parseNum, mergeInput} from '../app/note-timeline-model.mjs';
 
 const PLANT = timelineTemplate('plant');
 
@@ -55,4 +55,18 @@ test('photos, line text and numbers', () => {
   assert.equal(entryLine({marks: ['measure', 'issue'], nums: {measure: 72}, memo: '큰 화분\n둘째 줄'}, PLANT), '키 72cm · 문제 · 큰 화분');
   assert.equal(entryLine({marks: [], photo_files: ['a', 'b']}, PLANT), '사진 2장');
   assert.equal(parseNum('1,200'), 1200); assert.equal(parseNum(''), null); assert.ok(Number.isNaN(parseNum('1.2.3')));
+});
+
+test('기록 합치기: 같은 날은 아이콘·숫자를 합치고, 다른 날은 날짜와 함께 글로 남기며, 사진은 겹치지 않게 모두', () => {
+  const def = timelineTemplate('plant'), at = '2026-10-03T01:00:00Z', r = (day, extra = {}) => ({day, marks: [], nums: {}, memo: null, photo_files: [], created_at: at, ...extra});
+  const keep = r('2026-10-03', {marks: ['water'], memo: '물 듬뿍', photo_files: ['a']});
+  assert.deepEqual(mergeInput(keep, [r('2026-10-03', {marks: ['water', 'measure'], nums: {measure: 40}, memo: '물 듬뿍', photo_files: ['a', 'b']})], def),
+    {day: '2026-10-03', marks: ['water', 'measure'], nums: {measure: 40}, memo: '물 듬뿍', photos: ['a', 'b']});
+  const other = mergeInput(keep, [r('2026-10-05', {photo_files: ['d']}), r('2026-09-20', {marks: ['water', 'measure'], nums: {measure: 38}, memo: '새 잎', photo_files: ['c']})], def);
+  assert.deepEqual(other, {day: '2026-10-03', marks: ['water'], nums: {}, memo: '물 듬뿍\n2026. 9. 20. (일) 물 · 키 38cm · 새 잎', photos: ['a', 'c', 'd']});
+  const clash = mergeInput(r('2026-10-03', {marks: ['measure'], nums: {measure: 40}}), [r('2026-10-03', {marks: ['measure'], nums: {measure: 41}})], def);
+  assert.deepEqual([clash.nums, clash.memo], [{measure: 40}, '키 41cm']);
+  assert.throws(() => entryBody(mergeInput(r('2026-10-03', {photo_files: Array.from({length: 15}, (_, i) => `x${i}`)}), [r('2026-10-03', {photo_files: Array.from({length: 15}, (_, i) => `y${i}`)})], def),
+    {today: '2026-10-06', def, photoIds: [...Array(15).keys()].flatMap(i => [`x${i}`, `y${i}`])}), /20장까지/);
+  assert.deepEqual(keep.photo_files, ['a']);
 });

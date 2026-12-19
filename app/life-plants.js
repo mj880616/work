@@ -7,7 +7,7 @@ import {plantFolder, plantItems, placeChips, placeOptions, plantProp, placeOf, f
 import {readPlants, createPlant, readLogSummary, moveFirst} from './life-plants-data.js';
 import {readNoteFolders} from './note-folders-data.js';
 import {listNoteTimeline, addNoteTimeline, editNoteTimeline, trashNoteTimeline, restoreNoteTimeline} from './note-timeline-data.js';
-import {groupByDay, dayHead, entryBody, entryLine, markOf, notePhotoFiles, seoulDay} from './note-timeline-model.mjs';
+import {groupByDay, dayHead, entryBody, entryLine, markOf, mergeInput, notePhotoFiles, seoulDay} from './note-timeline-model.mjs';
 import {markIconHtml} from './note-timeline-icons.mjs';
 import {effectiveProps, setValue, TEXT_MAX} from './note-props-model.mjs';
 import {mergeSaved} from './life-folders.mjs';
@@ -415,8 +415,44 @@ export function mountPlants(el, rt = window.KPTURuntime) {
   function recMenu(trigger, rowId, at = null) {
     const id = S.open, row = (S.logs.get(id) || []).find(r => r.id === rowId); if (!row) return;
     const on = new Set(notePhotoFiles(noteOf(id)).map(f => f.drive_file_id)), shots = (row.photo_files || []).filter(fid => on.has(fid));
-    openRowMenu(trigger, {key: `plantrec:${rowId}`, label: '기록 메뉴', at, row: trigger.closest?.('[data-lp-item]') || null, items: [{id: 'edit', label: '수정'}, ...(shots.length ? [{id: 'cover', label: shots.length > 1 ? '대표 사진 선택' : '대표 사진으로'}] : []), {id: 'delete', label: '삭제', sep: true, last: true}],
-      run: act => { if (act === 'edit') openRecord(row, trigger); else if (act === 'cover') { if (shots.length > 1) askCover(id, trigger, shots); else setCover(id, shots[0]); } else void trashRec(id, row); }});
+    openRowMenu(trigger, {key: `plantrec:${rowId}`, label: '기록 메뉴', at, row: trigger.closest?.('[data-lp-item]') || null, items: [{id: 'edit', label: '수정'}, ...(shots.length ? [{id: 'cover', label: shots.length > 1 ? '대표 사진 선택' : '대표 사진으로'}] : []), ...((S.logs.get(id) || []).length > 1 ? [{id: 'merge', label: '다른 기록 합치기'}] : []), {id: 'delete', label: '삭제', sep: true, last: true}],
+      run: act => { if (act === 'edit') openRecord(row, trigger); else if (act === 'cover') { if (shots.length > 1) askCover(id, trigger, shots); else setCover(id, shots[0]); } else if (act === 'merge') openMerge(id, row, trigger); else void trashRec(id, row); }});
+  }
+  // 다른 기록 합치기: 고른 기록의 사진·글을 이 기록으로 모으고(계산 = mergeInput) 고른 기록은 휴지통으로. 모으기가 저장된 뒤에만 옮기므로 중간에 끊겨도 잃는 것이 없다.
+  function openMerge(id, row, trigger = null) {
+    const note = noteOf(id), files = new Map(notePhotoFiles(note).map(f => [f.drive_file_id, f])), chosen = new Set(); let busy = false;
+    const rest = groupByDay(S.logs.get(id) || []).flatMap(g => g.rows).filter(r => r.id !== row.id); if (!note || !rest.length) return;
+    const html = `<div class="bottom-sheet-head lw-form-head"><b>${esc(dayHead(row.day))} 기록에 합치기</b><button type="button" class="icon-btn" data-lm-close aria-label="닫기">✕</button><button type="button" class="primary" data-lm-save disabled>합치기</button></div>`
+      + `<div class="lp-merge" role="group" aria-label="합칠 기록 선택">${rest.map(r => `<button type="button" class="row-act lp-merge-row" data-lm-pick="${esc(r.id)}" aria-pressed="false"><span class="lp-merge-pic"></span><span class="lp-merge-text"><b>${esc(dayHead(r.day))}</b><span>${esc(entryLine(r, PLANT_DEF))}</span></span></button>`).join('')}</div><p class="lw-form-say" data-lm-say role="alert"></p>`;
+    const sheet = openBottomSheet({id: 'lifeMergeSheet', className: 'lw-sheet', label: '기록 합치기', html, trigger, host: document.querySelector('#appView') || document.body, onClick: b => {
+      if (b.matches('[data-lm-close]')) void sheet.close();
+      else if (b.matches('[data-lm-save]')) void save();
+      else if (b.dataset.lmPick && !busy) { const k = b.dataset.lmPick; if (!chosen.delete(k)) chosen.add(k); b.setAttribute('aria-pressed', String(chosen.has(k))); q('[data-lm-save]').disabled = !chosen.size; }
+    }});
+    const q = s => sheet.panel.querySelector(s);
+    for (const r of rest) {
+      const file = files.get((r.photo_files || []).find(fid => files.has(fid)));
+      if (file) q(`[data-lm-pick="${CSS.escape(r.id)}"] .lp-merge-pic`).append(photoElement(note, file, 'small', {label: file.file_name || '사진', rt, link: false, lazy: true}));
+    }
+    async function save() {
+      if (busy || !chosen.size) return;
+      const others = rest.filter(r => chosen.has(r.id)), ids = [...files.keys()];
+      let body; try { body = entryBody(mergeInput(row, others, PLANT_DEF), {today: today(), def: PLANT_DEF, photoIds: ids}); } catch (error) { q('[data-lm-say]').textContent = error.message; return; }
+      busy = true; q('[data-lm-save]').disabled = true; q('[data-lm-say]').textContent = '';
+      let saved;
+      try { saved = await editNoteTimeline(row, body, rt); }
+      catch (error) { busy = false; q('[data-lm-save]').disabled = false; q('[data-lm-say]').textContent = error?.message || '기록을 합치지 못했어요.'; if (error?.code === 'timeline_changed') void loadLog(id); return; }
+      const moved = (await Promise.all(others.map(r => trashNoteTimeline(r.id, rt).then(() => r, () => null)))).filter(Boolean), gone = new Set(moved.map(r => r.id));
+      setLog(id, rows => rows.filter(r => !gone.has(r.id)).map(r => r.id === saved.id ? saved : r));
+      await sheet.close({focus: false});
+      const undo = async () => {
+        const back = await Promise.all(moved.map(r => restoreNoteTimeline(r.id, rt)));
+        const first = await editNoteTimeline(saved, {day: row.day, marks: row.marks || [], nums: row.nums || {}, memo: row.memo || null, photo_files: row.photo_files || []}, rt);
+        setLog(id, rows => [...back, ...rows.filter(r => !gone.has(r.id))].map(r => r.id === first.id ? first : r));
+      };
+      if (moved.length === others.length) notify(`기록 ${others.length + 1}개를 합쳤어요.`, {label: '기록 합치기', undo});
+      else notify(`사진과 글은 모았지만 기록 ${others.length - moved.length}개를 휴지통으로 옮기지 못했어요.`, {error: true, record: false});
+    }
   }
   async function trashRec(id, row) {
     try {

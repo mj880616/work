@@ -290,3 +290,25 @@ test('대표 사진 선택이 저장되지 않으면 앞 대표 사진으로 돌
   await detail(page).locator('[data-lw-photo-set]').click(); await page.locator('#lifeCoverSheet [data-lc-pick="f2"]').click();
   await expect(detail(page).locator('[data-lw-hero]')).toHaveAttribute('data-look', 'f1'); expect(noteRow(U(201)).attachments.map(a => a.drive_file_id)).toEqual(['f1', 'f2']);
 });
+
+for (const [label, width, height] of [['폰 412', 412, 860], ['PC 1280', 1280, 900]]) test(`기록 합치기(${label}): 고른 기록의 사진·글이 이 기록으로 모이고 고른 기록은 휴지통, 다른 날 표시는 날짜와 함께 글로 남음, 되돌리기`, async ({ page }) => {
+  const { t, live, errors } = await open(page, width, height), sheet = page.locator('#lifeMergeSheet'), before = structuredClone(live(U(201)));
+  await openPlant(page, 201);
+  await detail(page).locator('[data-lp-day="2026-10-03"] [data-lp-more]').click(); await page.getByText('다른 기록 합치기', { exact: true }).filter({ visible: true }).first().click();
+  await expect(sheet).toContainText('2026. 10. 3. (토) 기록에 합치기'); await expect(sheet.locator('[data-lm-pick]')).toHaveCount(1); await expect(sheet.locator('[data-lm-save]')).toBeDisabled();
+  expect(await over(page)).toBeLessThanOrEqual(0);
+  await sheet.locator('[data-lm-pick]').click(); await sheet.locator('[data-lm-save]').click(); await expect(sheet).toHaveCount(0);
+  await expect(detail(page).locator('[data-lp-day]')).toHaveCount(1); const day = detail(page).locator('[data-lp-day="2026-10-03"]');
+  await expect(day.locator('.lp-photo')).toHaveCount(1); await expect(day.locator('.lp-memo')).toHaveText('2026. 9. 20. (일) 키 40cm · 새 잎이 났어요'); await expect(day.locator('[data-lp-mark]')).toHaveCount(1);
+  expect(live(U(201)).map(r => [r.day, r.marks, r.photo_files])).toEqual([['2026-10-03', ['water'], ['f2']]]);
+  await page.getByRole('button', { name: '되돌리기' }).last().click();
+  await expect(detail(page).locator('[data-lp-day]')).toHaveCount(2);
+  const pick = r => [r.id, r.day, r.marks, r.nums, r.memo, r.photo_files]; expect(live(U(201)).map(pick)).toEqual(before.map(pick)); expect(t.writes.some(w => w.m === 'POST')).toBe(false); expect(errors).toEqual([]);
+});
+
+test('기록 합치기가 저장되지 않으면 아무것도 옮기지 않는다', async ({ page }) => {
+  const { t, live } = await open(page, 412, 860); await openPlant(page, 201);
+  await detail(page).locator('[data-lp-day="2026-10-03"] [data-lp-more]').click(); await page.getByText('다른 기록 합치기', { exact: true }).filter({ visible: true }).first().click();
+  t.fail.add('PATCH'); const sheet = page.locator('#lifeMergeSheet'); await sheet.locator('[data-lm-pick]').click(); await sheet.locator('[data-lm-save]').click();
+  await expect(sheet.locator('[data-lm-say]')).not.toHaveText(''); expect(live(U(201)).length).toBe(2); expect(t.writes.filter(w => w.m === 'PATCH').length).toBe(1);
+});
