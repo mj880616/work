@@ -9,6 +9,7 @@ import {uploadBasketFile, driveFileUrl} from './basket-upload.js';
 import {trackUpload} from './upload-progress.js';
 import {cutoutPicBlob} from './wardrobe-cutout-blob.js';
 import {inPhotoLane, whenNear} from './photo-queue.mjs';
+import {findThumb, makeThumb, saveThumb} from './photo-thumbs.js';
 import {holdPhotoMaker, forgetPhotoBlob, localImageBlob} from './photo-share.js';
 import {slotBox, slotLoading, slotShown, slotFailed, slotPreview, slotTiming} from './img-slot.js';
 import {diaryDocToStore, diaryDocError, docPhotoIds} from './diary-doc.mjs';
@@ -398,17 +399,26 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
   const key = `${noteId}:${fileId}:${size}`;
   if (photoCache.has(key)) return photoCache.get(key);
   // 동시에 몇 장까지만(photo-queue.mjs): 사진이 많은 화면이 서버를 한꺼번에 붙잡아 다른 읽기를 밀지 않게. 답 없는 요청은 PHOTO_WAIT_MS에 자리를 놓는다.
-  const flight = inPhotoLane(async () => {
+  const fresh = via === 'pic' && size === 'small'; // 작은 사본을 새로 만들 원본은 브라우저가 들고 있던 옛 그림을 쓰지 않는다
+  const receive = () => inPhotoLane(async () => {
     if (!(await rt.session.ensure())) throw new Error('session');
     const token = rt.session.read()?.access_token;
     if (!token) throw new Error('session');
     const query = new URLSearchParams({...(via ? {action:'picture', which:via} : {action:'photo'}), note_id:noteId, file_id:fileId, size});
-    const response = await fetcher(`${rt.config.url}/functions/v1/${via ? 'wardrobe-sheet' : 'basket-files'}?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}, signal:AbortSignal.timeout(PHOTO_WAIT_MS)});
+    const response = await fetcher(`${rt.config.url}/functions/v1/${via ? 'wardrobe-sheet' : 'basket-files'}?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}, signal:AbortSignal.timeout(PHOTO_WAIT_MS), ...(fresh ? {cache:'reload'} : {})});
     const type = response.headers.get('content-type') || '';
     if (!response.ok || !/^image\//.test(type)) throw new Error('photo');
     const blob = await response.blob();
-    return URL.createObjectURL(via === 'pic' ? await cutoutPicBlob(blob) : blob); // 시트 그림은 옷만 남겨 붙인다(별 표시 제거, 깜박임 없이 한 번에)
+    return via === 'pic' ? await cutoutPicBlob(blob) : blob; // 시트 그림은 옷만 남겨 붙인다(별 표시 제거, 깜박임 없이 한 번에)
   }, {front: size === 'large'});
+  // 시트 그림의 작은 것: 저장해 둔 작은 사본 먼저, 없으면 원본을 한 번 받아 줄여 쓰고 사본을 남긴다(photo-thumbs.js).
+  const flight = (async () => {
+    if (!fresh) return receive();
+    const had = await findThumb(fileId, rt); if (had) return had;
+    const whole = await receive(), small = await makeThumb(whole);
+    if (small && scope === ownerScope(rt)) void saveThumb(fileId, small, rt).catch(() => {}); // 못 남겨도 그림은 보인다(다음에 다시 만든다)
+    return small || whole;
+  })().then(blob => URL.createObjectURL(blob));
   photoCache.set(key, flight);
   flight.then(url => { if (photoCache.get(key) === flight) photoReady.set(key, url); }, () => { if (photoCache.get(key) === flight) photoCache.delete(key); });
   return flight;

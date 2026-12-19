@@ -68,6 +68,18 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     expect(asked()).toBeGreaterThan(first); expect(s.picPeak).toBeLessThanOrEqual(4); expect(errors).toEqual([]);
   });
 
+  test('작은 사본: 처음 한 번만 원본을 받아 줄여 남기고, 다시 열면 원본 요청 없이 한 번에 읽으며, 그림을 바꾸면 새로 만든다', async ({ page }) => {
+    const { s, errors } = await open(page, width, height, { folders: linked({ stamp: 's1' }), sheet: sheet([]), picBody: cutoutPng(), notes: clothes().map(n => n.id === U(103) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-03', last: {}, pic: PIC_ID } } } } : n) });
+    const img = view(page).locator(`[data-lw-card="${U(103)}"] .is-art img`), originals = () => s.sheetCalls.filter(c => c.action === 'picture').length;
+    const reopen = async () => { await page.reload(); await expect(view(page).locator('[data-lw-new]')).toBeVisible(); await expect(img).toHaveAttribute('src', /^blob:/); };
+    await expect(img).toHaveAttribute('src', /^blob:/); await expect.poll(() => s.thumbs.size).toBe(1); expect(originals()).toBe(1); expect(s.thumbs.get(PIC_ID).image).toMatch(/^UklGR/);
+    await reopen(); expect(originals()).toBe(1); expect(s.thumbCalls.filter(c => c.m === 'POST').length).toBe(1);
+    // 같은 파일의 그림이 바뀜(고친 시각이 사본보다 새것) → 시트를 읽을 때 옛 사본을 지우고, 다음에 열 때 새로 만든다.
+    s.sheet = sheet([], { stamp: 's2', pics: [{ id: PIC_ID, name: 'K-03.png', time: '2026-12-11T00:00:00Z' }] });
+    await reopen(); await expect.poll(() => s.thumbs.size).toBe(0);
+    await reopen(); expect(originals()).toBe(2); await expect.poll(() => s.thumbs.size).toBe(1); expect(errors).toEqual([]);
+  });
+
   test('한 벌: 그림만 크게 보이고 내 사진은 [원본 사진]을 누를 때만 그 아래 보이며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
     const { s, errors } = await open(page, width, height, { folders: linked({ stamp: 's1' }), sheet: sheet([]), notes: clothes().map(n => n.id === U(103) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-03', last: {}, pic: PIC_ID } } } } : n) });
     await view(page).locator(`[data-lw-open="${U(103)}"]`).click(); const d = detail(page);

@@ -10,6 +10,7 @@ import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withD
 import {COLOR_NOTE, KIND, clothId, isFileId, kindFor, mergeItem, readItems, sourceValue, ROOT_PROPS} from './wardrobe-sheet-model.mjs';
 import {outfitFolders, outfitGone, outfitId, mergeOutfit, readOutfits} from './wardrobe-outfit-model.mjs';
 import {lifeOf} from './life-folders.mjs';
+import {dropOldThumbs} from './photo-thumbs.js';
 
 export const WARDROBE_NAME = '옷장';
 const sortOrder = (folders, parentId) => nextSortOrder(folderSiblings(folders, {free: true, parentId: parentId || null}));
@@ -114,6 +115,7 @@ export async function readSheet(source, {force = false} = {}, rt = window.KPTURu
   const got = await askSheet({action: 'read', sheet: source.sheet, ...(source.folder ? {folder: source.folder} : {}), ...(!force && source.stamp ? {stamp: source.stamp} : {})}, rt);
   if (got?.same === true) return {same: true};
   if (!Array.isArray(got?.rows) || typeof got.stamp !== 'string') throw new Error('시트를 읽지 못했어요.');
+  await dropOldThumbs(got.pics, rt).catch(() => {}); // 그림을 새로 바꿨으면 옛 작은 사본을 지워 다음에 새로 만든다
   return {stamp: got.stamp, over: got.over === true, outfits: readOutfits(got.outfits), ...readItems(got.rows, got.pics)};
 }
 // 연결 저장. 옷장 폴더가 아직 없으면 만든다. 바뀐 폴더 목록을 돌려준다.
