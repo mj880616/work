@@ -107,6 +107,16 @@ test('잇기: 코드가 먼저, 처음에는 이름·브랜드·색·사이즈�
   assert.deepEqual(plan([it], [], ['k-01']), {linked: [], fresh: [], ask: []}, '앱에서 삭제한 코드는 다시 만들지 않음');
   assert.deepEqual(plan([it], [cloth('a', full, 'K-01')], ['K-01']).linked, [['K-01', 'a']], '되살린 옷은 그대로 이어짐');
 });
+test('잇기: 앱 이름에 색·사이즈·괄호 글이 붙고 사이즈 표기가 달라도 한 벌뿐이면 저절로, 똑같은 두 벌만 묻는다', () => {
+  const HEAD2 = ['코드', '제품명', '브랜드', '색', '사이즈', '카테고리'], L = t => t.split('|');
+  const items = m.readItems([HEAD2, L('A-01|와이드 치노 팬츠|가상유니|회색|82.0|하의'), L('A-02|와이드 치노 팬츠|가상유니|갈색|82.0|하의'), L('A-03|와이드 치노 팬츠 (#1)|가상유니|베이지|82.0|하의'), L('A-04|와이드 치노 팬츠 (#2)|가상유니|베이지|82.0|하의'),
+    L('A-05|워크 팬츠 (치노)|가상칼|베이지|33.0|하의'), L('A-06|워크 팬츠 (치노)|가상칼|베이지|34.0|하의'), L('A-07|케이블 니트|가상폴로|검정|L|니트'), L('A-08|캐시미어 크루넥 니트|가상유니|검정|L|니트')]).items;
+  assert.equal(items[0].values['사이즈'], '82', '숫자로 온 82.0은 82');
+  const at = (id, n, b, c, s, k) => cloth(id, {'이름': n, '브랜드': b, '색': c, '사이즈': s, '종류': k});
+  assert.deepEqual(plan(items, [at('gray', '와이드 치노 팬츠 차콜', '가상유니', '회색', '82', '하의'), at('brown', '와이드 치노 팬츠 갈색', '가상유니', '갈색', '82', '하의'), at('b1', '와이드 치노 팬츠 베이지 #1', '가상유니', '베이지', '82', '하의'), at('b2', '와이드 치노 팬츠 베이지 #2', '가상유니', '베이지', '82', '하의'),
+    at('w33', '워크 팬츠(치노) 베이지 33', '가상칼', '베이지', '33인치', '하의'), at('w34', '워크 팬츠(치노) 베이지 34', '가상칼', '베이지', '34인치', '하의'), at('black', '케이블 니트 블랙', '가상폴로', '검정', 'L', '니트')]),
+  {linked: [['A-01', 'gray'], ['A-02', 'brown'], ['A-05', 'w33'], ['A-06', 'w34'], ['A-07', 'black']], fresh: ['A-08'], ask: [['A-03', ['b1', 'b2']], ['A-04', ['b1', 'b2']]]});
+});
 test('연결 설정: 모양 검사, 다른 보기 설정은 남김 · 같은 코드는 늘 같은 노트 id', async () => {
   const s = {sheet: 'sheetFileAAAAAAAAAAAAAAAAAA', folder: 'bad', stamp: 'x', gone: ['a', 1]};
   assert.deepEqual(m.sourceOf({table_view: {wardrobe: {source: s}}}), {...s, folder: null, gone: ['a']}); assert.equal(m.sourceOf({table_view: {wardrobe: {source: {sheet: 'x'}}}}), null); assert.equal(m.sourceOf(null), null);

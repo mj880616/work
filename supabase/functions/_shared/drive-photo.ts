@@ -50,6 +50,19 @@ export function parsePhotoSize(value: string | null): keyof typeof PHOTO_SIZES {
   return size as keyof typeof PHOTO_SIZES;
 }
 
+// 투명한 자리가 있는 PNG인가(IHDR 색 종류 4·6 또는 tRNS 조각). 구글이 줄인 그림이 투명을 검게 메웠는지 가리는 데 쓴다.
+export function pngHasAlpha(b: Uint8Array) {
+  if (b.length < 33 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return false;
+  if (b[25] === 4 || b[25] === 6) return true;
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let at = 8; at + 12 <= b.length; at += 12 + view.getUint32(at)) {
+    const name = String.fromCharCode(b[at + 4], b[at + 5], b[at + 6], b[at + 7]);
+    if (name === "tRNS") return true;
+    if (name === "IDAT") return false;
+  }
+  return false;
+}
+
 export function createDrivePhoto(
   admin: UploadAdmin,
   options: { fetch?: typeof fetch; log?: UploadLog } = {},
@@ -82,6 +95,8 @@ export function createDrivePhoto(
     recordedMime: unknown,
     size: keyof typeof PHOTO_SIZES,
     workspaceId: string,
+    // true: 배경이 투명한 그림(옷장 시트 그림). 줄인 그림을 PNG로 달라고 하고, 그래도 투명이 사라졌으면 원본을 그대로 준다.
+    keepAlpha = false,
   ) => {
     if (!PHOTO_IMAGE.test(String(recordedMime || "").toLowerCase())) {
       throw new PhotoError(415, "photo_not_image");
@@ -115,21 +130,28 @@ export function createDrivePhoto(
       const link = typeof meta.thumbnailLink === "string"
         ? new URL(meta.thumbnailLink)
         : null;
+      const original = () => get(`${DRIVE}/${encodeURIComponent(fileId)}?alt=media`, token);
+      const small = Number(meta.size) > 0 && Number(meta.size) <= MAX_ORIGINAL;
       if (
         link && link.protocol === "https:" &&
         link.hostname.endsWith(".googleusercontent.com")
       ) {
         // Drive thumbnail links end in "=s<px>"; ask for the requested long edge.
         const sized = link.href.replace(/=s\d+$/, "") + `=s${PHOTO_SIZES[size]}`;
-        out = await image(await get(sized, token));
-      } else if (Number(meta.size) > 0 && Number(meta.size) <= MAX_ORIGINAL) {
-        out = await image(
-          await get(`${DRIVE}/${encodeURIComponent(fileId)}?alt=media`, token),
-        );
+        const alpha = keepAlpha && meta.mimeType === "image/png";
+        out = alpha
+          ? await get(sized + "-rp", token).then(image).catch(() => null)
+          : await image(await get(sized, token));
+        if (alpha && !(out && pngHasAlpha(out.bytes))) {
+          out = await image(small ? await original() : await get(sized, token));
+        }
+      } else if (small) {
+        out = await image(await original());
       } else throw new PhotoError(502, "photo_unavailable");
     } catch (e) {
       throw e instanceof PhotoError ? e : new PhotoError(502, "photo_unavailable");
     }
+    if (!out) throw new PhotoError(502, "photo_unavailable");
     return new Response(out.bytes, {
       status: 200,
       headers: {

@@ -43,7 +43,7 @@ function harness({ owner = true, connected = true, files = {}, xlsx = fakeXlsx({
     env: n => ({ SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'anon-synthetic' })[n],
     ownerWorkspace: async uid => (owner && uid === OWNER ? WS : null),
     driveToken: async ws => { calls.driveFor.push(ws); if (connected !== true) throw Object.assign(new Error('x'), { code: connected }); return 'drive-token-for-' + ws; },
-    photo: async (id, mime, size, ws) => { calls.photo = [id, mime, size, ws]; return send(new Uint8Array([1]), 200, 'image/png'); },
+    photo: async (...args) => { calls.photo = args; return send(new Uint8Array([1]), 200, 'image/png'); },
     fetch, log: c => calls.logs.push(c),
   });
   const req = async (query, { token = TOKEN, method = 'GET' } = {}) => { const r = await handler(new Request(`${FN}?${query}`, { method, headers: token ? { Authorization: 'Bearer ' + token } : {} })); return { status: r.status, type: r.headers.get('content-type'), body: /json/.test(r.headers.get('content-type') || '') ? await r.json() : null }; };
@@ -98,7 +98,7 @@ test('상한: 500줄·칸 300자·40열, 탭 없음 422, 깨진 파일 422, 압�
   await assert.rejects(X.readTab(fakeXlsx({ '전체목록': [['가'.repeat(200000)]] }, { deflate: true }), '전체목록', { maxXml: 100000 }), { code: 'XLSX_TOO_LARGE' });
 });
 test('그림: 본인 로그인으로 읽은 옷 노트에 적힌 파일만, 화면이 보낸 다른 id·다른 노트는 404', async () => {
-  const h = harness(), ok = await h.req(PICTURE + '&size=large'); assert.equal(ok.status, 200); assert.equal(ok.type, 'image/png'); assert.deepEqual(h.calls.photo, [PIC, 'image/png', 'large', WS]);
+  const h = harness(), ok = await h.req(PICTURE + '&size=large'); assert.equal(ok.status, 200); assert.equal(ok.type, 'image/png'); assert.deepEqual(h.calls.photo, [PIC, 'image/png', 'large', WS, true]);
   const [q, head] = h.calls.notes[0]; assert.deepEqual([q.get('workspace_id'), q.get('kind'), head.Authorization, head.apikey], [`eq.${WS}`, 'eq.note', 'Bearer ' + TOKEN, 'anon-synthetic']);
   delete h.calls.photo;
   for (const bad of [`action=picture&note_id=${NOTE}&which=pic&file_id=otherFileAAAAAAAAAAA`, `action=picture&note_id=${NOTE}&which=photo&file_id=${PIC}`, PICTURE.replace(NOTE, 'c0000000-0000-4000-8000-000000000009')]) assert.equal((await h.req(bad)).status, 404, bad);
@@ -112,6 +112,20 @@ test('그림 바이트는 공용 drive-photo가 본인 소유·휴지통 아님�
     if (!bad) { assert.equal((await photo(PIC, 'image/png', 'small', WS)).status, 200); continue; }
     await assert.rejects(photo(PIC, 'image/png', 'small', WS), { status: 404 });
   }
+});
+test('투명 배경 그림: 줄인 PNG에 투명이 있으면 그것을, 사라졌으면 원본을 준다 · 다른 사진은 지금 길 그대로', async () => {
+  const png = kind => { const b = new Uint8Array(60); b.set([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]); b[25] = kind; b.set([0x49, 0x44, 0x41, 0x54], 37); return b; };
+  const admin = { from: t => { const b = { select: () => b, eq: () => b, maybeSingle: async () => ({ data: t === 'app_drive_connections' ? { google_refresh_token: 'r', workspace_id: WS } : { google_client_id: 'c', google_client_secret: 's' }, error: null }) }; return b; } };
+  const run = async (small, args) => { const got = []; const photo = createDrivePhoto(admin, { log: () => {}, fetch: async u => { u = String(u);
+    if (u.includes('oauth2')) return send({ access_token: 't' }); if (u.includes('alt=media')) { got.push('original'); return send(png(6), 200, 'image/png'); }
+    if (u.includes('googleusercontent')) { got.push(u.split('=').pop()); return small(u); }
+    return send({ id: PIC, mimeType: 'image/png', ownedByMe: true, trashed: false, size: '900', thumbnailLink: 'https://lh3.googleusercontent.com/x=s220' }); } });
+    const r = await photo(PIC, 'image/png', 'small', WS, ...args); assert.equal(r.status, 200); return [got, new Uint8Array(await r.arrayBuffer())[25]]; };
+  assert.deepEqual(await run(() => send(png(6), 200, 'image/png'), [true]), [['s480-rp'], 6]);
+  assert.deepEqual(await run(() => send(png(2), 200, 'image/png'), [true]), [['s480-rp', 'original'], 6], '투명이 사라진 PNG');
+  assert.deepEqual(await run(() => send(new Uint8Array([0xff, 0xd8, 1]), 200, 'image/jpeg'), [true]), [['s480-rp', 'original'], 6], 'JPEG로 온 그림');
+  assert.deepEqual(await run(() => send({}, 404), [true]), [['s480-rp', 'original'], 6], '줄인 그림을 못 받음');
+  assert.deepEqual((await run(() => send(png(2), 200, 'image/png'), []))[0], ['s480']);
 });
 test('로그·오류에는 코드만, 저장소 원문에 쓰기 호출이 없다', async () => {
   const h = harness({ files: { [SHEET]: { name: '가상 옷 시트', mimeType: SHEET_MIME, exportStatus: 500 } } }); await h.req(READ); await h.req(PICTURE.replace(PIC, 'otherFileAAAAAAAAAAA')); assert.deepEqual(h.calls.logs, ['DRIVE_READ_FAILED', 'PICTURE_NOT_FOUND']);
