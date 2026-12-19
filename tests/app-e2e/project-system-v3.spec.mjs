@@ -1008,6 +1008,8 @@ test('V3 edits and deletes a key schedule and shows the five most recent documen
   await expect(page.locator('#ps3-milestones')).toHaveAttribute('open','');
   await page.locator('[data-ps3-edit-milestone="mile-1"]').click();await page.locator('#ps3MilestoneDelete').click();await answerAsk(page,true);
   await expect.poll(()=>state.milestones.length).toBe(0);
+  // 서버에서 지워진 뒤 화면이 한 번 다시 그려진다. 그 전에 연 자료 ⋯ 메뉴는 옛 줄과 함께 사라지므로 다시 그려진 것을 보고 이어 간다.
+  await expect(page.locator('[data-ps3-edit-milestone="mile-1"]')).toHaveCount(0);await expect(page.locator('#ps3MilestoneModal')).toBeHidden();
   const docs=page.locator('#ps3-documents');
   await expect(docs.locator('.ps3-section-head .ps3-count')).toHaveText('4');
   // UI-바구니첨부메모: 최근 5개 + "전체 N개 보기 ›", 줄마다 분류 꼬리표(저장 값은 그대로).

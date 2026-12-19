@@ -21,7 +21,7 @@ const RECIPIENT = `age1${'q'.repeat(58)}`;
 
 // ---- 설정 없음 ----
 
-test('설정이 하나도 없으면 ready=false, 종료 코드 0, 요약에는 이름만 쓴다', () => {
+test('설정이 하나도 없으면 ready=false, 종료 코드 1(초록불로 넘기지 않음), 요약에는 이름만 쓴다', () => {
   const dir = mkdtempSync(join(tmpdir(), 'db-backup-'));
   for (const mode of ['backup-repo-vars', 'backup-env', 'restore-repo-vars', 'restore-env']) {
     const out = join(dir, `${mode}.out`);
@@ -29,7 +29,7 @@ test('설정이 하나도 없으면 ready=false, 종료 코드 0, 요약에는 �
     writeFileSync(out, '');
     writeFileSync(sum, '');
     const run = spawnSync(process.execPath, [script, 'check-config', mode], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: sum }, encoding: 'utf8' });
-    assert.equal(run.status, 0, mode);
+    assert.equal(run.status, 1, mode);
     assert.equal(readFileSync(out, 'utf8'), 'ready=false\n', mode);
     assert.match(readFileSync(sum, 'utf8'), /설정 안 됨/);
     assert.match(run.stdout, /설정 안 됨/);

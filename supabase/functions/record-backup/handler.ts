@@ -23,6 +23,20 @@ import { FOLDER_NAMES, appNameFor, folderNameFor, keepOldFromMyFeatures, knownFo
 import { AppFolderError, anyMarkClause, createParentFor, isDriveId, markBody, mergedProps, renameIfOld, resolveAppFolder, topParents } from "../_shared/app-folders.mjs";
 import { DOC_BYTES, KEEP_WEEKS, ROWS_PER_TABLE, availableCategories, cleanRow, foldersToTrash, kstDate, trashPlan, parseKinds, readableHtml, tableQuery, toCsv } from "./model.mjs";
 
+// 파일을 하나씩 올리면 42개에 93초가 걸렸다(2026-12-16). 표가 늘어 서버 시간 한도(150초)를 넘지 않게 몇 개씩 함께 한다. 결과 차례는 받은 차례.
+const LANES = 4;
+export async function pool<T, R>(items: T[], run: (item: T) => Promise<R>, lanes = LANES): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0, failed = false;
+  await Promise.all(Array.from({ length: Math.min(lanes, items.length) }, async () => {
+    while (!failed && next < items.length) {
+      const i = next++;
+      try { out[i] = await run(items[i]); } catch (e) { failed = true; throw e; }
+    }
+  }));
+  return out;
+}
+
 export type Env = (name: string) => string | undefined;
 export type BackupDeps = {
   env: Env;
@@ -293,13 +307,10 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     const picked = allowed.filter(c => kinds.includes(c.key));
     const read: { category: Category; tables: { table: Table; rows: Row[] }[] }[] = [];
     let count = 0;
+    const got = await pool(picked.flatMap((category) => category.tables.map((table) => ({ category, table }))), async (x) => ({ ...x, rows: await readTable(x.table, w) }));
     for (const category of picked) {
       const tables = [];
-      for (const table of category.tables) {
-        const rows = await readTable(table, w);
-        if (rows === null) continue;
-        tables.push({ table, rows }); count += rows.length;
-      }
+      for (const x of got) if (x.category === category && x.rows !== null) { tables.push({ table: x.table, rows: x.rows }); count += x.rows.length; }
       read.push({ category, tables });
     }
     const at = now(), date = kstDate(at);
@@ -318,12 +329,16 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     }
     const day = await makeFolder(t, date, String(root.id), { kptu_backup: "day", kptu_backup_date: date });
     let docSkipped = 0;
+    const jobs: (() => Promise<unknown>)[] = [];
     for (const { category, tables } of read) {
-      for (const { table, rows } of tables) await upload(t, String(day.id), `${category.label} - ${table.label}.csv`, "text/csv", "text/csv", toCsv(rows));
-      const doc = readableHtml(category, tables, date, appName);
-      if (new TextEncoder().encode(doc).length > DOC_BYTES) { docSkipped++; continue; }
-      await upload(t, String(day.id), `${category.label} (읽기용)`, DOC_MIME, "text/html", doc);
+      for (const { table, rows } of tables) jobs.push(() => upload(t, String(day.id), `${category.label} - ${table.label}.csv`, "text/csv", "text/csv", toCsv(rows)));
+      jobs.push(async () => {
+        const doc = readableHtml(category, tables, date, appName);
+        if (new TextEncoder().encode(doc).length > DOC_BYTES) { docSkipped++; return; }
+        await upload(t, String(day.id), `${category.label} (읽기용)`, DOC_MIME, "text/html", doc);
+      });
     }
+    await pool(jobs, (job) => job()); // 하나라도 실패하면 여기서 멈추고 '마지막 백업'을 적지 않는다
     let trimFailed = 0;
     for (const old of foldersToTrash(await list(t, mine("day", String(root.id))), date)) if (!await trashDay(t, String(old.id))) trimFailed++;
     await setStatus(t, String(root.id), { kptu_backup_last_at: new Date(at).toISOString(), kptu_backup_last_count: String(count) });

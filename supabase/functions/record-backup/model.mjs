@@ -17,6 +17,11 @@
 // - 비밀값·토큰이 든 표(드라이브·원드라이브 연결, 폰 기기 등)는 담지 않는다.
 
 // 맨 위 폴더 이름(새로 만들 때만 고름)은 ../_shared/brand-folders.mjs FOLDER_NAMES.record_backup(S68-02).
+// 백업에 담지 않는 새 표와 까닭. 2026-12-19 뒤에 만드는 작업공간 표는 CATEGORIES나 여기에 적어야 한다(tests/record-backup-model.test.mjs) —
+// 새 기록 표(식물·습관·교섭 등)가 백업에서 빠진 채 몇 주가 지난 일을 막는다.
+export const NOT_BACKED = Object.freeze({
+  app_photo_thumbs: '옷 그림의 작은 사본. 원본은 드라이브에 있고 다시 만들어진다',
+});
 export const KEEP_WEEKS = 4;            // 11/16 명진 확정: 최근 4주만 보관(오래된 날짜 폴더는 드라이브 휴지통으로)
 export const AUTO_EVERY_DAYS = 7;       // 매주 자동 백업
 export const ROWS_PER_TABLE = 20000;    // 넘으면 잘린 백업을 만들지 않고 실패
@@ -29,6 +34,12 @@ export const CATEGORIES = Object.freeze([
   { key: 'notes', label: '노트', tables: [
     { name: 'app_notes', label: '노트', ...ws },
     { name: 'app_note_folders', label: '노트 폴더', ...ws },
+    { name: 'app_note_timeline', label: '노트 날짜 기록(식물 등)', ...ws },
+    { name: 'app_note_templates', label: '노트 틀', ...ws },
+    { name: 'app_note_boards', label: '보드', ...ws },
+    { name: 'app_note_board_folders', label: '보드 폴더', ...ws },
+    { name: 'app_note_board_links', label: '보드 선', ...ws },
+    { name: 'app_note_board_texts', label: '보드 글 상자', ...ws },
     { name: 'app_note_comments', label: '옛 노트 메모', ...ws },
     { name: 'app_memos', label: '메모', ...ws }, // S69-94 NOTE-메모통일: 노트·읽을 거리·저장한 글 메모(표가 아직 없으면 handler가 건너뜀)
   ] },
@@ -38,6 +49,12 @@ export const CATEGORIES = Object.freeze([
     { name: 'app_business_records', label: '사업 보고', ...ws },
     { name: 'app_org_key_people', label: '조직 주요 인물', ...ws },
     { name: 'app_dispute_stages', label: '쟁의 단계', ...ws },
+    { name: 'app_org_status_rows', label: '조직 지금 상황', ...ws },
+    { name: 'app_business_now', label: '사업 지금 상황', ...ws },
+    { name: 'app_bargaining_cases', label: '교섭 건', ...ws },
+    { name: 'app_bargaining_mandates', label: '교섭 위임', ...ws },
+    { name: 'app_bargaining_ratifications', label: '교섭 찬반투표', ...ws },
+    { name: 'app_bargaining_case_files', label: '교섭 파일 목록', ...ws },
   ] },
   { key: 'plans', label: '일정 · 할 일', note: '구글에 이미 있음', tables: [
     { name: 'app_record_links', label: '일정·할 일 연결', ...ws },
@@ -56,8 +73,25 @@ export const CATEGORIES = Object.freeze([
     { name: 'app_project_progress_updates', label: '프로젝트 진행 기록', by: 'join', alias: 'p', parent: 'app_spaces', fk: 'project_id' },
     { name: 'app_documents', label: '자료 목록', ...ws },
     { name: 'app_library_folders', label: '자료실 폴더', ...ws },
+    { name: 'app_library_folder_items', label: '자료가 든 폴더', ...ws, order: 'document_id' },
   ] },
   // 요청 #3648 B2: 아래 셋은 기본 꺼짐. feature가 있는 종류는 서버 허용 표에 그 기능이 있는 작업공간에서만.
+  { key: 'life', label: '습관 · 별표 · 저장한 글', tables: [
+    { name: 'app_repeat_tracks', label: '습관', ...ws },
+    { name: 'app_repeat_entries', label: '습관 기록', ...ws },
+    { name: 'app_repeat_checks', label: '습관 체크', ...ws, order: 'track_id,day' },
+    { name: 'app_diary_stars', label: '하루 기록 별표', ...ws },
+    { name: 'app_body_measures', label: '몸 치수', ...ws },
+    { name: 'app_body_shapes', label: '몸 모양', ...ws },
+    { name: 'app_reading_items', label: '저장한 글', ...ws },
+    { name: 'app_reading_folders', label: '저장한 글 폴더', ...ws },
+    { name: 'app_news_folders', label: '뉴스 폴더', ...ws },
+    { name: 'app_news_marks', label: '뉴스 별표·숨김', ...ws, order: 'article_id' },
+    { name: 'app_read_ratings', label: '읽은 글 평가', ...ws },
+    { name: 'app_blogs', label: '블로그', ...ws },
+    { name: 'app_blog_boards', label: '블로그 게시판', ...ws },
+    { name: 'app_blog_posts', label: '블로그 글', ...ws },
+  ] },
   { key: 'family', label: '가족 기록', defaultOn: false, tables: [
     { name: 'app_family_notes', label: '가족 기록', ...ws },
   ] },
