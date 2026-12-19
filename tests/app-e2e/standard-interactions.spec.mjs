@@ -136,14 +136,14 @@ for (const [name, open] of SCREENS) for (const width of [360, 412, 1280]) test(`
 });
 
 // LIFE-L3(요청 #4634): 생활 › 옷장·식물 그림 칸도 같은 가로 넘침 기준표(Z3, 폴드 접힘 344 포함). 폴더 나무가 없는 칸이라 나무 시험(K4 등)은 해당 없음 — 그 밖의 동작은 life-wardrobe·life-plants.spec.mjs가 지킨다.
-const lifeOpen = (server, view) => async (page, width) => {
+const lifeOpen = (server, view, place = '') => async (page, width) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width, height: 860 });
-  const srv = server(page); await openHome(page, { menuLayout: null, query: `?view=${view}`, beforeLoad: srv.install });
-  await expect(page.locator(`#${view}View [data-lw-new]`)).toBeVisible(); await expect(page.locator(`#${view}View [data-lw-card]`).first()).toBeVisible();
+  const srv = server(page); await openHome(page, { menuLayout: null, query: `?view=${view}${place}`, beforeLoad: srv.install });
+  await expect(page.locator(`#${view}View :is([data-lw-new],[data-lo-new])`)).toBeVisible(); await expect(page.locator(`#${view}View [data-lw-card]`).first()).toBeVisible();
   return { errors };
 };
-const LIFE_SCREENS = [['생활 › 옷장', lifeOpen(wardrobeServer, 'wardrobe')], ['생활 › 식물', lifeOpen(plantsServer, 'plants')]];
+const LIFE_SCREENS = [['생활 › 옷장', lifeOpen(wardrobeServer, 'wardrobe')], ['생활 › 옷장 코디', lifeOpen(wardrobeServer, 'wardrobe', '&outfit=all')], ['생활 › 식물', lifeOpen(plantsServer, 'plants')]];
 for (const [name, open] of LIFE_SCREENS) for (const width of [344, 412, 1280]) test(`Z3 ${name} ${width}: 가로로 넘치지 않는다`, async ({ page }) => {
   const { errors } = await open(page, width);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
