@@ -94,3 +94,7 @@ or (p_view -> 'wardrobe' ? 'source' and (pg_catalog.jsonb_typeof(p_view -> 'ward
 | 11 글자 잘림·넘침·스크롤 | RC11 | 긴 시트 이름은 줄임표, 이을 옷 줄은 줄바꿈 | 같은 spec |
 | 12 화면 말 | RC12-01 | 시트 연결 · 시트 다시 읽기 · 이을 옷 선택 | `ui-words.test.mjs` |
 | 13 확인 공백 | RC13 | 실제 시트·드라이브, 실기기 | 배포 뒤 사용자 확인 |
+
+## 시트 그림에서 옷만 보이기 (요청: 별 표시)
+- 시트 그림(via `pic`, 투명 PNG)에는 옷과 떨어진 작은 별 표시가 같이 들어 있다. 드라이브 원본은 그대로 두고, 앱이 받은 그림을 붙이기 전에 `app/wardrobe-cutout.mjs`가 떨어진 작은 덩어리(가장 큰 덩어리 넓이의 3% 미만)의 알파를 0으로 만든다. 옷에 닿아 있는 표시는 옷의 일부로 보고 남는다. 배경이 안 뚫린 그림·실패는 원래 그림 그대로.
+- 받는 한 곳(`diaryPhotoUrl`의 `via==='pic'`)에서만 하고, 코디 화면은 `app/wardrobe-cutout-blob.js`의 `cutoutPicBlob`을 같이 쓴다. 내 사진은 건드리지 않는다.

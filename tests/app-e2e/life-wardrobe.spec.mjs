@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
-import { wardrobeServer, closet, folder, note, U, P, PNG } from './helpers/wardrobe-server.mjs';
+import { wardrobeServer, closet, clothes, folder, note, U, P, PNG } from './helpers/wardrobe-server.mjs';
 
 // LIFE-L2 생활 › 옷장(요청 #4634·#4185, 설계 docs/design/life-tab.md 3-1·4-2·4-3절, 확정 docs/design/approved/life-tab.md 2·5·6번).
 // 그림 칸·종류 칩·[＋ 새 옷] 판·한 벌(사진 크게, 그 자리 고치기, 오늘 입음)·지우기·노트 목록에서 빠지고 찾기에는 '생활'. 가짜 서버·가짜 옷만. 시계 2026-10-06 10:00 KST.
@@ -251,7 +251,6 @@ for (const [label, width, height, touch] of SIZES) test.describe(`자세히 ${la
     const row = view(page).locator(`[data-lw-card="${U(101)}"]`), pic = await row.locator('.lw-pic').boundingBox(), text = await row.locator('.lw-t').boundingBox(), conds = await row.locator('[data-lw-cond]').first().boundingBox();
     expect(text.x).toBeGreaterThan(pic.x + pic.width); expect(conds.x).toBeGreaterThan(pic.x + pic.width - 1); expect(conds.y).toBeGreaterThan(text.y);
     expect(await over(page)).toBeLessThanOrEqual(0);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${width}.png` });
     await page.evaluate(() => window.KPTURouter.go('home')); await page.evaluate(() => window.KPTURouter.go('wardrobe')); await expect(view(page).locator('.lw-rows')).toBeVisible();
     await look.click(); await expect(view(page).locator('.lw-grid')).toBeVisible(); await expect.poll(() => s.views.at(-1)?.p_view).toEqual({ wardrobe: { on: true }, life: 'wardrobe' });
     s.fail.add('view'); await look.click(); await expect(look).toHaveAttribute('aria-pressed', 'false'); await expect(view(page).locator('.lw-grid')).toBeVisible();
@@ -308,7 +307,6 @@ for (const [label, width, height, touch] of SIZES) test.describe(`핏·실측 ${
     await expect(size('가슴 단면')).toHaveValue('55.5');
     await expect.poll(() => [value('핏'), value('어깨'), value('가슴 단면')]).toEqual(['적당', 47.5, 55.5]);
     await size('총장').fill('길다'); await page.keyboard.press('Enter'); await expect(page.locator('.kptu-notice-text')).toContainText('숫자로 써 주세요'); await expect(size('총장')).toHaveValue('');
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-lwm-${width}.png` });
     expect(await over(page)).toBeLessThanOrEqual(0);
     await d.locator('[data-lw-kind-set]').selectOption({ label: '하의' });
     await expect(d.locator('.lw-size > span:first-child')).toHaveText(['허리 단면', '엉덩이 단면', '허벅지 단면', '밑위', '밑단', '총장']);
@@ -352,7 +350,6 @@ for (const [label, width, height, touch] of SIZES) test.describe(`핏·실측 ${
     await sheet.getByRole('button', { name: '신발', exact: true }).click(); await expect(body).toBeHidden();
     await sheet.getByRole('button', { name: '상의', exact: true }).click(); await body.locator('summary').click();
     await body.getByRole('button', { name: '큼', exact: true }).click(); await body.getByLabel('총장(cm)', { exact: true }).fill('72');
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-lwn-${width}.png` });
     await sheet.locator('[data-ls-save]').click(); await expect(sheet).toHaveCount(0);
     const def = s.folders.find(f => f.id === U(2)).props_def, made = s.notes.find(n => n.title === '가상 새 셔츠');
     expect(made.props[def.find(p => p.name === '총장').id]).toBe(72); expect(made.props[def.find(p => p.name === '핏').id]).toBe(def.find(p => p.name === '핏').options[3].id);
@@ -374,7 +371,6 @@ for (const [label, width, height, touch] of SIZES) test.describe(`입은 날·�
     await day('2026-10-03').click(); await d.locator('[data-lw-month="-1"]').click(); await expect(d.locator('.lw-cal-head')).toContainText('2026년 9월');
     await day('2026-09-30').click(); await expect.poll(worn).toEqual(['2026-10-03', '2026-09-30']);
     await expect(d.locator('.lw-worn li')).toHaveCount(2);
-    if (process.env.SHOT) { await d.locator('.lw-cal-head').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT}-lwc-${width}.png`, fullPage: true }); }
     await d.locator('[data-lw-day-off="2026-10-03"]').click(); await expect.poll(worn).toEqual(['2026-09-30']); await expect(d.locator('.lw-worn li')).toHaveCount(1);
     expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
   });
@@ -391,4 +387,13 @@ for (const [label, width, height, touch] of SIZES) test.describe(`입은 날·�
     expect(await gap()).toBeGreaterThan(0); await page.mouse.up(); await expect(detail(page).locator('[data-lw-title]')).toBeVisible();
     expect(errors).toEqual([]);
   });
+});
+
+for (const width of [344, 412, 1280]) test(`[자세히] 브랜드가 길어도 한 줄: 브랜드만 줄고 색·사이즈·계절은 끝까지 보임 ${width}`, async ({ page }) => {
+  const long = n => ({ ...n.props, [P.brand.id]: n.id === U(101) ? '가상 브랜드 (Gasang Brand Melville)' : '아주아주아주긴가상브랜드이름이줄을넘치는경우를보려는브랜드', [P.size.id]: '프리' });
+  await open(page, width, 860, { folders: closet().map(f => f.parent_id ? f : { ...f, table_view: { ...f.table_view, wardrobe: { ...f.table_view?.wardrobe, on: true, look: 'detail' } } }), notes: clothes().map(n => ({ ...n, props: long(n) })) });
+  const line = id => view(page).locator(`[data-lw-card="${U(id)}"] .lw-line`);
+  await expect(line(101).locator('.lw-brand')).toHaveText('가상 브랜드'); await expect(line(101).locator('.lw-rest')).toContainText('프리');
+  const one = await line(101).boundingBox(), two = await line(102).boundingBox(); expect(Math.abs(one.height - two.height)).toBeLessThan(1); expect(one.height).toBeLessThan(26);
+  expect(await line(102).evaluate(e => { const b = e.querySelector('.lw-brand'), r = e.querySelector('.lw-rest'); return [b.scrollWidth > b.clientWidth, r.scrollWidth <= r.clientWidth]; })).toEqual([true, true]);
 });
