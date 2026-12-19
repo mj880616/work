@@ -58,6 +58,16 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     await expect.poll(() => s.sheetCalls.filter(c => c.action === 'read').at(-1)?.stamp).toBe('s1'); expect(s.writes.length).toBe(writes); expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
   });
 
+  test('옷이 많아도 그림은 화면 가까운 것부터 동시에 4장까지만 받고, 내리면 이어서 받는다', async ({ page }) => {
+    const many = Array.from({ length: 46 }, (_, i) => { const base = clothes().find(n => n.id === U(103)); return { ...base, id: U(300 + i), metadata: { ...base.metadata, wardrobe: { sheet: { code: `K-${i}`, last: {}, pic: `${PIC_ID}${i}` } } } }; });
+    const { s, errors } = await open(page, width, height, { folders: linked({ stamp: 's1' }), sheet: sheet([]), notes: many, picDelay: 60 });
+    const asked = () => new Set(s.sheetCalls.filter(c => c.action === 'picture').map(c => c.file_id)).size;
+    await expect(cards(page)).toHaveCount(46); await expect(cards(page).first().locator('.is-art img')).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => s.picNow).toBe(0); const first = asked(); expect(first).toBeGreaterThan(0); expect(first).toBeLessThan(46);
+    await cards(page).last().scrollIntoViewIfNeeded(); await expect(cards(page).last().locator('.is-art img')).toHaveAttribute('src', /^blob:/);
+    expect(asked()).toBeGreaterThan(first); expect(s.picPeak).toBeLessThanOrEqual(4); expect(errors).toEqual([]);
+  });
+
   test('한 벌: 그림만 크게 보이고 내 사진은 [원본 사진]을 누를 때만 그 아래 보이며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
     const { s, errors } = await open(page, width, height, { folders: linked({ stamp: 's1' }), sheet: sheet([]), notes: clothes().map(n => n.id === U(103) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-03', last: {}, pic: PIC_ID } } } } : n) });
     await view(page).locator(`[data-lw-open="${U(103)}"]`).click(); const d = detail(page);

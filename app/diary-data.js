@@ -8,6 +8,7 @@ import {asPicture} from './picture-file.mjs';
 import {uploadBasketFile, driveFileUrl} from './basket-upload.js';
 import {trackUpload} from './upload-progress.js';
 import {cutoutPicBlob} from './wardrobe-cutout-blob.js';
+import {inPhotoLane, whenNear} from './photo-queue.mjs';
 import {holdPhotoMaker, forgetPhotoBlob, localImageBlob} from './photo-share.js';
 import {slotBox, slotLoading, slotShown, slotFailed, slotPreview, slotTiming} from './img-slot.js';
 import {diaryDocToStore, diaryDocError, docPhotoIds} from './diary-doc.mjs';
@@ -368,6 +369,7 @@ export async function uploadDiaryPhotos(row, files, {rt = window.KPTURuntime, is
 // UI-PC일기 ①: kptu:session-changed also fires when the same owner's sign-in is only refreshed (new token, runtime
 // write()). Revoking then broke every photo already on screen (object URL gone, img fails), so the cache is dropped only
 // when the signed-in owner really changes or signs out; diaryPhotoUrl's owner-scope check still guards each read.
+const PHOTO_WAIT_MS = 60000;
 const photoCache = new Map();
 // PHOTO-크게보기빨리: 이미 다 받은 그림 주소(같은 키). 크게 보기가 큰 그림을 받는 동안 작은 그림을 바로 띄울 때 쓴다(요청 없음).
 const photoReady = new Map();
@@ -395,25 +397,27 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
   if (scope !== cacheScope) { clearPhotoCache(); cacheScope = scope; }
   const key = `${noteId}:${fileId}:${size}`;
   if (photoCache.has(key)) return photoCache.get(key);
-  const flight = (async () => {
+  // 동시에 몇 장까지만(photo-queue.mjs): 사진이 많은 화면이 서버를 한꺼번에 붙잡아 다른 읽기를 밀지 않게. 답 없는 요청은 PHOTO_WAIT_MS에 자리를 놓는다.
+  const flight = inPhotoLane(async () => {
     if (!(await rt.session.ensure())) throw new Error('session');
     const token = rt.session.read()?.access_token;
     if (!token) throw new Error('session');
     const query = new URLSearchParams({...(via ? {action:'picture', which:via} : {action:'photo'}), note_id:noteId, file_id:fileId, size});
-    const response = await fetcher(`${rt.config.url}/functions/v1/${via ? 'wardrobe-sheet' : 'basket-files'}?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}});
+    const response = await fetcher(`${rt.config.url}/functions/v1/${via ? 'wardrobe-sheet' : 'basket-files'}?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}, signal:AbortSignal.timeout(PHOTO_WAIT_MS)});
     const type = response.headers.get('content-type') || '';
     if (!response.ok || !/^image\//.test(type)) throw new Error('photo');
     const blob = await response.blob();
     return URL.createObjectURL(via === 'pic' ? await cutoutPicBlob(blob) : blob); // 시트 그림은 옷만 남겨 붙인다(별 표시 제거, 깜박임 없이 한 번에)
-  })();
+  }, {front: size === 'large'});
   photoCache.set(key, flight);
   flight.then(url => { if (photoCache.get(key) === flight) photoReady.set(key, url); }, () => { if (photoCache.get(key) === flight) photoCache.delete(key); });
   return flight;
 }
 // One photo element (shared img-slot.js rule, PHOTO-못받은사진): light gray while loading, the reduced image once drawn, and a small ↻
 // when the photo view cannot answer (tap = that photo again). The day's large view (link:true) also keeps the "Drive에서 열기" link.
+// lazy: 화면 가까이 올 때 받는다(작은 그림은 늘, 큰 그림은 목록처럼 여러 장을 늘어놓는 곳만 부르는 쪽이 켠다).
 // retry:false: 더 큰 누르기 칸의 바탕(달력 날짜 칸·하루 미리보기·목록 줄)이라 ↻는 표시만(img-slot.js passive).
-export function photoElement(row, file, size, {label = '', rt = window.KPTURuntime, link = true, retry = true, via = ''} = {}) {
+export function photoElement(row, file, size, {label = '', rt = window.KPTURuntime, link = true, retry = true, via = '', lazy = size === 'small'} = {}) {
   const box = document.createElement('span');
   box.className = 'diary-photo'; box.dataset.diaryPhoto = file.drive_file_id;
   const img = document.createElement('img');
@@ -446,7 +450,7 @@ export function photoElement(row, file, size, {label = '', rt = window.KPTURunti
     anchor.textContent = 'Drive에서 열기'; anchor.setAttribute('aria-label', `${label || file.file_name || '사진'} Drive에서 열기`);
     box.append(anchor);
   }
-  attempt(1);
+  if (lazy) whenNear(box, () => attempt(1)); else attempt(1);
   return box;
 }
 

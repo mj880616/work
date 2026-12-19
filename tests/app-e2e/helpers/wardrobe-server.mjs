@@ -23,8 +23,8 @@ export const clothes = () => [
   note(U(105), '다른 노트', U(5)),
 ];
 
-export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null, sheet = null, picBody = null } = {}) {
-  const s = { folders, notes, trash: [], writes: [], views: [], uploads: 0, sheet, sheetCalls: [], fail: new Set(), hold: null };
+export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null, sheet = null, picBody = null, picDelay = 0 } = {}) {
+  const s = { folders, notes, trash: [], writes: [], views: [], uploads: 0, sheet, sheetCalls: [], fail: new Set(), hold: null, picDelay };
   let clock = 0, seq = 500;
   const stamp = () => `2026-10-06T01:00:${String(++clock % 60).padStart(2, '0')}.${String(clock).padStart(3, '0')}Z`;
   const eq = (q, k) => (q.get(k) || '').replace(/^eq\./, '');
@@ -79,7 +79,10 @@ export function wardrobeServer(page, { folders = closet(), notes = clothes(), ta
     // 옷장 시트(요청 #4756): s.sheet = {rows, pics, stamp, error}. 서버 함수 wardrobe-sheet의 답 모양 그대로.
     await page.route(u => u.origin === SB && u.pathname === '/functions/v1/wardrobe-sheet', r => {
       const q = new URL(r.request().url()).searchParams, action = q.get('action'); s.sheetCalls.push(Object.fromEntries(q));
-      if (action === 'picture') return r.fulfill({ status: 200, contentType: 'image/png', body: picBody || PNG });
+      if (action === 'picture') {
+        s.picNow = (s.picNow || 0) + 1; s.picPeak = Math.max(s.picPeak || 0, s.picNow);
+        return new Promise(ok => setTimeout(ok, s.picDelay || 0)).then(() => { s.picNow--; return r.fulfill({ status: 200, contentType: 'image/png', body: picBody || PNG }); });
+      }
       if (s.sheet?.error) return json(r, { ok: false, error: s.sheet.error }, 422);
       if (action === 'pick') return json(r, { files: (q.get('kind') === 'sheet' ? [{ id: SHEET_ID, name: '가상 옷 시트' }, { id: 'sheetFileBBBBBBBBBBBBBBBB', name: '<b>가상</b> 다른 시트' }] : [{ id: FOLDER_ID, name: '가상 그림 폴더' }]).filter(f => f.name.includes(q.get('q') || '')) });
       if (q.get('stamp') === s.sheet.stamp) return json(r, { same: true, stamp: s.sheet.stamp });
