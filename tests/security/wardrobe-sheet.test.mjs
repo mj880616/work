@@ -62,7 +62,7 @@ test('로그인이 먼저: 동작 이름·방법과 상관없이 401, 위임 열
 test('읽기: 이름으로 찾은 탭만 글자 그대로, 작업공간은 서버가 정함, 판이 같으면 시트를 다시 받지 않음', async () => {
   const h = harness(), got = await h.req(READ + '&workspace_id=a0000000-0000-4000-8000-000000000009');
   assert.equal(got.status, 200); assert.deepEqual(got.body.rows, [['코드', '제품명', '어깨'], ['K-01', '가상 <img src=x onerror=alert(1)> & 니트', '47.5'], ['K-02', '=IMPORTXML("http://x")', '']]);
-  assert.deepEqual(got.body.pics, [{ id: PIC, name: 'K-01.png' }]); assert.equal(got.body.over, false); assert.deepEqual(got.body.outfits, LOOKS); assert.doesNotMatch(JSON.stringify(got.body), /비밀/); assert.deepEqual([...new Set(h.calls.driveFor)], [WS]);
+  assert.deepEqual(got.body.pics, [{ id: PIC, name: 'K-01.png', time: '2026-12-02T00:00:00Z' }]); assert.equal(got.body.over, false); assert.deepEqual(got.body.outfits, LOOKS); assert.doesNotMatch(JSON.stringify(got.body), /비밀/); assert.deepEqual([...new Set(h.calls.driveFor)], [WS]);
   const n = h.calls.drive.length, same = await h.req(`${READ}&stamp=${encodeURIComponent(got.body.stamp)}`); assert.deepEqual(same.body, { same: true, stamp: got.body.stamp });
   assert.equal(h.calls.drive.slice(n).some(u => u.pathname.endsWith('/export')), false);
   const more = await harness({ files: { picFileBBBBBBBBBBBBBB: { name: 'K-02.png', mimeType: 'image/png', parents: [FOLDER], modifiedTime: '2026-11-01T00:00:00Z' } } }).req(READ); assert.notEqual(more.body.stamp, got.body.stamp, '옛 시각 그림을 더해도 판이 바뀜');

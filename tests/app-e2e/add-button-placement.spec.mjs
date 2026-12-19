@@ -53,9 +53,9 @@ async function openApp(page,view,{entryView='calendar'}={}){
 
 async function assertInHeader(page,{card,head,button,title,centered=false}){
   await expect(page.locator(`${card} ${head} ${button}`)).toHaveCount(1);
-  const box=await page.locator(`${card} ${head} ${button}`).boundingBox();
-  const cardBox=await page.locator(card).boundingBox();
-  const headBox=await page.locator(`${card} ${head}`).boundingBox();
+  // 지금 화면에 붙어 있는 세 칸을 문서에서 한 번에 찾아 잰다: 칸을 먼저 집고 나중에 재면 그사이 목록이 바뀌어 단추가 옮겨 간 옛 칸을 잰다.
+  const [box,cardBox,headBox]=await (await page.waitForFunction(([c,h,b])=>{const card=document.querySelector(c),all=[card?.querySelector(`${h} ${b}`),card,card?.querySelector(h)];
+    return all.every(Boolean)&&all.map(x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});},[card,head,button])).jsonValue();
   expect(box).toBeTruthy();expect(cardBox).toBeTruthy();expect(headBox).toBeTruthy();
   expect(box.x).toBeGreaterThanOrEqual(cardBox.x-1);
   expect(box.x+box.width).toBeLessThanOrEqual(cardBox.x+cardBox.width+1);

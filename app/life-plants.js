@@ -249,7 +249,7 @@ export function mountPlants(el, rt = window.KPTURuntime) {
       const figs = (row.photo_files || []).map(fid => files.get(fid)).filter(Boolean).map(file => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'lp-photo'; b.dataset.lpPhoto = file.drive_file_id;
         b.setAttribute('aria-label', `${file.file_name || '사진'} 크게 보기`);
-        b.append(photoElement(note, file, 'large', {label: file.file_name || '기록 사진', rt, link: false})); return b;
+        b.append(photoElement(note, file, 'large', {label: file.file_name || '기록 사진', rt, link: false, lazy: true})); return b;
       });
       holder.replaceChildren(...figs);
       if (!figs.length) holder.innerHTML = '<span class="lp-gone">붙인 사진이 빠졌어요.</span>';

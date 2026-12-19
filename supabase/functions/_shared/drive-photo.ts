@@ -10,6 +10,8 @@ export const PHOTO_SIZES = { small: 480, large: 1600 } as const;
 const MAX_IMAGE = 8 * 1024 * 1024;
 // Fresh uploads may not have a Drive thumbnail yet; a small original is sent as is.
 const MAX_ORIGINAL = 5 * 1024 * 1024;
+// 구글 열쇠 수명(약 1시간)보다 훨씬 짧게.
+const TOKEN_KEEP_MS = 5 * 60 * 1000;
 export const PHOTO_IMAGE = /^image\/(jpeg|png|webp|gif)$/;
 export const isUuid = (v: unknown): v is string =>
   typeof v === "string" &&
@@ -65,10 +67,22 @@ export function pngHasAlpha(b: Uint8Array) {
 
 export function createDrivePhoto(
   admin: UploadAdmin,
-  options: { fetch?: typeof fetch; log?: UploadLog } = {},
+  options: { fetch?: typeof fetch; log?: UploadLog; now?: () => number } = {},
 ) {
   const upload = createDriveUpload(admin, options),
     request = options.fetch ?? globalThis.fetch;
+  // 드라이브 열쇠는 작업공간마다 잠깐만 메모리에 들고 같이 쓴다(그림 한 장마다 DB 읽기·구글 열쇠 받기를 되풀이하던 것이 밀림의 원인).
+  // 누가 어떤 그림을 볼 수 있는지는 부르는 쪽이 요청마다 그대로 확인한다. 구글이 열쇠를 거절(401)하면 버리고 한 번만 새로 받는다.
+  const now = options.now ?? Date.now;
+  const tokens = new Map<string, { at: number; token: Promise<string> }>();
+  function driveToken(workspaceId: string) {
+    const had = tokens.get(workspaceId);
+    if (had && now() - had.at < TOKEN_KEEP_MS) return had.token;
+    const entry = { at: now(), token: upload.driveToken(workspaceId) };
+    tokens.set(workspaceId, entry);
+    entry.token.catch(() => { if (tokens.get(workspaceId) === entry) tokens.delete(workspaceId); });
+    return entry.token;
+  }
   async function get(url: string, token: string) {
     return await request(url, {
       headers: { Authorization: `Bearer ${token}` },
@@ -103,18 +117,21 @@ export function createDrivePhoto(
     }
     let token = "";
     try {
-      token = await upload.driveToken(workspaceId);
+      token = await driveToken(workspaceId);
     } catch {
       throw new PhotoError(503, "photo_unavailable");
     }
     let meta;
     try {
-      const r = await get(
-        `${DRIVE}/${
-          encodeURIComponent(fileId)
-        }?fields=id,mimeType,ownedByMe,trashed,size,thumbnailLink`,
-        token,
-      );
+      const url = `${DRIVE}/${
+        encodeURIComponent(fileId)
+      }?fields=id,mimeType,ownedByMe,trashed,size,thumbnailLink`;
+      let r = await get(url, token);
+      if (r.status === 401) {
+        tokens.delete(workspaceId);
+        token = await driveToken(workspaceId);
+        r = await get(url, token);
+      }
       if (r.status === 404) throw new PhotoError(404, "photo_not_found");
       if (!r.ok) throw new PhotoError(502, "photo_unavailable");
       meta = await r.json();

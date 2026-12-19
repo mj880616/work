@@ -6,7 +6,7 @@
 // - 드라이브는 그 작업공간의 연결만 쓴다. 새 Google 권한·비밀값 없음, DB·드라이브에 아무것도 쓰지 않는다(드라이브 호출은 GET뿐).
 // 입구(모두 GET):
 //   ?action=pick&kind=sheet|folder[&q=이름][&id=지금 고른 것]  → {files:[{id,name}]}  내 것만, 최근 고친 차례 30개(지금 고른 것은 맨 앞)
-//   ?action=read&sheet=<id>[&folder=<id>][&stamp=<지난 판>]     → {same:true,stamp} 또는 {stamp,rows,over,pics:[{id,name}],outfits}
+//   ?action=read&sheet=<id>[&folder=<id>][&stamp=<지난 판>]     → {same:true,stamp} 또는 {stamp,rows,over,pics:[{id,name,time}],outfits}
 //     outfits = 탭 '코디'의 줄(첫 줄 = 제목). 탭이 없거나 비었거나 못 읽으면 빈 목록 — 옷 읽기를 막지 않는다.
 //   ?action=picture&note_id=<옷>&which=pic|photo&file_id=<id>[&size=small|large] → 줄인 그림 바이트
 // 그림 보기 권한: 노트 첨부만 보여 주는 basket-files의 검사는 그대로 두고 여기에 따로 둔다. 그 사람 로그인(RLS)으로 읽은 옷 노트가
@@ -161,7 +161,7 @@ export function createWardrobeSheetHandler(deps: SheetDeps) {
     }
     if (!tab) throw new Fail(422, "SHEET_TAB_MISSING");
     if (tab.rows.reduce((n: number, r: string[]) => n + r.reduce((m, v) => m + v.length, 0), 0) > MAX_CHARS) throw new Fail(413, "SHEET_TOO_LARGE");
-    return json({ stamp, rows: tab.rows, over: tab.over, pics: pics.map(({ id, name }) => ({ id, name })), outfits });
+    return json({ stamp, rows: tab.rows, over: tab.over, pics: pics.map(({ id, name, time }) => ({ id, name, time })), outfits });
   }
 
   async function picture(workspaceId: string, auth: string, q: URLSearchParams) {
