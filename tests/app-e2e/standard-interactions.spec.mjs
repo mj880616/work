@@ -2477,8 +2477,9 @@ for (const path of BACK_PATHS) for (const width of path.widths) test(`B1 ${path.
   await row.scrollIntoViewIfNeeded();
   await expect(row).toBeInViewport();
   const at = await page.evaluate(() => navigation.currentEntry.index), url = page.url();
-  const y = async () => Math.round((await row.boundingBox()).y);
-  const before = await y();
+  // 돌아온 화면이 서버 목록을 다시 읽어 줄을 새로 그리는 순간에는 줄의 자리가 없다(null) — 오류로 끝내지 않고 줄이 놓일 때까지 기다려 같은 자리인지 본다.
+  const y = async () => { const box = await row.boundingBox(); return box && Math.round(box.y); };
+  const before = await y(); expect(before).not.toBeNull();
   await backPress(row, width);
   await path.arrived(page);
   await page.evaluate(() => history.back());
