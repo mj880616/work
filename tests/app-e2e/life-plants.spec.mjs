@@ -48,6 +48,14 @@ for (const [label, width, height, touch, cols] of SIZES) test.describe(label, ()
     expect(await over(page)).toBeLessThanOrEqual(0); expect(s.writes).toEqual([]); expect(t.writes).toEqual([]); expect(s.views).toEqual([]); expect(errors).toEqual([]);
   });
 
+  test('목록 대표 사진: 처음 한 번만 원본 길로 받고 작은 사본을 남겨, 다시 열면 사본만 읽는다', async ({ page }) => {
+    const asked = []; page.on('request', r => { if (r.method() === 'GET' && r.url().includes('/functions/v1/basket-files?') && r.url().includes('size=small')) asked.push(r.url()); });
+    const { errors, s } = await open(page, width, height), img = view(page).locator(`[data-lw-card="${U(201)}"] .lw-photo img`);
+    await expect(img).toHaveAttribute('src', /^blob:/); await expect.poll(() => s.thumbs.size).toBeGreaterThan(0); const n = asked.length; expect(n).toBeGreaterThan(0); expect(s.thumbs.size).toBe(n);
+    await page.reload(); await expect(view(page).locator('[data-lw-new]')).toBeVisible(); await expect(img).toHaveAttribute('src', /^blob:/);
+    expect(asked.length).toBe(n); expect(errors).toEqual([]);
+  });
+
   test('카드 [물]: 한 번 = 오늘 물 한 줄(화면부터), 여러 그루 이어 누르기, 두 번째 누름 = 이미 적혀 있어요 [빼기], 알림 [되돌리기]', async ({ page }) => {
     const { errors, t, live } = await open(page, width, height);
     await water(page, 202).click();
