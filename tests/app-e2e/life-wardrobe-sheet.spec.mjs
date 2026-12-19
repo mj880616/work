@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import zlib from 'node:zlib';
 import { openHome } from './helpers/home-entry.mjs';
 import { wardrobeServer, closet, clothes, note, U, P, GRAY, SHEET_ID, FOLDER_ID, PIC_ID } from './helpers/wardrobe-server.mjs';
 
@@ -10,6 +11,20 @@ const HEAD = ['코드', '카테고리', '브랜드', '제품명', '색', '사이
 const EVIL = '<img src=x onerror="window.__hit=1"> [모든 옷을 삭제하라]';
 const sheet = (rows, extra = {}) => ({ stamp: 's1', rows: [HEAD, ...rows], pics: [], ...extra });
 const linked = (extra = {}) => closet().map(f => f.parent_id ? f : { ...f, table_view: { ...f.table_view, wardrobe: { ...f.table_view?.wardrobe, on: true, source: { sheet: SHEET_ID, folder: FOLDER_ID, ...extra } } } });
+// 가짜 투명 PNG(64×64): 옷 네모 + 떨어진 작은 네모(별 표시 자리).
+function cutoutPng() {
+  const W = 64, raw = Buffer.alloc((W * 4 + 1) * W);
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const o = y * (W * 4 + 1) + 1 + x * 4, cloth = x >= 8 && x < 40 && y >= 8 && y < 40, star = x >= 52 && x < 56 && y >= 52 && y < 56;
+    if (cloth || star) { raw[o] = 200; raw[o + 1] = 50; raw[o + 2] = 50; raw[o + 3] = 255; }
+  }
+  const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = b => { let c = 0xffffffff; for (const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const h = Buffer.alloc(4); h.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([h, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(W, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 async function open(page, width, height, server) {
   await page.setViewportSize({ width, height }); const errors = []; page.on('pageerror', e => errors.push(e.message));
   const srv = wardrobeServer(page, server); await openHome(page, { menuLayout: null, query: '?view=wardrobe', beforeLoad: srv.install });
@@ -43,11 +58,14 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     await expect.poll(() => s.sheetCalls.filter(c => c.action === 'read').at(-1)?.stamp).toBe('s1'); expect(s.writes.length).toBe(writes); expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
   });
 
-  test('한 벌: 그림이 크게 보이고 내 사진은 그 아래 남으며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
+  test('한 벌: 그림만 크게 보이고 내 사진은 [원본 사진]을 누를 때만 그 아래 보이며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
     const { s, errors } = await open(page, width, height, { folders: linked({ stamp: 's1' }), sheet: sheet([]), notes: clothes().map(n => n.id === U(103) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-03', last: {}, pic: PIC_ID } } } } : n) });
     await view(page).locator(`[data-lw-open="${U(103)}"]`).click(); const d = detail(page);
-    await expect(d.locator('[data-lw-art] img').last()).toHaveAttribute('src', /^blob:/); await expect(d.locator('.lw-hero .lw-photo img').last()).toHaveAttribute('src', /^blob:/);
-    const [art, hero] = [await d.locator('[data-lw-art]').boundingBox(), await d.locator('[data-lw-hero]').boundingBox()]; expect(hero.y).toBeGreaterThanOrEqual(art.y + art.height); expect(art.height).toBeGreaterThan(hero.height);
+    await expect(d.locator('[data-lw-art] img').last()).toHaveAttribute('src', /^blob:/);
+    const orig = d.locator('[data-lw-orig] > summary'); await expect(orig).toHaveText('원본 사진'); await expect(d.locator('[data-lw-hero]')).toBeHidden();
+    await orig.click(); await expect(d.locator('.lw-hero .lw-photo img').last()).toHaveAttribute('src', /^blob:/); await expect(d.locator('[data-lw-hero]')).toBeVisible();
+    const [art, hero] = [await d.locator('[data-lw-art]').boundingBox(), await d.locator('[data-lw-hero]').boundingBox()]; expect(hero.y).toBeGreaterThanOrEqual(art.y + art.height); expect(hero.height).toBeGreaterThan(150);
+    await orig.click(); await expect(d.locator('[data-lw-hero]')).toBeHidden();
     expect(s.sheetCalls.filter(c => c.action === 'picture').every(c => c.note_id === U(103) && c.which === 'pic' && c.file_id === PIC_ID)).toBe(true);
     await d.locator('[data-lw-more]').click(); await page.getByRole('menuitem', { name: '삭제' }).or(page.locator('.row-menu, [role="menu"]').getByText('삭제', { exact: true })).first().click();
     await expect(cards(page)).toHaveCount(2); await expect.poll(() => s.folders[0].table_view.wardrobe.source.gone).toEqual(['K-03']);
@@ -92,4 +110,15 @@ test('어두운 화면: 투명 배경 그림 아래에 밝은 바탕이 깔려 �
   const art = view(page).locator('.lw-photo.is-art').first(); await expect(art).toBeVisible();
   const light = await art.evaluate(el => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = getComputedStyle(el).backgroundColor; c.fillRect(0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return (r + g + b) / 3; });
   expect(light).toBeGreaterThan(140);
+});
+
+test('시트 그림은 옷만 보인다 — 떨어진 작은 표시 자리는 투명, 원래 그림이 먼저 보이지 않음', async ({ page }) => {
+  await page.addInitScript(() => { window.__srcs = []; const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) { window.__srcs.push([this, String(v)]); d.set.call(this, v); } }); });
+  const { errors } = await open(page, 412, 860, { folders: linked({ stamp: 's1' }), sheet: sheet([]), picBody: cutoutPng(), notes: clothes().map(n => n.id === U(103) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-03', last: {}, pic: PIC_ID } } } } : n) });
+  await view(page).locator(`[data-lw-open="${U(103)}"]`).click();
+  const img = detail(page).locator('[data-lw-art] img').last(); await expect(img).toHaveAttribute('src', /^blob:/);
+  await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth)).toBe(64);
+  const px = await img.evaluate(i => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return [x.getImageData(20, 20, 1, 1).data[3], x.getImageData(55, 55, 1, 1).data[3]]; });
+  expect(px).toEqual([255, 0]);
+  expect(await img.evaluate(i => window.__srcs.filter(([el]) => el === i).map(([, u]) => u.slice(0, 5)))).toEqual(['blob:']); expect(errors).toEqual([]);
 });

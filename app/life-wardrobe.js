@@ -109,6 +109,11 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     return `<div class="lw-card${on ? ' is-on' : ''}" data-lw-card="${esc(note.id)}"${locked ? ' data-lw-locked' : ''}>${dots}<button type="button" class="row-act lw-open" data-lw-open="${esc(note.id)}"${pick.active ? ` aria-pressed="${on}"` : on ? ' aria-current="true"' : ''}>`
       + `<span class="lw-pic">${locked ? shapeHtml('', null) : picHtml(note)}</span><span class="lw-name">${color?.css ? dotHtml(color.css) : ''}<span class="lw-t">${esc(name)}</span></span>${color ? `<span class="a11y-only">, ${esc(color.name)}</span>` : ''}</button></div>`;
   }
+  // 늘 한 줄: 길면 브랜드만 줄어들고('…') 색·사이즈·핏·계절은 끝까지 보인다. 브랜드 뒤 괄호 글(영어 이름 등)은 한 벌 안에서만 보인다.
+  function lineHtml(line, brand) {
+    const has = !!brand && line[0] === brand, rest = has ? line.slice(1) : line, short = has ? String(brand).replace(/\s*[(（][^)）]*[)）]\s*/g, ' ').trim() || brand : '';
+    return (has ? `<span class="lw-brand">${esc(short)}</span>` : '') + (rest.length ? `<span class="lw-rest">${has ? '· ' : ''}${esc(rest.join(' · '))}</span>` : '');
+  }
   const detailed = () => wardrobeLook(root()) === 'detail';
   function rowHtml({note}) {
     const locked = hidden(note), name = locked ? '잠김' : noteLineTitle(note), props = propsOf(note), id = esc(note.id);
@@ -120,7 +125,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const chip = (label, pressed) => `<button type="button" class="ds-chip" data-lw-cond="${esc(label)}" aria-pressed="${pressed}">${esc(label)}</button>`;
     return `<div class="lw-card lw-row${on ? ' is-on' : ''}" data-lw-card="${id}"${locked ? ' data-lw-locked' : ''}>${dots}<button type="button" class="row-act lw-open" data-lw-open="${id}"${pick.active ? ` aria-pressed="${on}"` : on ? ' aria-current="true"' : ''}>`
       + `<span class="lw-pic">${locked ? shapeHtml('', null) : picHtml(note)}</span><span class="lw-name"><span class="lw-t">${esc(name)}</span></span>`
-      + (line.length ? `<span class="lw-line">${color?.css ? dotHtml(color.css) : ''}<span>${esc(line.join(' · '))}</span></span>` : '') + more.map(v => `<span class="lw-note">${esc(v)}</span>`).join('') + '</button>'
+      + (line.length ? `<span class="lw-line">${color?.css ? dotHtml(color.css) : ''}${lineHtml(line, valueOf('브랜드'))}</span>` : '') + more.map(v => `<span class="lw-note">${esc(v)}</span>`).join('') + '</button>'
       + (edit ? `<div class="lw-set"><span class="lw-conds" role="group" aria-label="${esc(name)} 상태">${CONDITIONS.map(c => chip(c, c === condNow)).join('')}${chip(FAVORITE, fav)}</span>`
         + (note.doc ? (memo.trim() ? `<span class="lw-memo-read">${esc(memo)}</span>` : '') : `<textarea class="lw-memo-in" data-lw-memo-in="${id}" rows="1" placeholder="메모" aria-label="${esc(name)} 메모" data-autogrow>${esc(memo)}</textarea>`) + '</div>' : '') + '</div>';
   }
@@ -191,7 +196,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const memo = String(note.raw_text || '');
     const memoHtml = note.doc ? (memo.trim() ? fieldRow('메모', `<span class="lw-memo-read">${esc(memo)}</span>`) : '') : fieldRow('메모', `<textarea data-lw-memo rows="2" placeholder="비어 있음" aria-label="메모" data-autogrow>${esc(memo)}</textarea>`);
     return `<div class="lw-top"><button type="button" class="icon-btn" data-lw-back aria-label="목록으로">‹</button><span class="lw-top-name"></span><button type="button" class="icon-btn" data-lw-more="${esc(note.id)}" data-ctx="area" aria-label="이 옷 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></div>`
-      + '<div data-lw-art hidden></div><div data-lw-hero></div>'
+      + '<div data-lw-art hidden></div><details class="lw-more-box" data-lw-orig open><summary hidden>원본 사진</summary><div data-lw-hero></div></details>'
       + `<input type="text" class="lw-title" data-lw-title value="${esc(noteLineTitle(note))}" maxlength="200" aria-label="이름" autocomplete="off">`
       + '<p class="lw-facts" data-lw-facts></p>'
       + `<div class="lw-acts"><button type="button" class="row-act" data-lw-wear>${shirt}오늘 입음</button></div>`
@@ -220,6 +225,10 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const art = detail.querySelector('[data-lw-art]'), pic = sheetFile(note, 'pic') || '';
     if ((art.dataset.look || '') !== pic) { art.dataset.look = pic; art.hidden = !pic; art.replaceChildren(); if (pic) { art.innerHTML = '<span class="lw-photo is-art"></span>'; fillPhoto(art.firstChild, note, 'large', 'pic'); } }
     const hero = detail.querySelector('[data-lw-hero]'), photo = shownPhoto(note), svg = drawingOf(note), look = previews.get(note.id) || photo?.drive_file_id || (svg ? 'svg' : 'none');
+    // 그림이 있으면 내 사진은 접어 두고 [원본 사진]을 누를 때만 보인다(사진이 없으면 같은 자리에서 [사진 넣기]). 그림이 없으면 사진이 그대로 맨 위.
+    const orig = hero.parentElement, fold = orig.firstElementChild;
+    if (fold.hidden === !!pic) { fold.hidden = !pic; orig.open = !pic; }
+    fold.textContent = look === 'none' ? '사진 넣기' : '원본 사진';
     if (hero.dataset.look !== look) {
       hero.dataset.look = look;
       const inner = previews.has(note.id) ? `<span class="lw-photo"><img alt="${esc(noteLineTitle(note))}" src="${esc(previews.get(note.id))}"></span>` : photo ? '<span class="lw-photo" data-lw-big></span>' : svg ? `<img class="lw-svg" alt="" src="${esc(drawingSrc(svg))}">` : '';
