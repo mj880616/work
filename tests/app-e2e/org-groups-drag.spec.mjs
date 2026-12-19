@@ -21,7 +21,13 @@ async function dragTo(page,from,to,{dy=0,dx=null}={}){
     if(b&&b.y>=60&&b.y+b.height<=low)break;
     await page.mouse.move(a.x+a.width/2,b&&b.y<60?20:vh-20,{steps:2});await page.waitForTimeout(60);
   }
-  const b=await to.boundingBox();await page.mouse.move(dx===null?b.x+b.width/2:b.x+dx,b.y+b.height/2+dy,{steps:8});
+  // 화면 끝에서 저절로 밀리던 목록이 멎은 뒤에 놓는다: 자리를 재고 옮기는 사이 목록이 더 밀리면 엉뚱한 줄에 놓인다.
+  let b=await to.boundingBox();
+  for(let i=0;i<30;i++){
+    await page.mouse.move(dx===null?b.x+b.width/2:b.x+dx,b.y+b.height/2+dy,{steps:8});
+    const was=b.y;await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    b=await to.boundingBox();if(Math.abs(b.y-was)<1)break;
+  }
   await page.mouse.up();
 }
 // S71-35: 맨 위 [+ 담당조직]은 없앴다(⋯ 안 '새 담당조직'). S61-39c(CC 사진 검토): PC 맨 위 ⋯는 묶음이 있어도 목록 위 한 줄(#2546 자리) — 첫 묶음 머리줄과 겹치지 않고, 화면 위로 잘리지 않는다.
