@@ -75,7 +75,9 @@ export const STAGE = Object.freeze({w: 180, h: 250});
 const CM = 1.27, MID = STAGE.w / 2;
 // 중립 윤곽 하나(눌러 보는 가상 사이트에서 승인된 모양, 사람 사진·이름 없음).
 export const BODY = Object.freeze({head: {x: 90, y: 26, r: 13}, neck: {x: 85, y: 36, w: 10, h: 8},
-  path: 'M70 46 Q90 40 110 46 L114 60 L118 122 L112 124 L108 70 L108 112 L111 136 L100 236 L92 236 L90 148 L88 236 L80 236 L69 136 L72 112 L72 70 L68 124 L62 122 L66 60Z'});
+  // 몸통·팔과 다리를 따로 그려, 옷이 입혀진 곳은 숨긴다(옷 밖으로 윤곽이 비치지 않게).
+  torso: 'M70 46 Q90 40 110 46 L114 60 L118 122 L112 124 L108 70 L108 112 L111 136 L69 136 L72 112 L72 70 L68 124 L62 122 L66 60Z',
+  legs: 'M69 136 L111 136 L100 236 L92 236 L90 148 L88 236 L80 236Z'});
 // 종류 아이콘(note-wardrobe-model.mjs SHAPE_PATHS, 24칸)에서 옷이 차지하는 자리.
 // [x, y, 폭, 높이, 그림 가로/세로] — 바지·겉옷은 몸에 맞게 조금 좁히고, 신발은 한 짝 그림 둘을 나란히 둔다(48 × 24칸).
 const ICON_BOX = {top: [3, 3, 18, 18, .88], outer: [3, 3, 18, 18, .88], bottom: [5, 3, 14, 18, .6], shoes: [1.5, 9, 21, 11, 2], acc: [4, 3, 16, 17, 1], hanger: [3, 4, 18, 13, 1]};
@@ -89,7 +91,7 @@ export const accSpot = name => (ACC.find(([, re]) => re.test(String(name || ''))
  * box = 그림 안에서 옷이 실제로 있는 자리(0~1, ratio = 그림 가로/세로). 옷마다 그림 속 크기가 달라도 목선·허리선과 옷 길이로 맞춘다.
  * length = 총장(cm, 없으면 종류 기본), place = 사람이 맞춘 {x, y, k}, nth = 몸 옆에 놓는 소품의 차례.
  */
-export function placeGarment({layer, box = FULL, length = null, name = '', place = null, dx = 0, dy = 0, nth = 0, icon = false}) {
+export function placeGarment({layer, box = FULL, length = null, name = '', place = null, dx = 0, dy = 0, nth = 0, icon = false, fit = null}) {
   const b = box && box.w > 0 && box.h > 0 ? box : FULL, long = b.h / (b.w * (b.ratio || 1)); // 옷 세로/가로
   let x = MID, y = 0, h, low = false;
   const cm = (fallback, min, max) => Math.max(min, Math.min(max, typeof length === 'number' && length > 0 ? length : fallback)) * CM;
@@ -105,9 +107,10 @@ export function placeGarment({layer, box = FULL, length = null, name = '', place
     else if (spot === 'waist') { y = 104; h = Math.min(46 * long, 30); }
     else { x = 154; y = 120 - nth * 42; h = Math.min(34 * long, 46); }
   }
-  const at = cleanPlace(place), k = at?.k || 1, height = h * k, fullH = height / b.h, fullW = fullH * (b.ratio || 1);
-  return {left: x + (at?.x || 0) + dx - (b.x + b.w / 2) * fullW, top: y + (at?.y || 0) + dy - (low ? b.y + b.h : b.y) * fullH, width: fullW, height: fullH};
+  const at = cleanPlace(place), k = (at?.k || 1) * (fit?.k || 1), height = h * k, fullH = height / b.h, fullW = fullH * (b.ratio || 1);
+  return {left: x + (at?.x || 0) + dx - (b.x + b.w / 2) * fullW, top: y + (at?.y || 0) + dy + (fit?.dy || 0) - (low ? b.y + b.h : b.y) * fullH, width: fullW, height: fullH};
 }
+// (fit = 아래 fitInside가 정한 {k 줄이기, dy 내리기}. 목선 자리는 그대로 두고 줄이며, 사람이 맞춘 place·dx·dy는 그 위에 그대로 더해진다.)
 // 옷마다 한 번 맞춘 자리: 옷 노트 metadata.wardrobe.place = {x, y, k}. 처음 자리면 null(적지 않음). 모든 코디가 같이 쓴다.
 export const PLACE = Object.freeze({x: 80, y: 120, min: .5, max: 2, step: .05});
 export function cleanPlace(p) {
@@ -206,4 +209,69 @@ export function planOutfits(items, notes, title = n => n.title || '') {
   const byKey = new Map(), free = new Map();
   for (const n of notes) { const s = outfitSheet(n); if (s) { if (!byKey.has(s.outfit)) byKey.set(s.outfit, n.id); } else { const k = outfitKey(title(n)); free.set(k, free.has(k) ? null : n.id); } }
   return items.map(item => ({item, id: byKey.get(item.key) || free.get(item.key) || null}));
+}
+
+// ---------- 안쪽 옷이 겉옷 밖으로 안 나오게 ----------
+// 실제로는 안에 입은 옷이 겉옷 윤곽 밖으로 보이지 않는다. 그림의 알파(n × n칸)에서 줄마다 옷이 있는 구간들을 구해 두고,
+// 겉옷이 덮는 세로 구간의 모든 줄에서 안쪽 옷이 겉옷 안(앞이 열린 가운데 빈 곳 포함, 소매와 몸통 사이 빈틈은 밖)에 들어오도록
+// 줄이기(1 → 0.7)와 조금 내리기(0~12)를 찾아 가장 덜 바꾸는 값을 쓴다.
+export const SPAN_N = 96, SHRINK = Object.freeze({min: .7, step: .025}), DROP_MAX = 12, TOL = Object.freeze({outer: 0, inner: 2.5}), COLLAR = 8;
+// 알파 → 줄마다 옷이 있는 칸 구간 [[왼쪽, 오른쪽], …](없는 줄은 빈 배열).
+export function rowRuns(alpha, n = SPAN_N) {
+  const out = [];
+  for (let y = 0; y < n; y++) { const runs = []; let from = -1; for (let x = 0; x <= n; x++) { const on = x < n && alpha[y * n + x] > 24; if (on && from < 0) from = x; else if (!on && from >= 0) { runs.push([from, x - 1]); from = -1; } } out.push(runs); }
+  return out;
+}
+// 그림이 없는 옷(아이콘)은 아이콘 상자를 그대로 한 덩어리로 본다.
+export function boxRuns(box, n = SPAN_N) {
+  const y0 = Math.floor(box.y * n), y1 = Math.min(n - 1, Math.ceil((box.y + box.h) * n) - 1), run = [Math.floor(box.x * n), Math.min(n - 1, Math.ceil((box.x + box.w) * n) - 1)];
+  return Array.from({length: n}, (_, y) => (y >= y0 && y <= y1 ? [run] : []));
+}
+// 무대 줄(0~249)마다 옷이 있는 구간들(무대 단위). fill = 앞이 열려 가운데 빈 곳이 있으면 그 빈 곳도 옷으로 본다(겉옷·바깥 상의가 감싸는 자리).
+export function profile(at, runs, box = FULL, n = SPAN_N, fill = false) {
+  const rows = new Array(STAGE.h).fill(null), mid = Math.floor((box.x + box.w / 2) * n);
+  for (let y = Math.max(0, Math.floor(at.top)); y < Math.min(STAGE.h, Math.ceil(at.top + at.height)); y++) {
+    const v = Math.floor((y + .5 - at.top) / at.height * n); if (v < 0 || v >= n || !runs[v].length) continue;
+    const list = [];
+    for (const [a, b] of runs[v]) { const last = list.at(-1); if (fill && last && last[1] < mid && a > mid) last[1] = b; else list.push([a, b]); }
+    rows[y] = list.map(([a, b]) => [at.left + a / n * at.width, at.left + (b + 1) / n * at.width]);
+  }
+  return rows;
+}
+// 구간 [a, b] 중 벽(구간들, 양쪽으로 tol만큼 넓힘) 밖에 나온 길이.
+function outside(a, b, wall, tol) {
+  let rest = b - a; for (const [l, r] of wall) rest -= Math.max(0, Math.min(b, r + tol) - Math.max(a, l - tol)); return Math.max(0, rest);
+}
+const merge = list => { const out = new Array(STAGE.h).fill(null); for (const p of list) p.forEach((r, y) => { if (r) out[y] = (out[y] || []).concat(r); }); return out; };
+function overshoot(mine, wall, tol, skip = 0) {
+  let sum = 0; const first = mine.findIndex(Boolean);
+  for (let y = Math.max(0, first < 0 ? 0 : first + skip); y < STAGE.h; y++) { const a = mine[y], w = wall[y]; if (a && w) for (const [l, r] of a) sum += outside(l, r, w, tol); }
+  return sum;
+}
+/**
+ * list = 보이는 옷 [{id, layer, runs, box, params}] (params = placeGarment 인자, 사람이 맞춘 place·dx·dy 포함).
+ * 돌려주는 것: 줄이거나 내려야 하는 상의의 id → {k, dy}. 겉옷이 없고 안쪽·바깥 상의가 함께 없으면 빈 Map(원래 크기).
+ * 겉옷·바깥 상의 자리는 사람이 맞춘 값까지 넣은 실제 자리, 안쪽 옷은 맞춘 값을 뺀 처음 자리에서 찾는다(맞춘 값은 그 위에 더해짐).
+ * 겉옷 아래로 나온 밑단·겉옷 깃 위로 올라온 목은 겉옷이 덮지 않는 줄이라 그대로 둔다. 안쪽 상의의 깃·소매 끝·밑단은 바깥 상의에서 조금(TOL.inner) 보여도 된다.
+ */
+export function fitInside(list) {
+  const out = new Map(), outers = list.filter(x => x.layer === 'outer'), mids = list.filter(x => x.layer === 'top_out'), ins = list.filter(x => x.layer === 'top_in');
+  if (!outers.length && !(mids.length && ins.length)) return out;
+  const wallOuter = outers.length ? merge(outers.map(x => profile(placeGarment(x.params), x.runs, x.box, SPAN_N, true))) : null;
+  const plain = x => ({...x.params, place: null, dx: 0, dy: 0});
+  const settle = (x, walls) => {
+    let best = null;
+    for (let s = 1; s >= SHRINK.min - 1e-9; s -= SHRINK.step) for (let d = 0; d <= DROP_MAX; d++) {
+      const mine = profile(placeGarment({...plain(x), fit: {k: s, dy: d}}), x.runs, x.box);
+      const bad = walls.reduce((sum, w) => sum + overshoot(mine, w.rows, w.tol, w.skip || 0), 0), score = bad * 4 + (1 - s) * 60 + d;
+      if (!best || score < best.score - 1e-9) best = {score, k: Math.round(s * 1000) / 1000, dy: d};
+    }
+    if (best.k !== 1 || best.dy) out.set(x.id, {k: best.k, dy: best.dy});
+    return profile(placeGarment({...plain(x), fit: {k: best.k, dy: best.dy}, place: x.params.place, dx: x.params.dx, dy: x.params.dy}), x.runs, x.box, SPAN_N, true);
+  };
+  const midRows = [];
+  for (const x of mids) midRows.push(wallOuter ? settle(x, [{rows: wallOuter, tol: TOL.outer}]) : profile(placeGarment(x.params), x.runs, x.box, SPAN_N, true));
+  const wallMid = midRows.length ? merge(midRows) : null;
+  for (const x of ins) settle(x, [...(wallOuter ? [{rows: wallOuter, tol: TOL.outer}] : []), ...(wallMid ? [{rows: wallMid, tol: TOL.inner, skip: COLLAR}] : [])]);
+  return out;
 }
